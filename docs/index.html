@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=2.3" />
+  <link rel="stylesheet" href="css/style.css?v=2.4" />
 </head>
 <body>
   <header class="site-header">
@@ -60,11 +60,9 @@
               <input id="batch-file" type="file" accept=".bed,.txt,.tsv,.csv,.list" style="display:none;" onchange="handleBatchFile(this.files[0])" />
             </label>
           </div>
-          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line — BED intervals (chr1&#9;155627000&#9;155636000), cytobands (HML-2 1q22), HERV/TE names, gene symbols, or Ensembl IDs..."></textarea>
+          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line — BED intervals (chr1 155627000 155636000), cytobands (HML-2 1q22), HERV/TE names, gene symbols, or Ensembl IDs..."></textarea>
           <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-primary" onclick="runLookup()">Check all items</button>
-            <button class="btn btn-sm" onclick="exportLookupTsv()">Export TSV</button>
-            <button class="btn btn-sm" onclick="exportLookupBed()">Export BED</button>
             <span id="batch-note" class="note-line"></span>
           </div>
         </div>
@@ -278,6 +276,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=2.3"></script>
+  <script src="js/app.js?v=2.4"></script>
 </body>
 </html>

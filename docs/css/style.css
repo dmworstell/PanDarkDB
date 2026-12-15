@@ -168,6 +168,7 @@ tbody tr.row-click:hover { background: var(--bg); }
 
 .cell-primary { font-weight: 500; color: var(--ink); }
 .sub { display: block; font-size: 12px; color: var(--faint); margin-top: 2px; }
+.pos-cell { white-space: nowrap; }
 
 /* Quiet variability status dots */
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; }
@@ -227,6 +228,9 @@ tbody tr.row-click:hover { background: var(--bg); }
 .sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); word-break: break-word; }
 .sheet-body { padding: 20px 24px 36px; overflow-y: auto; flex: 1; }
 .sheet-sec { margin-bottom: 22px; }
+.sheet-sec table { table-layout: fixed; font-size: 12.5px; }
+.sheet-sec th, .sheet-sec td { padding: 8px 10px; word-break: break-word; overflow-wrap: anywhere; }
+.sheet-sec th { white-space: normal; }
 .sheet-sec h4 {
   margin: 0 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.05em; color: var(--faint);

@@ -155,8 +155,19 @@ function cleanClassLabel(cls) {
     Kinnex_LongRead_RNA: 'Long-read RNA',
     HiC_TAD_Insulation: '3D chromatin (Hi-C)',
     FiberSeq_FIRE: 'Chromatin accessibility (FIRE)',
+    hml2_nonref_scan: 'Non-reference insertion',
+    provirus: 'Provirus',
+    solo_ltr: 'Solo-LTR',
   };
   return map[cls] || String(cls || 'Dark locus').replace(/_/g, ' ');
+}
+
+function trimText(s, max = 52) {
+  const str = String(s || '').trim();
+  if (str.length <= max) return str;
+  const cut = str.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.55 ? cut.slice(0, sp) : cut).replace(/[.,;:\s]+$/, '') + '…';
 }
 
 const TCGA_NAME = {
@@ -217,14 +228,15 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     } else {
       how = `Present in ${Math.round(pf)}% of haplotypes (${cleanClassLabel(x.et).toLowerCase()})` + (pDelta ? ` · ${pDelta}` : '');
     }
-    let note = x.gwas ? `GWAS: ${x.gwas.slice(0, 44)}` : (tr && tr.tgw ? `GWAS: ${tr.tgw.slice(0, 44)}` : (x.ft && x.ft !== 'none' ? `Intact ORFs: ${x.ft}` : 'Non-coding / solo-LTR'));
+    const ftClean = (x.ft && x.ft !== 'none' && x.ft !== 'nonref_scan') ? x.ft : '';
+    let note = x.gwas ? `GWAS: ${trimText(x.gwas, 48)}` : (tr && tr.tgw ? `GWAS: ${trimText(tr.tgw, 48)}` : (ftClean ? `Intact ORFs: ${ftClean}` : (x.et === 'hml2_nonref_scan' ? 'Non-reference HPRC locus' : 'Non-coding / solo-LTR')));
     if (tr && tr.ttier === 'UNTAGGED') note = 'Long-read only (missed by SNPs)';
     else if (tr && tr.r2 != null && !note.startsWith('GWAS')) note = `SNP-tagged (r² = ${tr.r2.toFixed(2)}) · ${note}`;
 
     const displayName = (band && x.et === 'provirus' && alias) ? `HML-2 ${band} (${alias.split(' ')[0]})` : (band ? `${x.id}` : x.id);
     unified.push({
       uid: `hml2:${x.id}`, cat: 'herv', band,
-      name: displayName, subId: `${x.id} · ${band || x.c} · ${x.c}:${(x.s/1e6).toFixed(2)} Mb`,
+      name: displayName, subId: displayName !== x.id ? x.id : (alias ? alias.split(' ')[0] : cleanClassLabel(x.et)),
       chrom: x.c, start: x.s, end: x.e,
       typeLabel: 'HERV-K (HML-2)', typeSub: cleanClassLabel(x.et),
       varTier, varLabel, how, note,
@@ -317,12 +329,12 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     const untagged = tr ? tr.ttier === 'UNTAGGED' : false;
     const hasGwas = Boolean(x.gw || x.qtl);
     let note = untagged ? 'Long-read only (missed by SNPs)' : (tr && tr.r2 != null ? `SNP-tagged (r² = ${tr.r2.toFixed(2)})` : 'Fixed reference locus');
-    if (tr && tr.tgw) note = `GWAS: ${tr.tgw.slice(0, 42)}`;
-    else if (tr && tr.tqtl) note = `eQTL/sQTL: ${tr.tqtl.slice(0, 42)}`;
+    if (tr && tr.tgw) note = `GWAS: ${trimText(tr.tgw, 46)}`;
+    else if (tr && tr.tqtl) note = `eQTL/sQTL: ${trimText(tr.tqtl, 44)}`;
 
     unified.push({
       uid: `loc:${x.id}`, cat, band,
-      name: x.id, subId: `${x.sub} · ${band || x.c}${x.gn ? ' · near ' + x.gn : ''}`,
+      name: x.id, subId: `${x.sub}${x.gn ? ' · near ' + x.gn : ''}`,
       chrom: x.c, start: x.s, end: x.e,
       typeLabel: cleanClassLabel(x.cls), typeSub: x.sub,
       varTier, varLabel, how, note,
@@ -344,7 +356,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       varTier: fst >= 0.15 ? 'divergent' : 'variable',
       varLabel: fst >= 0.15 ? 'Ancestry-divergent' : 'Polymorphic',
       how: `Non-coding LTR present at ${Math.round((x.af ?? 0) * 100)}%` + (pDelta ? ` (${pDelta})` : ''),
-      note: x.gwas ? `GWAS: ${x.gwas.slice(0, 40)}` : (x.ccre ? `ENCODE regulatory element (${x.ccre})` : (x.mc5 != null ? `Flanking 5mC shift (${x.mc5})` : 'Polymorphic regulatory LTR')),
+      note: x.gwas ? `GWAS: ${trimText(x.gwas, 46)}` : (x.ccre ? `ENCODE regulatory element (${x.ccre})` : (x.mc5 != null ? `Flanking 5mC shift (${x.mc5})` : 'Polymorphic regulatory LTR')),
       untagged: x.r2 == null || x.r2 < 0.5, hasGwas: Boolean(x.gwas), isQuiet: false,
       search: `${x.lid} ${x.tid} ${x.fam} ${x.sub} ${x.c} ${x.gwas} ${x.ccre}`.toLowerCase(),
       raw: x, kind: 'sololtr',
@@ -360,7 +372,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       typeLabel: cleanClassLabel(x.mod), typeSub: x.fam,
       varTier: 'variable', varLabel: 'Regulatory variant',
       how: `Allele freq ${Math.round((x.af ?? 0) * 100)}% · alters ${cleanClassLabel(x.mod).toLowerCase()} (effect ${x.eff})`,
-      note: x.notes.replace(/;priority=NA/g, '').slice(0, 48),
+      note: trimText(x.notes.replace(/;priority=NA/g, ''), 52),
       untagged: false, hasGwas: true, isQuiet: false,
       search: `${x.mod} ${x.tid} ${x.fam} ${x.sub} ${x.c} ${x.notes}`.toLowerCase(),
       raw: x, kind: 'epigenome',
@@ -469,7 +481,7 @@ function renderRecordRows(tbodyId, rows) {
     const subTag = r.matchedQuery ? `Query: ${r.matchedQuery} · ${r.subId}` : r.subId;
     tr.innerHTML = `
       <td><span class="cell-primary mono">${esc(r.name)}</span><span class="sub">${esc(subTag)}</span></td>
-      <td><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
+      <td class="pos-cell"><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
       <td><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
       <td>${statusDot(r.varTier, r.varLabel)}</td>
       <td>${esc(r.how)}</td>
@@ -813,11 +825,12 @@ function openRecordSheet(r) {
     if (linkedOrfs.length) {
       body += `<div class="sheet-sec"><h4>Per-ORF intactness across 754 haplotypes</h4>
         <div class="table-surface"><table>
+          <colgroup><col style="width:42%" /><col style="width:32%" /><col style="width:26%" /></colgroup>
           <thead><tr><th>ORF</th><th>Ref → Modal (Max)</th><th>Intact</th></tr></thead>
           <tbody>${linkedOrfs.map(o => `<tr>
-            <td class="mono"><strong>${esc(o.ft)}</strong><span class="sub">${esc(o.dom || '')}</span></td>
+            <td class="mono"><strong>${esc(o.ft)}</strong><span class="sub">${esc((o.dom || '').replace(/;/g, ', '))}</span></td>
             <td class="mono">${o.ref_aa} → ${o.mod_aa} (${o.max_aa}) aa${o.n_res ? `<span class="sub">${o.n_res} restored haps</span>` : ''}</td>
-            <td class="mono">${((o.freq ?? 0) * 100).toFixed(1)}% (${o.n_int}/754)</td>
+            <td class="mono">${((o.freq ?? 0) * 100).toFixed(1)}%<span class="sub">${o.n_int}/754</span></td>
           </tr>`).join('')}</tbody>
         </table></div></div>`;
     }
