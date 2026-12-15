@@ -130,6 +130,8 @@ function syncUrlState(push = false) {
     const allCodes = [...document.querySelectorAll('.b-code-box')];
     const checkedCodes = allCodes.filter(c => c.checked).map(c => c.value);
     if (checkedCodes.length < allCodes.length && checkedCodes.length) params.set('code', checkedCodes.join(','));
+    const checkedOrfs = [...document.querySelectorAll('.b-orf-box:checked')].map(c => c.value);
+    if (checkedOrfs.length) params.set('orf', checkedOrfs.join(','));
   }
   if (currentSheetUid && document.getElementById('sheet')?.classList.contains('open')) {
     params.set('uid', currentSheetUid);
@@ -177,6 +179,10 @@ function applyUrlState() {
     if (params.has('code')) {
       const s = new Set(params.get('code').split(',').filter(Boolean));
       document.querySelectorAll('.b-code-box').forEach(cb => { cb.checked = s.has(cb.value); });
+    }
+    if (params.has('orf')) {
+      const s = new Set(params.get('orf').split(',').filter(Boolean));
+      document.querySelectorAll('.b-orf-box').forEach(cb => { cb.checked = s.has(cb.value); });
     }
     syncAllMasterCheckboxes();
 
@@ -536,20 +542,33 @@ function formatOrfLabel(o, parentPt) {
   return { title: o.ft, note: '' };
 }
 
+function traitEventLabel(tr) {
+  if (!tr) return 'Allele frequency';
+  const def = String(tr.def || '');
+  const tid = String(tr.tid || tr.lid || '');
+  const isL1 = /^LINE1_/i.test(tid) || /LINE-?1/i.test(tr.fam || '');
+  const mRest = def.match(/restored_intact_([a-z0-9_]+)_ORF\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
+  if (mRest) {
+    const rawKey = mRest[1].toLowerCase();
+    const orfNm = (isL1 && rawKey === 'pol') ? 'ORF2p (RT domain)'
+      : ({ gag: 'Gag', pro: 'Pro', pol: 'Pol', env: 'Env', rec: 'Rec', np9: 'Np9', orf1p: 'ORF1p', orf2p: 'ORF2p', orf2p_en: 'ORF2p EN' }[rawKey] || mRest[1]);
+    return `Intact ${orfNm} ORF (${mRest[2]} vs. ref ${mRest[3]} aa)`;
+  }
+  if (/L1_BOTH_INTACT/i.test(tid) || /L1_BOTH_INTACT/i.test(tr.cat || '')) return 'Dual-intact LINE-1 (ORF1p + ORF2p)';
+  if (isL1 && tr.ft === 'pol') return 'Intact ORF2p (RT domain) ORF';
+  const ftMap = { gag: 'Gag', pro: 'Pro', pol: 'Pol', env: 'Env', rec: 'Rec', np9: 'Np9', orf1p: 'ORF1p', orf2p: 'ORF2p', orf2p_en: 'ORF2p EN' };
+  if (tr.ft && ftMap[tr.ft]) return `Intact ${ftMap[tr.ft]} ORF`;
+  if (/SOLOLTR/i.test(tid) || /SOLO_LTR/i.test(tr.cat || '')) return 'Solo-LTR presence';
+  if (/STRUCT::PRESENT/i.test(tid) || /STRUCT/i.test(tr.cat || '')) return 'Element insertion presence';
+  return cleanClassLabel(tr.cat || 'Polymorphic allele');
+}
+
 function humanTraitHeadline(tr) {
   if (!tr) return '';
   const nh = tr.nh || 754;
   const pct = ((tr.af ?? 0) * 100).toFixed(1);
   const nCar = Math.round((tr.af ?? 0) * nh);
-  const def = String(tr.def || '');
-  const mRest = def.match(/restored_intact_([a-z0-9]+)_ORF\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
-  if (mRest) {
-    const orfNm = mRest[1].toUpperCase() === 'GAG' ? 'Gag' : (mRest[1].toUpperCase() === 'ENV' ? 'Env' : (mRest[1].toUpperCase() === 'POL' ? 'Pol' : mRest[1]));
-    return `Intact ${orfNm} ORF (${mRest[2]} vs. ref ${mRest[3]} aa): ${pct}% (${nCar}/${nh} HPRC haps)`;
-  }
-  const ftMap = { gag: 'Gag', pro: 'Pro', pol: 'Pol', env: 'Env', rec: 'Rec', orf1p: 'ORF1p', orf2p: 'ORF2p', orf2p_en: 'ORF2p EN' };
-  const ev = tr.ft && ftMap[tr.ft] ? `Intact ${ftMap[tr.ft]} ORF` : cleanClassLabel(tr.cat);
-  return `${ev}: ${pct}% (${nCar}/${nh} HPRC haps)`;
+  return `${traitEventLabel(tr)}: ${pct}% (${nCar}/${nh} HPRC haps)`;
 }
 
 function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos) {
@@ -1211,8 +1230,71 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     r.codingScore = codingScore;
     r.partialScore = partialScore;
     r.isProvirus = isProvirus;
+
+    // Track exact intact viral/TE ORFs (>=1% of haplotypes) for left-rail ORF filtering & composition breakdown
+    const intactOrfs = new Set();
+    const mapOrfKey = (ft, isL1Rec) => {
+      if (ft === 'gag') return 'gag';
+      if (ft === 'pro') return 'pro';
+      if (ft === 'pol') return isL1Rec ? 'orf2p' : 'pol';
+      if (ft === 'env') return 'env';
+      if (ft === 'rec' || ft === 'np9') return 'acc';
+      if (ft === 'orf1p') return 'orf1p';
+      if (ft === 'orf2p' || ft === 'orf2p_en') return 'orf2p';
+      return '';
+    };
+    if (r.kind === 'hml2') {
+      const x = r.raw;
+      const rt = x.routes;
+      if (rt && rt.n > 0) {
+        if ((rt.gag || 0) / rt.n >= 0.01) intactOrfs.add('gag');
+        if ((rt.gag_pro || 0) / rt.n >= 0.01) intactOrfs.add('pro');
+        if ((rt.gag_pro_pol || 0) / rt.n >= 0.01) intactOrfs.add('pol');
+        if (((x.pt === 'Type 1' ? rt.t1_env : rt.env) || 0) / rt.n >= 0.01) intactOrfs.add('env');
+        if (((x.pt === 'Type 1' ? rt.np9 : rt.rec) || 0) / rt.n >= 0.01) intactOrfs.add('acc');
+      } else {
+        (DB.orfsByLocus[x.id] || []).forEach(o => {
+          if ((o.freq || 0) >= 0.01) { const k = mapOrfKey(o.ft, false); if (k) intactOrfs.add(k); }
+        });
+      }
+    } else if (r.kind === 'locus') {
+      const x = r.raw;
+      const isL1Rec = x.cls === 'NonLTR_Retrotransposon_LINE1';
+      if (r.l1) {
+        if ((r.l1.o1h || 0) / 754 >= 0.01) intactOrfs.add('orf1p');
+        if ((r.l1.o2h || 0) / 754 >= 0.01) intactOrfs.add('orf2p');
+      }
+      (DB.orfsByLocus[x.id] || []).forEach(o => {
+        if ((o.freq || 0) >= 0.01) { const k = mapOrfKey(o.ft, isL1Rec); if (k) intactOrfs.add(k); }
+      });
+    } else if (r.kind === 'teorf' && (r.raw?.freq || 0) >= 0.01) {
+      const k = mapOrfKey(r.raw.ft, r.raw.cls === 'NonLTR_Retrotransposon_LINE1');
+      if (k) intactOrfs.add(k);
+    }
+    r.intactOrfs = intactOrfs;
+
+    // Exact label of what ancestry percentages measure for sparklines & tooltips
+    if (r.kind === 'mei') {
+      r.freqWhat = r.raw.src === 'NONREF' ? `Non-ref ${r.raw.sub} insertion` : `GRCh38 ${r.raw.sub} allele retention`;
+    } else if (r.kind === 'ncorf') {
+      r.freqWhat = r.varTier === 'nonref' ? `Non-ref ${r.raw.aa} aa ORF allele` : `Intact ${r.raw.aa} aa ORF`;
+    } else if ((r.kind === 'hml2' || r.kind === 'locus') && r.trait) {
+      r.freqWhat = traitEventLabel(r.trait);
+    } else if (r.kind === 'locus' && r.l1 && r.l1.afr != null) {
+      r.freqWhat = r.l1.tier === 'FULL_DUAL_INTACT_RC' ? 'Dual-intact LINE-1 (ORF1p + ORF2p)' : `LINE-1 (${r.raw.sub}) presence`;
+    } else if (r.kind === 'hml2') {
+      r.freqWhat = r.raw.et === 'empty_site' ? 'Non-ref HML-2 insertion presence' : 'HML-2 element presence';
+    } else if (r.kind === 'sololtr') {
+      r.freqWhat = `${r.raw.sub} solo-LTR presence`;
+    } else if (r.kind === 'teorf') {
+      r.freqWhat = `Intact ${formatOrfLabel(r.raw, r.raw.pt).title} (${r.raw.mod_aa} aa)`;
+    } else {
+      r.freqWhat = '';
+    }
+
     if (codingTier === 'partial') r.search += ' partially intact partial orf';
     if (isProvirus) r.search += ' provirus';
+    if (intactOrfs.size) r.search += ' ' + [...intactOrfs].map(k => `intact_${k}`).join(' ');
     DB.byUid[r.uid] = r;
   });
 
@@ -1247,7 +1329,7 @@ async function init() {
       fetchJsonMaybeGz('data/mirnas_1918.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/pseudogenes_te.json.gz?v=4.4'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.4'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.5'),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -1314,14 +1396,15 @@ function renderAncSpark(r) {
   const vals = allPops.filter(([, , v]) => v != null && !Number.isNaN(Number(v)));
   if (vals.length < 3) return '';
   const exact = vals.map(([k, , v]) => `${k} ${Math.round(Number(v) * 100)}%`).join(' · ');
+  const fullLabel = r.freqWhat ? `${r.freqWhat}: ${exact}` : exact;
   const bars = vals.map(([, , v]) => `<span><i style="height:${Math.max(2, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i></span>`).join('');
   const lbls = vals.map(([k]) => `<span>${k[0]}</span>`).join('');
   return `<div>
-    <button type="button" class="anc-mini-btn" aria-expanded="false" aria-label="Ancestry frequencies (${esc(exact)}). Activate to show values" title="${esc(exact)}" onclick="event.stopPropagation();toggleAncReadout(this)">
+    <button type="button" class="anc-mini-btn" aria-expanded="false" aria-label="${esc(fullLabel)}. Activate to show values" title="${esc(fullLabel)}" onclick="event.stopPropagation();toggleAncReadout(this)">
       <span class="anc-mini-bars" aria-hidden="true">${bars}</span>
       <span class="anc-mini-lbls" aria-hidden="true">${lbls}</span>
     </button>
-    <div class="anc-mini-readout">${esc(exact)}</div>
+    <div class="anc-mini-readout">${r.freqWhat ? `<strong>${esc(r.freqWhat)}:</strong> ` : ''}${esc(exact)}</div>
   </div>`;
 }
 
@@ -1730,6 +1813,7 @@ function applyLookupSubFilter() {
   const orfBtn = document.getElementById('btn-export-orfs');
   if (orfBtn) orfBtn.style.display = hasOrfBreakdown ? 'inline-flex' : 'none';
   updateDynamicFacetCounts(lookupHits, true);
+  renderBrowseComposition(lookupHits, true);
   if (browseView === 'subfam') renderSubfamSummary();
   else if (browseView === 'tf') renderTfSummary();
   else renderLookupPage();
@@ -2178,12 +2262,16 @@ function computeFacetCounts(arr) {
   const cats = {};
   const vars = {};
   const codes = { full: 0, partial: 0, disrupted: 0, noncoding: 0 };
+  const orfs = { gag: 0, pro: 0, pol: 0, env: 0, acc: 0, orf1p: 0, orf2p: 0 };
   const feats = { provirus: 0, ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
   arr.forEach(r => {
     cats[r.cat] = (cats[r.cat] || 0) + 1;
     if (r.cat === 'teorf') return;
     vars[r.varTier] = (vars[r.varTier] || 0) + 1;
     if (r.codingTier && codes[r.codingTier] != null) codes[r.codingTier]++;
+    if (r.intactOrfs && r.intactOrfs.size) {
+      r.intactOrfs.forEach(k => { if (orfs[k] != null) orfs[k]++; });
+    }
     if (r.isProvirus) feats.provirus++;
     if (r.hasCcre) feats.ccre++;
     if (r.hasTfbs) feats.tfbs++;
@@ -2196,7 +2284,7 @@ function computeFacetCounts(arr) {
     if (r.untagged) feats.untagged++;
     if (r.hasGwas) feats.gwas++;
   });
-  return { cats, vars, codes, feats };
+  return { cats, vars, codes, orfs, feats };
 }
 
 function populateFacetCounts() {
@@ -2214,6 +2302,7 @@ function updateDynamicFacetCounts(pool, isFiltered) {
   };
   Object.keys(tot.cats).forEach(k => setCnt(`cnt-cat-${k}`, cur.cats[k] || 0, tot.cats[k] || 0));
   Object.keys(tot.codes).forEach(k => setCnt(`cnt-code-${k}`, cur.codes[k] || 0, tot.codes[k] || 0));
+  Object.keys(tot.orfs).forEach(k => setCnt(`cnt-orf-${k}`, cur.orfs[k] || 0, tot.orfs[k] || 0));
   Object.keys(tot.feats).forEach(k => setCnt(`cnt-feat-${k}`, cur.feats[k] || 0, tot.feats[k] || 0));
   Object.keys(tot.vars).forEach(k => setCnt(`cnt-var-${k}`, cur.vars[k] || 0, tot.vars[k] || 0));
 
@@ -2223,6 +2312,9 @@ function updateDynamicFacetCounts(pool, isFiltered) {
       ? `Counts: in results (${pool.length.toLocaleString()}) / catalog total`
       : `Catalog totals (${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci)`;
   }
+  const nOrf = document.querySelectorAll('.b-orf-box:checked').length;
+  const orfBadge = document.getElementById('orf-active-cnt');
+  if (orfBadge) orfBadge.textContent = nOrf ? `(${nOrf} active)` : '';
   const nFeat = document.querySelectorAll('.b-feat-box:checked').length;
   const regBadge = document.getElementById('reg-active-cnt');
   if (regBadge) regBadge.textContent = nFeat ? `(${nFeat} active)` : '';
@@ -2231,9 +2323,81 @@ function updateDynamicFacetCounts(pool, isFiltered) {
     const nCatOff = document.querySelectorAll('.b-cat-box:not([value="teorf"]):not(:checked)').length;
     const nVarOff = document.querySelectorAll('.b-var-box:not(:checked)').length;
     const nCodeOff = document.querySelectorAll('.b-code-box:not(:checked)').length;
-    const activeFilters = nFeat + nCatOff + nVarOff + nCodeOff;
+    const activeFilters = nFeat + nOrf + nCatOff + nVarOff + nCodeOff;
     mLbl.textContent = activeFilters ? `Filters (${activeFilters})` : 'Filters';
   }
+}
+
+function clearOrfFilters() {
+  document.querySelectorAll('.b-orf-box').forEach(cb => { cb.checked = false; });
+  onFacetChange();
+}
+
+function toggleOrfFilterChip(orfKey) {
+  const cb = document.querySelector(`.b-orf-box[value="${orfKey}"]`);
+  if (!cb) return;
+  cb.checked = !cb.checked;
+  onFacetChange();
+}
+
+function renderBrowseComposition(pool, isNarrowed) {
+  const host = document.getElementById('browse-composition');
+  if (!host) return;
+  if (!isNarrowed || !pool.length) {
+    host.style.display = 'none';
+    host.innerHTML = '';
+    return;
+  }
+  const lociPool = pool.filter(x => x.cat !== 'teorf');
+  const N = lociPool.length || pool.length;
+  const src = lociPool.length ? lociPool : pool;
+
+  const catNames = {
+    hml2: 'HERV-K (HML-2)', herv: 'Other HERVs', line1: 'LINE-1', alu: 'Alu', sva: 'SVA',
+    sololtr: 'Solo-LTR', other_te: 'Other TE', mirna: 'miRNA', lncrna: 'lncRNA',
+    pseudogene: 'Pseudogene', ncorf: 'ncORF', noncoding: 'Other ncRNA', epigenome: 'Epigenome', teorf: 'TE ORF',
+  };
+  const catCnt = {};
+  const varCnt = { nonref: 0, divergent: 0, variable: 0, conserved: 0, noncoding: 0 };
+  const orfCnt = { gag: 0, pro: 0, pol: 0, env: 0, acc: 0, orf1p: 0, orf2p: 0 };
+  let t1 = 0, t2 = 0, anyOrfElem = 0;
+
+  src.forEach(r => {
+    catCnt[r.cat] = (catCnt[r.cat] || 0) + 1;
+    if (varCnt[r.varTier] != null) varCnt[r.varTier]++;
+    if (r.intactOrfs && r.intactOrfs.size) {
+      anyOrfElem++;
+      r.intactOrfs.forEach(k => { if (orfCnt[k] != null) orfCnt[k]++; });
+    }
+    if (r.hml2Type === 'Type 1') t1++;
+    if (r.hml2Type === 'Type 2') t2++;
+  });
+
+  const pct = n => `${((n / N) * 100).toFixed(1)}%`;
+  const catBits = Object.entries(catCnt).sort((a, b) => b[1] - a[1]).slice(0, 6)
+    .map(([k, v]) => `<span class="comp-item"><strong>${esc(catNames[k] || k)}</strong> <span class="mono">${v.toLocaleString()} (${pct(v)})</span></span>`);
+
+  const varLabels = [['nonref', 'Absent / rescued'], ['divergent', 'Ancestry-divergent'], ['variable', 'Polymorphic / CNV'], ['conserved', 'Conserved'], ['noncoding', 'Reference RNA']];
+  const varBits = varLabels.filter(([k]) => varCnt[k] > 0)
+    .map(([k, lbl]) => `<span class="comp-item">${esc(lbl)} <span class="mono">${varCnt[k].toLocaleString()} (${pct(varCnt[k])})</span></span>`);
+
+  const activeOrfs = new Set([...document.querySelectorAll('.b-orf-box:checked')].map(c => c.value));
+  const orfSpecs = [['gag', 'Gag'], ['pro', 'Pro'], ['pol', 'Pol'], ['env', 'Env'], ['acc', 'Rec/Np9'], ['orf1p', 'L1 ORF1p'], ['orf2p', 'L1 ORF2p']];
+  const orfBits = orfSpecs.filter(([k]) => orfCnt[k] > 0 || activeOrfs.has(k))
+    .map(([k, lbl]) => {
+      const on = activeOrfs.has(k);
+      return `<button type="button" class="comp-btn ${on ? 'is-on' : ''}" onclick="toggleOrfFilterChip('${k}')" title="${on ? 'Remove' : 'Filter for'} intact ${lbl}">${esc(lbl)} <span class="mono">${orfCnt[k].toLocaleString()} (${pct(orfCnt[k])})</span></button>`;
+    });
+
+  const rows = [];
+  rows.push(`<div class="comp-row"><strong class="comp-lbl">Composition (${N.toLocaleString()})</strong>${catBits.join('<span class="sep-dot">&middot;</span>')}${(t1 + t2) > 0 ? `<span class="sep-dot">|</span><span class="comp-item">HML-2 subtype: <span class="mono">Type 1 ${t1} (${((t1 / (t1 + t2)) * 100).toFixed(0)}%) &middot; Type 2 ${t2} (${((t2 / (t1 + t2)) * 100).toFixed(0)}%)</span></span>` : ''}</div>`);
+  if (anyOrfElem > 0 || activeOrfs.size > 0) {
+    rows.push(`<div class="comp-row"><strong class="comp-lbl">Intact ORFs in set</strong>${orfBits.join('<span class="sep-dot">&middot;</span>')}<span class="note-line" style="font-size:11.5px;">(click any ORF to stack filter)</span></div>`);
+  }
+  rows.push(`<div class="comp-row"><strong class="comp-lbl">Variability</strong>${varBits.join('<span class="sep-dot">&middot;</span>')}</div>`);
+
+  host.innerHTML = rows.join('');
+  host.style.display = 'flex';
 }
 
 function syncMasterBox(selector, masterId) {
@@ -2273,6 +2437,7 @@ function resetBrowseFilters(doRender = true) {
   document.getElementById('lookup-results').style.display = 'none';
   document.querySelectorAll('.b-cat-box').forEach(cb => { cb.checked = cb.value !== 'teorf'; });
   document.querySelectorAll('.b-code-box').forEach(cb => { cb.checked = true; });
+  document.querySelectorAll('.b-orf-box').forEach(cb => { cb.checked = false; });
   document.querySelectorAll('.b-feat-box').forEach(cb => { cb.checked = false; });
   document.querySelectorAll('.b-var-box').forEach(cb => { cb.checked = true; });
   syncAllMasterCheckboxes();
@@ -2285,16 +2450,18 @@ function renderBrowse() {
 
   const catBoxes = [...document.querySelectorAll('.b-cat-box')];
   const codeBoxes = [...document.querySelectorAll('.b-code-box')];
+  const orfBoxes = [...document.querySelectorAll('.b-orf-box')];
   const featBoxes = [...document.querySelectorAll('.b-feat-box')];
   const varBoxes = [...document.querySelectorAll('.b-var-box')];
 
   const catSet = new Set(catBoxes.filter(c => c.checked).map(c => c.value));
   const codeSet = new Set(codeBoxes.filter(c => c.checked).map(c => c.value));
+  const orfArr = orfBoxes.filter(c => c.checked).map(c => c.value);
   const featSet = new Set(featBoxes.filter(c => c.checked).map(c => c.value));
   const varSet = new Set(varBoxes.filter(c => c.checked).map(c => c.value));
 
   const defaultCats = catBoxes.filter(c => c.value !== 'teorf').every(c => c.checked) && !catSet.has('teorf');
-  const narrowed = Boolean(q || featSet.size > 0 || !defaultCats || varSet.size < varBoxes.length || codeSet.size < codeBoxes.length);
+  const narrowed = Boolean(q || orfArr.length > 0 || featSet.size > 0 || !defaultCats || varSet.size < varBoxes.length || codeSet.size < codeBoxes.length);
   const resetBtn = document.getElementById('btn-reset-browse');
   if (resetBtn) resetBtn.style.display = narrowed ? 'inline-flex' : 'none';
 
@@ -2302,6 +2469,9 @@ function renderBrowse() {
     if (!catSet.has(r.cat)) return false;
     if (!varSet.has(r.varTier)) return false;
     if (!codeSet.has(r.codingTier || 'noncoding')) return false;
+    if (orfArr.length) {
+      if (!r.intactOrfs || !orfArr.every(k => r.intactOrfs.has(k))) return false;
+    }
     if (featSet.size) {
       let ok = false;
       if (featSet.has('provirus') && r.isProvirus) ok = true;
@@ -2323,6 +2493,7 @@ function renderBrowse() {
 
   browseHits = sortRecords(browseHits, SORT_STATE.browse);
   updateDynamicFacetCounts(browseHits, narrowed);
+  renderBrowseComposition(browseHits, narrowed);
   if (browseView === 'subfam') { renderSubfamSummary(); syncUrlState(false); return; }
   if (browseView === 'tf') { renderTfSummary(); syncUrlState(false); return; }
   updateSortHeaders('browse');
@@ -2523,16 +2694,69 @@ function medianAndIqr(nums) {
   return `${q(0.5).toLocaleString()} <span class="note-line">(${q(0.25).toLocaleString()}–${q(0.75).toLocaleString()})</span>`;
 }
 
+const COHORT_STRAT = {
+  pops: new Set(), // empty = all ancestries
+  conds: [],       // array of { id, state: 'carrier'|'hom'|'noncarrier' }
+};
+
 function populateCohortStratControls() {
   const sel = document.getElementById('cs-marker');
   const markers = DB.hapDiv?.cohort?.markers || [];
   if (!sel || !markers.length) return;
-  sel.innerHTML = `<option value="">No ORF condition (all donors)</option>` +
-    markers.map(m => `<option value="${esc(m.id)}">[${esc(m.clade)}] ${esc(m.label)} (${m.n_car}/377 carriers)</option>`).join('');
+  sel.innerHTML = `<option value="">Choose an intact ORF or polymorphic locus...</option>` +
+    markers.map(m => {
+      const den = m.n_assayed || 377;
+      return `<option value="${esc(m.id)}">[${esc(m.clade)}] ${esc(m.label)} (${m.n_car}/${den} carriers)</option>`;
+    }).join('');
+}
+
+function syncCohortPopPills() {
+  const host = document.getElementById('cs-pop-pills');
+  if (!host) return;
+  host.querySelectorAll('.pill-btn').forEach(btn => {
+    const p = btn.dataset.pop;
+    btn.classList.toggle('active', p === 'ALL' ? COHORT_STRAT.pops.size === 0 : COHORT_STRAT.pops.has(p));
+  });
+}
+
+function toggleCohortPop(p) {
+  if (p === 'ALL') {
+    COHORT_STRAT.pops.clear();
+  } else {
+    if (COHORT_STRAT.pops.has(p)) COHORT_STRAT.pops.delete(p);
+    else COHORT_STRAT.pops.add(p);
+  }
+  syncCohortPopPills();
+  renderCohortStrat();
+}
+
+function onCohortMarkerSelect() {
+  const sel = document.getElementById('cs-marker');
+  if (sel && sel.value) addCohortCondition();
+}
+
+function addCohortCondition(optId, optState) {
+  const sel = document.getElementById('cs-marker');
+  const stSel = document.getElementById('cs-state');
+  const id = optId || sel?.value || '';
+  const state = optState || stSel?.value || 'carrier';
+  if (!id) return;
+  const existing = COHORT_STRAT.conds.find(c => c.id === id);
+  if (existing) existing.state = state;
+  else COHORT_STRAT.conds.push({ id, state });
+  if (sel && !optId) sel.value = '';
+  renderCohortStrat();
+}
+
+function removeCohortCondition(id) {
+  COHORT_STRAT.conds = COHORT_STRAT.conds.filter(c => c.id !== id);
+  renderCohortStrat();
 }
 
 function resetCohortStrat() {
-  document.querySelectorAll('.cs-sp').forEach(cb => { cb.checked = true; });
+  COHORT_STRAT.pops.clear();
+  COHORT_STRAT.conds = [];
+  syncCohortPopPills();
   const sel = document.getElementById('cs-marker');
   const st = document.getElementById('cs-state');
   if (sel) sel.value = '';
@@ -2553,30 +2777,55 @@ function fmtDeltaPct(val, base) {
 
 function renderCohortStrat() {
   const host = document.getElementById('cohort-strat-out');
+  const chipHost = document.getElementById('cs-active-chips');
   const coh = DB.hapDiv?.cohort;
   if (!host || !coh) return;
-  const spSet = new Set([...document.querySelectorAll('.cs-sp:checked')].map(cb => cb.value));
-  const markerId = document.getElementById('cs-marker')?.value || '';
-  const state = document.getElementById('cs-state')?.value || 'carrier';
-  const dosStr = markerId ? (coh.dosages[markerId] || '') : '';
-  const stSel = document.getElementById('cs-state');
-  if (stSel) stSel.disabled = !markerId;
+
+  syncCohortPopPills();
+
+  const stateLbl = s => s === 'hom' ? 'Homozygous (2)' : (s === 'noncarrier' ? 'Non-carrier (0)' : 'Carrier (≥1)');
+  if (chipHost) {
+    const chips = [];
+    if (COHORT_STRAT.pops.size > 0) {
+      chips.push(`<span class="cond-chip">Ancestry: ${esc([...COHORT_STRAT.pops].join(', '))} <button type="button" aria-label="Clear ancestry filter" onclick="toggleCohortPop('ALL')">&times;</button></span>`);
+    }
+    COHORT_STRAT.conds.forEach(c => {
+      const m = coh.markers.find(x => x.id === c.id);
+      const lbl = m ? m.label : c.id;
+      chips.push(`<span class="cond-chip">${esc(lbl)} = ${esc(stateLbl(c.state))} <button type="button" aria-label="Remove condition" onclick="removeCohortCondition('${esc(c.id)}')">&times;</button></span>`);
+    });
+    if (chips.length) {
+      chipHost.innerHTML = `<strong style="font-size:12px;color:var(--ink);">Active filters:</strong> ${chips.join('')} <button type="button" class="act-link" style="font-size:12px;" onclick="resetCohortStrat()">Clear all</button>`;
+      chipHost.style.display = 'flex';
+    } else {
+      chipHost.style.display = 'none';
+      chipHost.innerHTML = '';
+    }
+  }
 
   const allIdx = coh.donors.map((_, i) => i);
   const subIdx = allIdx.filter(i => {
     const d = coh.donors[i];
-    if (spSet.size < 6 && !spSet.has(d.sp)) return false;
-    if (markerId && dosStr) {
-      const dos = Number(dosStr[i] || 0);
-      if (state === 'carrier' && dos < 1) return false;
-      if (state === 'hom' && dos < 2) return false;
-      if (state === 'noncarrier' && dos !== 0) return false;
+    if (COHORT_STRAT.pops.size > 0 && !COHORT_STRAT.pops.has(d.sp)) return false;
+    for (const c of COHORT_STRAT.conds) {
+      const ds = coh.dosages[c.id] || '';
+      const ch = ds[i] || '.';
+      if (ch === '.') return false; // unassayed at this locus — never count as fake non-carrier
+      const dos = Number(ch);
+      if (c.state === 'carrier' && dos < 1) return false;
+      if (c.state === 'hom' && dos < 2) return false;
+      if (c.state === 'noncarrier' && dos !== 0) return false;
     }
     return true;
   });
 
+  // Compute eligible baseline denominator (donors assayed across all active ORF conditions)
+  const assayedBaseIdx = COHORT_STRAT.conds.length
+    ? allIdx.filter(i => COHORT_STRAT.conds.every(c => (coh.dosages[c.id]?.[i] || '.') !== '.'))
+    : allIdx;
+
   if (!subIdx.length) {
-    host.innerHTML = `<p class="note-line">No HPRC donors match this filter combination. Select additional ancestries or relax the ORF condition.</p>`;
+    host.innerHTML = `<p class="note-line">No assayed HPRC donors match this filter combination (${assayedBaseIdx.length} donors assayed across selected loci). Remove a condition or include more ancestries.</p>`;
     return;
   }
 
@@ -2600,7 +2849,7 @@ function renderCohortStrat() {
 
   const burdenRows = metrics.map(([lbl, key]) => {
     const subM = med(subIdx.map(i => coh.donors[i][key]));
-    const allM = med(allIdx.map(i => coh.donors[i][key]));
+    const allM = med(assayedBaseIdx.map(i => coh.donors[i][key]));
     return `<tr>
       <td>${esc(lbl)}</td>
       <td class="mono"><strong>${subM.toLocaleString()}</strong></td>
@@ -2609,68 +2858,81 @@ function renderCohortStrat() {
     </tr>`;
   }).join('');
 
-  // Ancestry composition of filtered subgroup (reconciles all 377 incl. 9 Unassigned)
+  // Ancestry composition of filtered subgroup vs. assayed baseline
   const pops = [['AFR', 'AFR'], ['AMR', 'AMR'], ['EAS', 'EAS'], ['EUR', 'EUR'], ['SAS', 'SAS'], ['UNK', 'NA']];
   const spCounts = Object.fromEntries(pops.map(([p]) => [p, 0]));
   const allSpCounts = Object.fromEntries(pops.map(([p]) => [p, 0]));
-  allIdx.forEach(i => { const p = coh.donors[i].sp; if (p in allSpCounts) allSpCounts[p]++; else allSpCounts.UNK++; });
+  assayedBaseIdx.forEach(i => { const p = coh.donors[i].sp; if (p in allSpCounts) allSpCounts[p]++; else allSpCounts.UNK++; });
   subIdx.forEach(i => { const p = coh.donors[i].sp; if (p in spCounts) spCounts[p]++; else spCounts.UNK++; });
   const spHtml = pops.map(([p, lbl]) => {
     const pct = (spCounts[p] / subIdx.length) * 100;
-    const base = (allSpCounts[p] / allIdx.length) * 100;
-    return `<div class="bar-row" style="grid-template-columns:44px 1fr 122px;">
+    const base = assayedBaseIdx.length ? (allSpCounts[p] / assayedBaseIdx.length) * 100 : 0;
+    return `<div class="bar-row" style="grid-template-columns:44px 1fr 132px;">
       <span>${lbl}</span>
       <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
       <span style="text-align:right;">${pct.toFixed(1)}% (${spCounts[p]}) ${fmtDeltaPct(pct, base)}</span>
     </div>`;
   }).join('');
 
-  // Co-variation of all OTHER polymorphic markers in this subgroup (sorted by absolute % shift)
+  // Co-variation of all OTHER polymorphic markers (strict assayed denominators — '.' excluded)
+  const condIds = new Set(COHORT_STRAT.conds.map(c => c.id));
   const otherMarkers = coh.markers
-    .filter(m => m.id !== markerId)
+    .filter(m => !condIds.has(m.id))
     .map(m => {
       const ds = coh.dosages[m.id] || '';
-      let subCar = 0, allCar = 0;
-      allIdx.forEach(i => { if (Number(ds[i] || 0) > 0) allCar++; });
-      subIdx.forEach(i => { if (Number(ds[i] || 0) > 0) subCar++; });
-      const subPct = (subCar / subIdx.length) * 100;
-      const allPct = (allCar / allIdx.length) * 100;
-      return { m, subPct, allPct, diff: subPct - allPct };
+      let subCar = 0, subAssayed = 0, allCar = 0, allAssayed = 0;
+      allIdx.forEach(i => {
+        const ch = ds[i] || '.';
+        if (ch !== '.') { allAssayed++; if (Number(ch) > 0) allCar++; }
+      });
+      subIdx.forEach(i => {
+        const ch = ds[i] || '.';
+        if (ch !== '.') { subAssayed++; if (Number(ch) > 0) subCar++; }
+      });
+      const subPct = subAssayed ? (subCar / subAssayed) * 100 : 0;
+      const allPct = allAssayed ? (allCar / allAssayed) * 100 : 0;
+      return { m, subCar, subAssayed, allCar, allAssayed, subPct, allPct, diff: subPct - allPct };
     })
+    .filter(x => x.subAssayed > 0)
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
-    .slice(0, 10);
+    .slice(0, 14);
 
-  const markerRows = otherMarkers.map(x => `<tr>
-    <td><strong>${esc(x.m.label)}</strong><span class="sub">${esc(x.m.clade)}</span></td>
-    <td class="mono"><strong>${x.subPct.toFixed(1)}%</strong></td>
-    <td class="mono">${x.allPct.toFixed(1)}%</td>
-    <td class="mono">${fmtDeltaPct(x.subPct, x.allPct)}</td>
-  </tr>`).join('');
+  const markerRows = otherMarkers.map(x => {
+    const canOpen = x.m.uid && DB.byUid[x.m.uid];
+    const lblHtml = canOpen
+      ? `<a class="cell-link" href="#browse?uid=${encodeURIComponent(x.m.uid)}" onclick="event.preventDefault();openRecordSheet(DB.byUid['${esc(x.m.uid)}'])">${esc(x.m.label)}</a>`
+      : `<strong>${esc(x.m.label)}</strong>`;
+    return `<tr>
+      <td>${lblHtml}<span class="sub">${esc(x.m.clade)} &middot; <button type="button" class="act-link" style="font-size:11.5px;" onclick="addCohortCondition('${esc(x.m.id)}','carrier')">+ Carrier</button> &middot; <button type="button" class="act-link" style="font-size:11.5px;" onclick="addCohortCondition('${esc(x.m.id)}','noncarrier')">+ Non-carrier</button></span></td>
+      <td class="mono"><strong>${x.subPct.toFixed(1)}%</strong><span class="sub">${x.subCar}/${x.subAssayed}</span></td>
+      <td class="mono">${x.allPct.toFixed(1)}%<span class="sub">${x.allCar}/${x.allAssayed}</span></td>
+      <td class="mono">${fmtDeltaPct(x.subPct, x.allPct)}</td>
+    </tr>`;
+  }).join('');
 
-  const mObj = coh.markers.find(m => m.id === markerId);
-  const descBits = [];
-  if (spSet.size < 5) descBits.push(`Ancestry: ${[...spSet].join(', ')}`);
-  if (mObj) descBits.push(`${mObj.label} (${state === 'hom' ? 'homozygous 2 copies' : (state === 'noncarrier' ? 'non-carrier' : 'carrier ≥1 copy')})`);
+  const baseLbl = assayedBaseIdx.length === allIdx.length
+    ? `All ${allIdx.length}`
+    : `${assayedBaseIdx.length} assayed`;
 
   host.innerHTML = `
-    <p style="margin:0 0 10px;font-size:13px;"><strong>Selected subgroup:</strong> <span class="mono">${subIdx.length} / ${allIdx.length}</span> donors (${((subIdx.length / allIdx.length) * 100).toFixed(1)}%)${descBits.length ? ' &middot; ' + esc(descBits.join(' · ')) : ' &middot; Full cohort'}</p>
+    <p style="margin:0 0 10px;font-size:13px;"><strong>Selected subgroup:</strong> <span class="mono">${subIdx.length} / ${assayedBaseIdx.length}</span> ${assayedBaseIdx.length < allIdx.length ? 'assayed ' : ''}donors (${((subIdx.length / assayedBaseIdx.length) * 100).toFixed(1)}%)${COHORT_STRAT.pops.size === 0 && COHORT_STRAT.conds.length === 0 ? ' &middot; Full cohort (pick an ancestry pill or add an ORF condition above to stratify)' : ''}</p>
     <div class="two-col" style="margin-top:8px;">
       <div>
-        <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:6px;">Clade ORF &amp; retroelement burden (median vs. all 377)</div>
+        <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:6px;">Clade ORF &amp; retroelement burden (median vs. ${esc(baseLbl)})</div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Metric</th><th>Subgroup</th><th>All 377</th><th>&Delta;</th></tr></thead>
+            <thead><tr><th>Metric</th><th>Subgroup</th><th>${esc(baseLbl)}</th><th>&Delta;</th></tr></thead>
             <tbody>${burdenRows}</tbody>
           </table>
         </div>
-        <div class="note-line" style="font-weight:700;color:var(--ink);margin:14px 0 6px;">Ancestry composition of selected subgroup (vs. full cohort)</div>
+        <div class="note-line" style="font-weight:700;color:var(--ink);margin:14px 0 6px;">Ancestry composition of matched donors (share of selected group vs. ${esc(baseLbl)})</div>
         ${spHtml}
       </div>
       <div>
-        <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:6px;">How other polymorphic dark-genome ORFs co-vary (largest % shifts)</div>
+        <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:6px;">How other polymorphic dark-genome ORFs break down (carrier % among assayed donors)</div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Other ORF / Locus</th><th>Subgroup</th><th>All 377</th><th>&Delta;</th></tr></thead>
+            <thead><tr><th>Other ORF / Locus</th><th>Subgroup</th><th>Baseline</th><th>&Delta;</th></tr></thead>
             <tbody>${markerRows}</tbody>
           </table>
         </div>
@@ -2876,10 +3138,12 @@ async function fetchGenotypingFlanks() {
 // =====================================================================
 // SLIDE-OVER DETAIL SHEET
 // =====================================================================
-function popBars(afr, amr, eas, eur, sas, isPct100 = true, cohortLabel = 'HPRC') {
+function popBars(afr, amr, eas, eur, sas, isPct100 = true, cohortLabel = 'HPRC', whatLabel = '', denomNote = '') {
   const rows = [['AFR', afr], ['AMR', amr], ['EAS', eas], ['EUR', eur], ['SAS', sas]].filter(([, v]) => v != null);
   if (!rows.length) return '';
-  return `<div class="sheet-sec"><h4>Frequency by ancestry · ${esc(cohortLabel)}</h4>${rows.map(([p, v]) => {
+  const heading = whatLabel ? `${whatLabel} by ancestry · ${cohortLabel}` : `Allele frequency by ancestry · ${cohortLabel}`;
+  const subHtml = denomNote ? `<p class="note-line" style="margin:0 0 8px;">${esc(denomNote)}</p>` : '';
+  return `<div class="sheet-sec"><h4>${esc(heading)}</h4>${subHtml}${rows.map(([p, v]) => {
     const pct = isPct100 ? Number(v) : Number(v) * 100;
     return `<div class="bar-row"><span>${p}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, pct)).toFixed(1)}%"></div></div><span style="text-align:right;">${pct.toFixed(1)}%</span></div>`;
   }).join('')}</div>`;
@@ -3310,6 +3574,7 @@ function renderMeiOrSoloSchematicSvg(r) {
 
 // =====================================================================
 // PER-LOCUS INTERACTIVE STRATIFIED / CONDITIONAL DIVERSITY EXPLORER
+// (Unified right at the top of the drawer inside "What varies here")
 // =====================================================================
 let LOCUS_STRAT_STATE = null;
 
@@ -3319,7 +3584,7 @@ function resolveLocusStratData(r) {
     let entry = DB.hapDiv.hml2[r.raw?.loc] || DB.hapDiv.hml2[r.raw?.id];
     if (typeof entry === 'string') entry = DB.hapDiv.hml2[entry];
     if (entry && entry.rows && entry.rows.length) {
-      return { mode: 'hml2', pt: entry.pt, n: entry.n, rows: entry.rows };
+      return { mode: 'hml2', pt: entry.pt, n: entry.n, rows: entry.rows, dis: entry.dis || {} };
     }
   }
   const lid = r.raw?.id || r.raw?.lid;
@@ -3330,102 +3595,80 @@ function resolveLocusStratData(r) {
   return null;
 }
 
-function renderLocusStratifierSection(r) {
-  const data = resolveLocusStratData(r);
-  LOCUS_STRAT_STATE = data ? { data } : null;
-  if (!data) return '';
-
-  const spChecks = ['AFR', 'AMR', 'EAS', 'EUR', 'SAS'].map(p =>
-    `<label><input type="checkbox" class="ls-sp" value="${p}" checked onchange="updateLocusStratifier()" /> ${p}</label>`
-  ).join('');
-
-  let condControls = '';
-  if (data.mode === 'hml2') {
-    const isT1 = data.pt === 'Type 1';
-    const orfOpts = [
-      [0, 'Gag'],
-      [1, 'Gag-Pro'],
-      [2, 'Gag-Pro-Pol'],
-      [3, isT1 ? 'Type 1 Env (theor.)' : 'Env'],
-      [5, isT1 ? 'Np9' : 'Rec'],
-    ];
-    condControls = `
-      <div class="strat-grp">
-        <strong>Structure:</strong>
-        <select id="ls-struct" onchange="updateLocusStratifier()">
-          <option value="">Any structure</option>
-          <option value="P">Provirus only</option>
-          <option value="S">Solo-LTR only</option>
-          <option value="F">Fragment only</option>
-        </select>
-      </div>
-      <div class="strat-grp">
-        <strong>Condition on ORF:</strong>
-        <select id="ls-orf-bit" onchange="updateLocusStratifier()">
-          <option value="">None (show all)</option>
-          ${orfOpts.map(([b, lbl]) => `<option value="${b}">${esc(lbl)}</option>`).join('')}
-        </select>
-        <select id="ls-orf-val" onchange="updateLocusStratifier()">
-          <option value="1">Intact</option>
-          <option value="0">Disrupted / absent</option>
-        </select>
-      </div>`;
-  } else {
-    condControls = `
-      <div class="strat-grp">
-        <strong>Condition on feature:</strong>
-        <select id="ls-orf-bit" onchange="updateLocusStratifier()">
-          <option value="">None (show all)</option>
-          ${data.traits.map((lbl, b) => `<option value="${b}">${esc(lbl)}</option>`).join('')}
-        </select>
-        <select id="ls-orf-val" onchange="updateLocusStratifier()">
-          <option value="1">Present / intact</option>
-          <option value="0">Absent / disrupted</option>
-        </select>
-      </div>`;
-  }
-
-  return `<div class="sheet-sec">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:8px;">
-      <h4 style="margin:0;border:none;padding:0;">Explore conditional diversity by ancestry or intact ORF</h4>
-      <button class="act-link" onclick="resetLocusStratifier()">Reset</button>
-    </div>
-    <div class="strat-controls">
-      <div class="strat-grp"><strong>Ancestry:</strong> ${spChecks}</div>
-      ${condControls}
-    </div>
-    <div id="locus-strat-body"></div>
-  </div>`;
-}
-
-function resetLocusStratifier() {
-  document.querySelectorAll('.ls-sp').forEach(cb => { cb.checked = true; });
-  const st = document.getElementById('ls-struct'); if (st) st.value = '';
-  const ob = document.getElementById('ls-orf-bit'); if (ob) ob.value = '';
-  const ov = document.getElementById('ls-orf-val'); if (ov) ov.value = '1';
+function toggleLocusPop(p) {
+  if (!LOCUS_STRAT_STATE) return;
+  if (p === 'ALL') LOCUS_STRAT_STATE.pops.clear();
+  else if (LOCUS_STRAT_STATE.pops.has(p)) LOCUS_STRAT_STATE.pops.delete(p);
+  else LOCUS_STRAT_STATE.pops.add(p);
   updateLocusStratifier();
 }
 
-function updateLocusStratifier() {
-  const host = document.getElementById('locus-strat-body');
-  if (!host || !LOCUS_STRAT_STATE) return;
-  const { data } = LOCUS_STRAT_STATE;
-  const spSet = new Set([...document.querySelectorAll('.ls-sp:checked')].map(cb => cb.value));
-  const structFilter = document.getElementById('ls-struct')?.value || '';
-  const bitRaw = document.getElementById('ls-orf-bit')?.value ?? '';
-  const hasBit = bitRaw !== '';
-  const bitIdx = hasBit ? Number(bitRaw) : -1;
-  const wantVal = Number(document.getElementById('ls-orf-val')?.value ?? 1);
-  const valSel = document.getElementById('ls-orf-val');
-  if (valSel) valSel.disabled = !hasBit;
+function setLocusStruct(st) {
+  if (!LOCUS_STRAT_STATE) return;
+  LOCUS_STRAT_STATE.struct = LOCUS_STRAT_STATE.struct === st ? '' : st;
+  updateLocusStratifier();
+}
 
-  const pops = ['AFR', 'AMR', 'EAS', 'EUR', 'SAS'];
-  let totalAll = 0, totalSub = 0;
-  const allSp = Object.fromEntries(pops.map(p => [p, 0]));
-  const subSp = Object.fromEntries(pops.map(p => [p, 0]));
+function setLocusOrfCond(bitKey, val) {
+  if (!LOCUS_STRAT_STATE) return;
+  const k = String(bitKey);
+  if (val === '' || val == null) delete LOCUS_STRAT_STATE.orfConds[k];
+  else LOCUS_STRAT_STATE.orfConds[k] = Number(val);
+  updateLocusStratifier();
+}
+
+function toggleLocusOrfQuick(bitKey, wantVal) {
+  if (!LOCUS_STRAT_STATE) return;
+  const k = String(bitKey);
+  if (LOCUS_STRAT_STATE.orfConds[k] === wantVal) delete LOCUS_STRAT_STATE.orfConds[k];
+  else LOCUS_STRAT_STATE.orfConds[k] = wantVal;
+  updateLocusStratifier();
+}
+
+function resetLocusStratifier() {
+  if (!LOCUS_STRAT_STATE) return;
+  LOCUS_STRAT_STATE.pops.clear();
+  LOCUS_STRAT_STATE.struct = '';
+  LOCUS_STRAT_STATE.orfConds = {};
+  updateLocusStratifier();
+}
+
+function renderProbRow(title, denomNote, segments, extraRightHtml = '') {
+  const cleanSegs = segments.filter(s => s.pct > 0.05);
+  if (!cleanSegs.length) return '';
+  const bars = cleanSegs.map(s => `<div class="prob-seg ${s.cls}" style="width:${s.pct.toFixed(1)}%" title="${esc(s.lbl)} (${s.pct.toFixed(1)}%)"></div>`).join('');
+  const legend = cleanSegs.map(s =>
+    `<span><i class="prob-swatch ${s.cls}"></i><strong>${s.pct.toFixed(1)}%</strong> ${esc(s.lbl)}${s.cnt ? ' <span class="mono">(' + esc(s.cnt) + ')</span>' : ''}${s.deltaHtml ? ' ' + s.deltaHtml : ''}</span>`
+  ).join('');
+  return `<div class="prob-item">
+    <div class="prob-head"><strong>${esc(title)}</strong><span style="display:inline-flex;align-items:baseline;gap:8px;flex-wrap:wrap;"><span class="note-line">${esc(denomNote)}</span>${extraRightHtml}</span></div>
+    <div class="prob-stack" role="img" aria-label="${esc(title)}: ${cleanSegs.map(s => s.pct.toFixed(1) + '% ' + s.lbl).join(', ')}">${bars}</div>
+    <div class="prob-legend">${legend}</div>
+  </div>`;
+}
+
+function updateLocusStratifier() {
+  const host = document.getElementById('what-varies-interactive');
+  if (!host || !LOCUS_STRAT_STATE) return;
+  const { r, data, pops: selPops, struct: selStruct, orfConds } = LOCUS_STRAT_STATE;
+
+  const hasFilter = selPops.size > 0 || Boolean(selStruct) || Object.keys(orfConds).length > 0;
+  const hasUnk = data.rows.some(row => row[0] === 'UNK');
+  const popKeys = hasUnk ? ['AFR', 'AMR', 'EAS', 'EUR', 'SAS', 'UNK'] : ['AFR', 'AMR', 'EAS', 'EUR', 'SAS'];
+  const popDisplay = p => p === 'UNK' ? 'NA' : p;
+
+  const popPills = `<button type="button" class="pill-btn ${selPops.size === 0 ? 'active' : ''}" onclick="toggleLocusPop('ALL')">All</button>` +
+    popKeys.map(p => `<button type="button" class="pill-btn ${selPops.has(p) ? 'active' : ''}" onclick="toggleLocusPop('${p}')">${popDisplay(p)}</button>`).join('');
 
   if (data.mode === 'hml2') {
     const isT1 = data.pt === 'Type 1';
+    const orfFilterSpecs = [
+      [0, 'Gag'],
+      [1, 'Gag-Pro'],
+      [2, 'Gag-Pro-Pol'],
+      [3, isT1 ? 'T1 Env' : 'Env'],
+      [5, isT1 ? 'Np9' : 'Rec'],
+    ];
     const routes = [
       [0, 'Gag'],
       [1, 'Gag-Pro'],
@@ -3434,127 +3677,299 @@ function updateLocusStratifier() {
       ...(isT1 ? [[4, 'Gag-Pro-Pol-Env']] : []),
       [5, isT1 ? 'Np9' : 'Rec'],
     ];
+    const disSpecs = [
+      [0, 'gag', 0, 'Gag ORF'],
+      [1, 'pro', 1, 'Pro ORF'],
+      [2, 'pol', 2, 'Pol ORF'],
+      [3, 'env', 3, isT1 ? 'Type 1 Env frame (Δ292)' : 'Env ORF'],
+      [isT1 ? 5 : 4, isT1 ? 'np9' : 'rec', 5, isT1 ? 'Np9 (spliced)' : 'Rec (spliced)'],
+    ];
+
+    let totalAll = 0, totalSub = 0, provAll = 0, provSub = 0;
+    const allSp = Object.fromEntries(popKeys.map(p => [p, 0]));
+    const subSp = Object.fromEntries(popKeys.map(p => [p, 0]));
+    const allSt = { P: 0, S: 0, F: 0, A: 0 };
+    const subSt = { P: 0, S: 0, F: 0, A: 0 };
     const allRt = Object.fromEntries(routes.map(([b]) => [b, 0]));
     const subRt = Object.fromEntries(routes.map(([b]) => [b, 0]));
-    const subSt = { P: 0, S: 0, F: 0, A: 0 };
+    const mkCodeCnt = () => ({ I: 0, F: 0, S: 0, D: 0, T: 0, N: 0, A: 0, M: 0 });
+    const allDis = Object.fromEntries(disSpecs.map(([, k]) => [k, mkCodeCnt()]));
+    const subDis = Object.fromEntries(disSpecs.map(([, k]) => [k, mkCodeCnt()]));
 
-    data.rows.forEach(([sp, st, mask, cnt]) => {
+    const condEntries = Object.entries(orfConds).map(([b, v]) => [Number(b), v]);
+
+    data.rows.forEach(row => {
+      const sp = row[0], st = row[1], mask = row[2];
+      const dc = row.length === 5 ? row[3] : '------';
+      const cnt = row.length === 5 ? row[4] : row[3];
+
       totalAll += cnt;
       if (sp in allSp) allSp[sp] += cnt;
+      allSt[st] = (allSt[st] || 0) + cnt;
       routes.forEach(([b]) => { if ((mask >> b) & 1) allRt[b] += cnt; });
+      if (st === 'P' || st === 'F') {
+        provAll += cnt;
+        disSpecs.forEach(([ci, gKey]) => {
+          const ch = dc[ci] || '-';
+          if (ch !== '-' && ch in allDis[gKey]) allDis[gKey][ch] += cnt;
+        });
+      }
 
-      if (spSet.size < 5 && !spSet.has(sp)) return;
-      if (structFilter && st !== structFilter) return;
-      if (hasBit && (((mask >> bitIdx) & 1) !== wantVal)) return;
+      if (selPops.size > 0 && !selPops.has(sp)) return;
+      if (selStruct && st !== selStruct) return;
+      for (const [b, want] of condEntries) {
+        if (((mask >> b) & 1) !== want) return;
+      }
 
       totalSub += cnt;
       if (sp in subSp) subSp[sp] += cnt;
       subSt[st] = (subSt[st] || 0) + cnt;
       routes.forEach(([b]) => { if ((mask >> b) & 1) subRt[b] += cnt; });
+      if (st === 'P' || st === 'F') {
+        provSub += cnt;
+        disSpecs.forEach(([ci, gKey]) => {
+          const ch = dc[ci] || '-';
+          if (ch !== '-' && ch in subDis[gKey]) subDis[gKey][ch] += cnt;
+        });
+      }
     });
 
+    // Structure pills (only show states actually present at this locus)
+    const stNames = [['P', 'Provirus'], ['S', 'Solo-LTR'], ['F', 'Fragment'], ['A', 'Absent']];
+    const presentSt = stNames.filter(([k]) => allSt[k] > 0);
+    const structPills = presentSt.length > 1
+      ? `<div class="strat-grp"><strong>Structure:</strong><span class="pill-group"><button type="button" class="pill-btn ${!selStruct ? 'active' : ''}" onclick="setLocusStruct('')">Any</button>${presentSt.map(([k, lbl]) => `<button type="button" class="pill-btn ${selStruct === k ? 'active' : ''}" onclick="setLocusStruct('${k}')">${lbl}</button>`).join('')}</span></div>`
+      : '';
+
+    const orfSelects = orfFilterSpecs.map(([b, lbl]) => {
+      const cur = orfConds[String(b)];
+      const curStr = cur === 1 ? '1' : (cur === 0 ? '0' : '');
+      return `<label class="orf-sel-item"><span>${esc(lbl)}:</span><select class="${curStr ? 'is-active' : ''}" onchange="setLocusOrfCond(${b}, this.value)">
+        <option value="" ${curStr === '' ? 'selected' : ''}>Any</option>
+        <option value="1" ${curStr === '1' ? 'selected' : ''}>Intact</option>
+        <option value="0" ${curStr === '0' ? 'selected' : ''}>Disrupted / absent</option>
+      </select></label>`;
+    }).join('');
+
+    // Active filter chips
+    const chips = [];
+    if (selPops.size > 0) {
+      chips.push(`<span class="cond-chip">Ancestry: ${esc([...selPops].map(popDisplay).join(', '))} <button type="button" aria-label="Clear ancestry" onclick="toggleLocusPop('ALL')">&times;</button></span>`);
+    }
+    if (selStruct) {
+      const stLbl = (stNames.find(([k]) => k === selStruct) || [selStruct, selStruct])[1];
+      chips.push(`<span class="cond-chip">Structure: ${esc(stLbl)} <button type="button" aria-label="Clear structure" onclick="setLocusStruct('')">&times;</button></span>`);
+    }
+    orfFilterSpecs.forEach(([b, lbl]) => {
+      if (String(b) in orfConds) {
+        const vLbl = orfConds[String(b)] === 1 ? 'Intact' : 'Disrupted / absent';
+        chips.push(`<span class="cond-chip">${esc(lbl)} = ${vLbl} <button type="button" aria-label="Remove ${esc(lbl)} filter" onclick="setLocusOrfCond(${b}, '')">&times;</button></span>`);
+      }
+    });
+
+    const controlsHtml = `<div class="cond-bar">
+      <div class="strat-grp"><strong>Ancestry:</strong><span class="pill-group">${popPills}</span></div>
+      ${structPills}
+      <div class="orf-filter-row"><strong>Filter ORFs:</strong> ${orfSelects}</div>
+      ${chips.length ? `<div class="active-cond-row"><strong style="font-size:12px;color:var(--ink);">Active:</strong> ${chips.join('')} <button type="button" class="act-link" style="font-size:12px;" onclick="resetLocusStratifier()">Reset all</button></div>` : ''}
+    </div>`;
+
     if (!totalSub) {
-      host.innerHTML = `<p class="note-line">0 haplotypes match this filter combination.</p>`;
+      host.innerHTML = `${controlsHtml}<p class="note-line" style="margin:6px 0 0;">0 / ${totalAll} haplotypes match this filter combination. Remove a condition or click Reset all.</p>`;
       return;
     }
 
-    const rtRows = routes.map(([b, lbl]) => {
-      const sPct = (subRt[b] / totalSub) * 100;
-      const aPct = (allRt[b] / totalAll) * 100;
-      const isCond = hasBit && b === bitIdx;
-      return `<tr>
-        <td class="mono"><strong>${esc(lbl)}</strong>${isCond ? ' <span class="note-line">(conditioned)</span>' : ''}</td>
-        <td class="mono"><strong>${sPct.toFixed(1)}%</strong> (${subRt[b]}/${totalSub})</td>
-        <td class="mono">${aPct.toFixed(1)}%</td>
-        <td class="mono">${fmtDeltaPct(sPct, aPct)}</td>
-      </tr>`;
-    }).join('');
+    const statusLine = hasFilter
+      ? `<div class="note-line" style="margin:0 0 10px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub} / ${totalAll}</span> haplotypes (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; Showing how structure, remaining ORFs, and ancestry break down under this selection</div>`
+      : `<div class="note-line" style="margin:0 0 10px;">Showing all <span class="mono">${totalAll}</span> HPRC haplotypes. Pick any ancestry, structure, or ORF filter above (for example, <strong>Gag: Intact</strong>) — or click <strong>Intact</strong> / <strong>Disrupted</strong> on any bar — to see how the rest break down.</div>`;
 
-    const spBars = pops.map(p => {
-      const pct = (subSp[p] / totalSub) * 100;
-      const base = (allSp[p] / totalAll) * 100;
-      return `<div class="bar-row" style="grid-template-columns:40px 1fr 122px;">
-        <span>${p}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
-        <span style="text-align:right;">${pct.toFixed(1)}% (${subSp[p]}) ${fmtDeltaPct(pct, base)}</span>
-      </div>`;
-    }).join('');
+    const probRows = [];
+    // 1. Structural state bar (live!)
+    const stSegs = [];
+    const pushSt = (k, lbl, cls) => {
+      if (subSt[k] > 0) {
+        const sPct = (subSt[k] / totalSub) * 100;
+        const aPct = (allSt[k] / totalAll) * 100;
+        stSegs.push({ lbl, pct: sPct, cnt: `${subSt[k]}/${totalSub}`, cls, deltaHtml: hasFilter ? fmtDeltaPct(sPct, aPct) : '' });
+      }
+    };
+    pushSt('P', 'Provirus', 'seg-ok');
+    pushSt('S', 'Solo-LTR', 'seg-alt');
+    pushSt('F', 'Fragment', 'seg-fs');
+    pushSt('A', 'Absent / empty site', 'seg-miss');
+    probRows.push(renderProbRow('Structural state', `${totalSub} ${hasFilter ? 'matched' : 'artifact-filtered'} HPRC haplotypes`, stSegs));
 
-    const stSummary = `Provirus ${subSt.P} · Solo-LTR ${subSt.S}${subSt.F ? ' · Fragment ' + subSt.F : ''}`;
-    host.innerHTML = `
-      <div class="note-line" style="margin-bottom:8px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub} / ${totalAll}</span> haplotypes (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; ${stSummary}</div>
-      <div class="table-surface" style="margin-bottom:10px;"><table>
-        <thead><tr><th>Translation Route</th><th>Filtered Subset</th><th>All Haps</th><th>&Delta;</th></tr></thead>
-        <tbody>${rtRows}</tbody>
-      </table></div>
-      <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:4px;">Ancestry breakdown of filtered haplotypes (vs. overall cohort)</div>
-      ${spBars}`;
+    // Copy number bar (locus-level CNV spectrum from Table S5 when multi-copy)
+    const cnv = r.cnv;
+    if (!hasFilter && cnv && cnv.mc > 0 && (cnv.kn || cnv.el)) {
+      const Ncnv = cnv.kn || cnv.el;
+      const mcPct = (cnv.mc / Ncnv) * 100;
+      probRows.push(renderProbRow('Copy number (locus-level)', `max ${cnv.max_cp}x per haplotype`, [
+        { lbl: 'Single-copy (1x)', pct: Math.max(0, 100 - mcPct), cnt: `${Ncnv - cnv.mc}/${Ncnv}`, cls: 'seg-ok' },
+        { lbl: `Multi-copy (2–${cnv.max_cp}x)`, pct: mcPct, cnt: `${cnv.mc}/${Ncnv}`, cls: 'seg-alt' },
+      ]));
+    }
+
+    // 2. Per-ORF exact disruption bars (live from disCode!)
+    if (provSub > 0) {
+      disSpecs.forEach(([, gKey, routeBit, lbl]) => {
+        const sc = subDis[gKey];
+        const ac = allDis[gKey];
+        const sTot = sc.I + sc.F + sc.S + sc.D + sc.T + sc.N + sc.A + sc.M;
+        const aTot = ac.I + ac.F + ac.S + ac.D + ac.T + ac.N + ac.A + ac.M;
+        if (!sTot) return;
+        const pos = data.dis?.[gKey]?.pos || '';
+        const segs = [];
+        const okPct = (sc.I / sTot) * 100;
+        const baseOkPct = aTot ? (ac.I / aTot) * 100 : 0;
+        if (sc.I) segs.push({ lbl: 'Intact', pct: okPct, cnt: `${sc.I}/${sTot}`, cls: 'seg-ok', deltaHtml: hasFilter ? fmtDeltaPct(okPct, baseOkPct) : '' });
+        if (sc.F) segs.push({ lbl: `Frameshift${pos && pos.startsWith('FS@') ? ' (' + pos + ')' : ''}`, pct: (sc.F / sTot) * 100, cnt: `${sc.F}/${sTot}`, cls: 'seg-fs' });
+        if (sc.S) segs.push({ lbl: `Premature stop${pos && !pos.startsWith('del') && !pos.startsWith('FS@') ? ' (' + pos + ')' : ''}`, pct: (sc.S / sTot) * 100, cnt: `${sc.S}/${sTot}`, cls: 'seg-stop' });
+        if (sc.D) segs.push({ lbl: `Major deletion${pos && pos.startsWith('del') ? ' (' + pos + ')' : ''}`, pct: (sc.D / sTot) * 100, cnt: `${sc.D}/${sTot}`, cls: 'seg-del' });
+        if (sc.T) segs.push({ lbl: 'Start lost', pct: (sc.T / sTot) * 100, cnt: `${sc.T}/${sTot}`, cls: 'seg-alt' });
+        if (sc.N) segs.push({ lbl: 'Disrupting insertion', pct: (sc.N / sTot) * 100, cnt: `${sc.N}/${sTot}`, cls: 'seg-alt' });
+        if (sc.A) segs.push({ lbl: 'Structurally deleted', pct: (sc.A / sTot) * 100, cnt: `${sc.A}/${sTot}`, cls: 'seg-miss' });
+        if (sc.M) segs.push({ lbl: 'Not called / missing', pct: (sc.M / sTot) * 100, cnt: `${sc.M}/${sTot}`, cls: 'seg-miss' });
+
+        const picked = orfConds[String(routeBit)];
+        const filterTag = gKey === 'pro' ? 'Filter Gag-Pro:' : (gKey === 'pol' ? 'Filter Gag-Pro-Pol:' : 'Filter:');
+        const actHtml = `<span class="prob-act">${filterTag} <button type="button" class="${picked === 1 ? 'is-picked' : ''}" onclick="toggleLocusOrfQuick(${routeBit}, 1)">Intact</button>&middot;<button type="button" class="${picked === 0 ? 'is-picked' : ''}" onclick="toggleLocusOrfQuick(${routeBit}, 0)">Disrupted</button></span>`;
+        const unit = (subSt.F > subSt.P) ? 'fragment' : 'provirus';
+        probRows.push(renderProbRow(lbl, `${sTot} ${hasFilter ? 'matched ' : ''}${unit} haps`, segs, actHtml));
+      });
+    } else {
+      probRows.push(`<p class="note-line" style="margin:2px 0;">All ${totalSub} matched haplotypes lack an internal provirus (solo-LTR or absent site), so internal Gag/Pro/Pol/Env reading frames are absent.</p>`);
+    }
+
+    // 3. When filtered: also show exact translation-route conditional table + ancestry composition breakdown!
+    let extraCondHtml = '';
+    if (hasFilter) {
+      const rtRows = routes.map(([b, lbl]) => {
+        const sPct = (subRt[b] / totalSub) * 100;
+        const aPct = (allRt[b] / totalAll) * 100;
+        const isCond = String(b) in orfConds;
+        return `<tr>
+          <td class="mono"><strong>${esc(lbl)}</strong>${isCond ? ' <span class="note-line">(filtered)</span>' : ''}</td>
+          <td class="mono"><strong>${sPct.toFixed(1)}%</strong> (${subRt[b]}/${totalSub})</td>
+          <td class="mono">${aPct.toFixed(1)}%</td>
+          <td class="mono">${fmtDeltaPct(sPct, aPct)}</td>
+        </tr>`;
+      }).join('');
+
+      const spBars = popKeys.map(p => {
+        const pct = (subSp[p] / totalSub) * 100;
+        const base = (allSp[p] / totalAll) * 100;
+        return `<div class="bar-row" style="grid-template-columns:40px 1fr 132px;">
+          <span>${popDisplay(p)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <span style="text-align:right;">${pct.toFixed(1)}% (${subSp[p]}) ${fmtDeltaPct(pct, base)}</span>
+        </div>`;
+      }).join('');
+
+      extraCondHtml = `
+        <div style="margin-top:12px;">
+          <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:4px;">Canonical translation routes across matched haplotypes (all ${totalSub} matched vs. all ${totalAll})</div>
+          <div class="table-surface" style="margin-bottom:10px;"><table>
+            <thead><tr><th>Translation Route</th><th>Filtered Subset</th><th>All Haps</th><th>&Delta;</th></tr></thead>
+            <tbody>${rtRows}</tbody>
+          </table></div>
+          <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:4px;">Ancestry composition of matched haplotypes (share of filtered group vs. all ${totalAll})</div>
+          ${spBars}
+        </div>`;
+    }
+
+    host.innerHTML = `${controlsHtml}${statusLine}<div class="prob-list">${probRows.join('')}</div>${extraCondHtml}`;
   } else {
+    // Pan-clade 754-hap polymorphic locus (2,135 loci)
     const allTr = data.traits.map(() => 0);
     const subTr = data.traits.map(() => 0);
+    let totalAll = 0, totalSub = 0;
+    const allSp = Object.fromEntries(popKeys.map(p => [p, 0]));
+    const subSp = Object.fromEntries(popKeys.map(p => [p, 0]));
+    const condEntries = Object.entries(orfConds).map(([b, v]) => [Number(b), v]);
+
     data.rows.forEach(([sp, mask, cnt]) => {
       totalAll += cnt;
       if (sp in allSp) allSp[sp] += cnt;
       data.traits.forEach((_, b) => { if ((mask >> b) & 1) allTr[b] += cnt; });
 
-      if (spSet.size < 5 && !spSet.has(sp)) return;
-      if (hasBit && (((mask >> bitIdx) & 1) !== wantVal)) return;
+      if (selPops.size > 0 && !selPops.has(sp)) return;
+      for (const [b, want] of condEntries) {
+        if (((mask >> b) & 1) !== want) return;
+      }
 
       totalSub += cnt;
       if (sp in subSp) subSp[sp] += cnt;
       data.traits.forEach((_, b) => { if ((mask >> b) & 1) subTr[b] += cnt; });
     });
 
+    const trSelects = data.traits.map((lbl, b) => {
+      const cur = orfConds[String(b)];
+      const curStr = cur === 1 ? '1' : (cur === 0 ? '0' : '');
+      return `<label class="orf-sel-item"><span>${esc(lbl)}:</span><select class="${curStr ? 'is-active' : ''}" onchange="setLocusOrfCond(${b}, this.value)">
+        <option value="" ${curStr === '' ? 'selected' : ''}>Any</option>
+        <option value="1" ${curStr === '1' ? 'selected' : ''}>Present / intact</option>
+        <option value="0" ${curStr === '0' ? 'selected' : ''}>Absent / disrupted</option>
+      </select></label>`;
+    }).join('');
+
+    const chips = [];
+    if (selPops.size > 0) {
+      chips.push(`<span class="cond-chip">Ancestry: ${esc([...selPops].map(popDisplay).join(', '))} <button type="button" aria-label="Clear ancestry" onclick="toggleLocusPop('ALL')">&times;</button></span>`);
+    }
+    data.traits.forEach((lbl, b) => {
+      if (String(b) in orfConds) {
+        const vLbl = orfConds[String(b)] === 1 ? 'Present / intact' : 'Absent / disrupted';
+        chips.push(`<span class="cond-chip">${esc(lbl)} = ${vLbl} <button type="button" aria-label="Remove filter" onclick="setLocusOrfCond(${b}, '')">&times;</button></span>`);
+      }
+    });
+
+    const controlsHtml = `<div class="cond-bar">
+      <div class="strat-grp"><strong>Ancestry:</strong><span class="pill-group">${popPills}</span></div>
+      <div class="orf-filter-row"><strong>Filter features:</strong> ${trSelects}</div>
+      ${chips.length ? `<div class="active-cond-row"><strong style="font-size:12px;color:var(--ink);">Active:</strong> ${chips.join('')} <button type="button" class="act-link" style="font-size:12px;" onclick="resetLocusStratifier()">Reset all</button></div>` : ''}
+    </div>`;
+
     if (!totalSub) {
-      host.innerHTML = `<p class="note-line">0 haplotypes match this filter combination.</p>`;
+      host.innerHTML = `${controlsHtml}<p class="note-line" style="margin:6px 0 0;">0 / ${totalAll} HPRC haplotypes match this filter combination. Remove a condition or click Reset all.</p>`;
       return;
     }
 
-    const trRows = data.traits.map((lbl, b) => {
+    const statusLine = hasFilter
+      ? `<div class="note-line" style="margin:0 0 10px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub} / ${totalAll}</span> HPRC haplotypes (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; Showing conditional breakdown vs. all ${totalAll}</div>`
+      : `<div class="note-line" style="margin:0 0 10px;">Showing all <span class="mono">${totalAll}</span> HPRC haplotypes. Pick any ancestry or feature filter above to see how the remaining features and ancestries break down.</div>`;
+
+    const probRows = data.traits.map((lbl, b) => {
       const sPct = (subTr[b] / totalSub) * 100;
       const aPct = (allTr[b] / totalAll) * 100;
-      const isCond = hasBit && b === bitIdx;
-      return `<tr>
-        <td><strong>${esc(lbl)}</strong>${isCond ? ' <span class="note-line">(conditioned)</span>' : ''}</td>
-        <td class="mono"><strong>${sPct.toFixed(1)}%</strong> (${subTr[b]}/${totalSub})</td>
-        <td class="mono">${aPct.toFixed(1)}%</td>
-        <td class="mono">${fmtDeltaPct(sPct, aPct)}</td>
-      </tr>`;
-    }).join('');
+      const picked = orfConds[String(b)];
+      const isPres = /present/i.test(lbl);
+      const actHtml = `<span class="prob-act">Filter: <button type="button" class="${picked === 1 ? 'is-picked' : ''}" onclick="toggleLocusOrfQuick(${b}, 1)">${isPres ? 'Present' : 'Intact'}</button>&middot;<button type="button" class="${picked === 0 ? 'is-picked' : ''}" onclick="toggleLocusOrfQuick(${b}, 0)">${isPres ? 'Absent' : 'Disrupted'}</button></span>`;
+      return renderProbRow(lbl, `${totalSub} ${hasFilter ? 'matched ' : ''}HPRC haplotypes`, [
+        { lbl: isPres ? 'Present' : 'Intact', pct: sPct, cnt: `${subTr[b]}/${totalSub}`, cls: 'seg-ok', deltaHtml: hasFilter ? fmtDeltaPct(sPct, aPct) : '' },
+        { lbl: isPres ? 'Absent' : 'Disrupted / absent', pct: Math.max(0, 100 - sPct), cnt: `${totalSub - subTr[b]}/${totalSub}`, cls: isPres ? 'seg-miss' : 'seg-stop' },
+      ], actHtml);
+    });
 
-    const spBars = pops.map(p => {
-      const pct = (subSp[p] / totalSub) * 100;
-      const base = (allSp[p] / totalAll) * 100;
-      return `<div class="bar-row" style="grid-template-columns:40px 1fr 122px;">
-        <span>${p}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
-        <span style="text-align:right;">${pct.toFixed(1)}% (${subSp[p]}) ${fmtDeltaPct(pct, base)}</span>
+    let spHtml = '';
+    if (hasFilter) {
+      const spBars = popKeys.map(p => {
+        const pct = (subSp[p] / totalSub) * 100;
+        const base = (allSp[p] / totalAll) * 100;
+        return `<div class="bar-row" style="grid-template-columns:40px 1fr 132px;">
+          <span>${popDisplay(p)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <span style="text-align:right;">${pct.toFixed(1)}% (${subSp[p]}) ${fmtDeltaPct(pct, base)}</span>
+        </div>`;
+      }).join('');
+      spHtml = `<div style="margin-top:12px;">
+        <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:4px;">Ancestry composition of matched haplotypes (share of filtered group vs. all ${totalAll})</div>
+        ${spBars}
       </div>`;
-    }).join('');
+    }
 
-    host.innerHTML = `
-      <div class="note-line" style="margin-bottom:8px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub} / ${totalAll}</span> HPRC haplotypes (${((totalSub / totalAll) * 100).toFixed(1)}%)</div>
-      <div class="table-surface" style="margin-bottom:10px;"><table>
-        <thead><tr><th>Polymorphic Feature / ORF</th><th>Filtered Subset</th><th>All 754</th><th>&Delta;</th></tr></thead>
-        <tbody>${trRows}</tbody>
-      </table></div>
-      <div class="note-line" style="font-weight:700;color:var(--ink);margin-bottom:4px;">Ancestry breakdown of filtered haplotypes (vs. all 754)</div>
-      ${spBars}`;
+    host.innerHTML = `${controlsHtml}${statusLine}<div class="prob-list">${probRows.join('')}</div>${spHtml}`;
   }
-}
-
-function renderProbRow(title, denomNote, segments) {
-  const cleanSegs = segments.filter(s => s.pct > 0.05);
-  if (!cleanSegs.length) return '';
-  const bars = cleanSegs.map(s => `<div class="prob-seg ${s.cls}" style="width:${s.pct.toFixed(1)}%" title="${esc(s.lbl)} (${s.pct.toFixed(1)}%)"></div>`).join('');
-  const legend = cleanSegs.map(s =>
-    `<span><i class="prob-swatch ${s.cls}"></i><strong>${s.pct.toFixed(1)}%</strong> ${esc(s.lbl)}${s.cnt ? ' <span class="mono">(' + esc(s.cnt) + ')</span>' : ''}</span>`
-  ).join('');
-  return `<div class="prob-item">
-    <div class="prob-head"><strong>${esc(title)}</strong><span class="note-line">${esc(denomNote)}</span></div>
-    <div class="prob-stack" role="img" aria-label="${esc(title)}: ${cleanSegs.map(s => s.pct.toFixed(1) + '% ' + s.lbl).join(', ')}">${bars}</div>
-    <div class="prob-legend">${legend}</div>
-  </div>`;
 }
 
 function getHml2DisruptMap(x) {
@@ -3565,6 +3980,19 @@ function getHml2DisruptMap(x) {
 }
 
 function renderWhatVariesHere(r, linkedOrfs, l1) {
+  const stratData = resolveLocusStratData(r);
+  if (stratData) {
+    LOCUS_STRAT_STATE = { r, data: stratData, pops: new Set(), struct: '', orfConds: {} };
+    return `<div class="sheet-sec">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:8px;">
+        <h4 style="margin:0;border:none;padding:0;">What varies here &middot; Interactive haplotype filter</h4>
+        <button type="button" class="act-link" onclick="resetLocusStratifier()">Reset</button>
+      </div>
+      <div id="what-varies-interactive"></div>
+    </div>`;
+  }
+  LOCUS_STRAT_STATE = null;
+
   const x = r.raw;
   const rows = [];
 
@@ -3592,33 +4020,6 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
         { lbl: 'Present', pct: p, cnt: `${x.np}/${x.nh}`, cls: 'seg-ok' },
         { lbl: 'Absent / empty site', pct: Math.max(0, 100 - p), cnt: `${x.nh - x.np}/${x.nh}`, cls: 'seg-miss' },
       ]));
-    }
-    const dis = getHml2DisruptMap(x);
-    if (dis) {
-      const pt = x.pt || 'Type 2';
-      const specs = [
-        ['gag', 'Gag ORF'],
-        ['pro', 'Pro ORF'],
-        ['pol', 'Pol ORF'],
-        ['env', pt === 'Type 1' ? 'Type 1 Env frame (Δ292)' : 'Env ORF'],
-        [pt === 'Type 1' ? 'np9' : 'rec', pt === 'Type 1' ? 'Np9 (spliced)' : 'Rec (spliced)'],
-      ];
-      specs.forEach(([k, lbl]) => {
-        const d = dis[k];
-        if (!d) return;
-        const tot = (d.ok || 0) + (d.stop || 0) + (d.fs || 0) + (d.del || 0) + (d.abs || 0) + (d.start || 0) + (d.ins || 0) + (d.miss || 0);
-        if (!tot) return;
-        const segs = [];
-        if (d.ok) segs.push({ lbl: 'Intact', pct: (d.ok / tot) * 100, cnt: `${d.ok}/${tot}`, cls: 'seg-ok' });
-        if (d.fs) segs.push({ lbl: `Frameshift${d.pos ? ' (' + d.pos + ')' : ''}`, pct: (d.fs / tot) * 100, cnt: `${d.fs}/${tot}`, cls: 'seg-fs' });
-        if (d.stop) segs.push({ lbl: `Premature stop${d.pos && !d.pos.startsWith('del') && !d.pos.startsWith('FS@') ? ' (' + d.pos + ')' : ''}`, pct: (d.stop / tot) * 100, cnt: `${d.stop}/${tot}`, cls: 'seg-stop' });
-        if (d.del) segs.push({ lbl: `Major deletion${d.pos ? ' (' + d.pos + ')' : ''}`, pct: (d.del / tot) * 100, cnt: `${d.del}/${tot}`, cls: 'seg-del' });
-        if (d.start) segs.push({ lbl: 'Start lost', pct: (d.start / tot) * 100, cnt: `${d.start}/${tot}`, cls: 'seg-alt' });
-        if (d.ins) segs.push({ lbl: 'Disrupting insertion', pct: (d.ins / tot) * 100, cnt: `${d.ins}/${tot}`, cls: 'seg-alt' });
-        if (d.abs) segs.push({ lbl: 'Structurally deleted', pct: (d.abs / tot) * 100, cnt: `${d.abs}/${tot}`, cls: 'seg-miss' });
-        if (d.miss) segs.push({ lbl: 'Not called / missing', pct: (d.miss / tot) * 100, cnt: `${d.miss}/${tot}`, cls: 'seg-miss' });
-        rows.push(renderProbRow(lbl, `${tot} ${x.frag ? 'fragment' : 'provirus'} haplotypes`, segs));
-      });
     }
   } else if (r.kind === 'locus') {
     if (x.nh > 0) {
@@ -4327,7 +4728,11 @@ function openRecordSheet(r, pushUrl = true) {
       ${x.tail ? `<dt>Poly-A/T tail</dt><dd>${esc(x.tail)}</dd>` : ''}
     </dl></div>`;
     body += renderMeiOrSoloSchematicSvg(r);
-    body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HGSVC3');
+    body += popBars(
+      x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HGSVC3',
+      x.src === 'NONREF' ? `Non-ref ${x.sub} insertion presence` : `GRCh38 ${x.sub} allele retention`,
+      `% of ${x.nh} phased HGSVC3 haplotypes per superpopulation ${x.src === 'NONREF' ? 'carrying this insertion' : 'retaining the GRCh38 allele'} · overall ${((x.af ?? 0) * 100).toFixed(1)}% (${x.np}/${x.nh})`
+    );
     body += renderRegBlock(r);
     body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
       <div class="link-bar">
@@ -4380,7 +4785,13 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Coding variants</dt><dd>${esc(x.edits || 'No coding variants')}</dd>
     </dl></div>`;
     body += renderNcOrfSchematicSvg(r);
-    body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, true);
+    body += popBars(
+      x.afr, x.amr, x.eas, x.eur, x.sas, true, 'HPRC',
+      r.varTier === 'nonref' ? `Non-ref ${x.aa} aa ORF allele frequency` : `Intact ${x.aa} aa ORF frequency`,
+      r.varTier === 'nonref'
+        ? `% of HPRC phased haplotypes per superpopulation carrying the non-reference ${x.aa} aa reading frame (vs. GRCh38 ${x.ref_aa} aa)`
+        : `% of HPRC phased haplotypes per superpopulation carrying an intact ${x.aa} aa reading frame`
+    );
     body += renderRegBlock(r);
 
     body += `<div class="sheet-sec"><h4>Amino acid &amp; genetic sequences</h4>`;
@@ -4438,7 +4849,6 @@ function openRecordSheet(r, pushUrl = true) {
     } else {
       body += renderCladeArchitectureAndRoutes(r, linkedOrfs, l1);
     }
-    body += renderLocusStratifierSection(r);
     if (cnv && cnv.dist && cnv.dist.length) {
       body += arrayDistBars(cnv.dist, cnv.kn || cnv.el);
     }
@@ -4454,9 +4864,27 @@ function openRecordSheet(r, pushUrl = true) {
         <p class="note-line" style="margin-top:6px;">${esc(cnv.obs)}</p></div>`;
     }
 
-    if (tr) body += popBars(tr.afr, tr.amr, tr.eas, tr.eur, tr.sas, false);
-    else if (l1 && l1.afr != null) body += popBars(l1.afr, l1.amr, l1.eas, l1.eur, l1.sas, false);
-    else if (r.kind === 'hml2') body += popBars(x.afr, null, x.eas, x.eur, null, false);
+    if (tr) {
+      const evLbl = traitEventLabel(tr);
+      body += popBars(
+        tr.afr, tr.amr, tr.eas, tr.eur, tr.sas, false, 'HPRC', evLbl,
+        `% of ${tr.nh || 754} phased HPRC haplotypes per superpopulation positive for "${evLbl}" · overall ${((tr.af ?? 0) * 100).toFixed(1)}%`
+      );
+    } else if (l1 && l1.afr != null) {
+      const isDual = l1.tier === 'FULL_DUAL_INTACT_RC';
+      body += popBars(
+        l1.afr, l1.amr, l1.eas, l1.eur, l1.sas, false, 'HPRC',
+        isDual ? 'Dual-intact LINE-1 (ORF1p + ORF2p) frequency' : `LINE-1 (${x.sub}) element frequency`,
+        isDual ? '% of 754 phased HPRC haplotypes per superpopulation carrying both intact ORF1p and ORF2p' : `% of 754 phased HPRC haplotypes per superpopulation carrying ${x.sub}`
+      );
+    } else if (r.kind === 'hml2') {
+      const isEmpty = x.et === 'empty_site';
+      body += popBars(
+        x.afr, null, x.eas, x.eur, null, false, 'HPRC',
+        isEmpty ? 'Non-ref HML-2 insertion presence' : 'HML-2 element presence',
+        `% of callable HPRC haplotypes per superpopulation carrying this HML-2 element (AFR, EAS, EUR reported${x.nh ? '; overall ' + ((x.pf ?? 0) * 100).toFixed(1) + '%, ' + x.np + '/' + x.nh : ''})`
+      );
+    }
 
     body += renderRegBlock(r);
 
@@ -4530,8 +4958,11 @@ function openRecordSheet(r, pushUrl = true) {
       ${x.gwas ? `<dt>GWAS</dt><dd>${esc(x.gwas)}</dd>` : ''}
     </dl></div>`;
     body += renderMeiOrSoloSchematicSvg(r);
-    body += renderLocusStratifierSection(r);
-    body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, false);
+    body += popBars(
+      x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HPRC',
+      `${x.sub} solo-LTR presence`,
+      `% of 754 phased HPRC haplotypes per superpopulation carrying this ${x.sub} solo-LTR · overall ${((x.af ?? 0) * 100).toFixed(1)}%`
+    );
     body += renderRegBlock(r);
     body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
       <div class="link-bar">
@@ -4563,7 +4994,11 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Restored / Lost</dt><dd>${x.n_res} restored · ${x.n_lost} lost</dd>
     </dl></div>`;
     body += renderTeOrfSchematicSvg(r);
-    body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, false);
+    body += popBars(
+      x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HPRC',
+      `Intact ${fl.title} (${x.mod_aa} aa) frequency`,
+      `% of 754 phased HPRC haplotypes per superpopulation carrying this uninterrupted Pfam-verified ORF · overall ${((x.freq ?? 0) * 100).toFixed(1)}% (${x.n_int}/754)`
+    );
     body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>

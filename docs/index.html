@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.4" />
-  <link rel="stylesheet" href="css/style.css?v=4.4" />
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.5" />
+  <link rel="stylesheet" href="css/style.css?v=4.5" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -62,7 +62,7 @@
 
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-tab="browse">Catalog &amp; Lookup</button>
-        <button class="nav-btn" data-tab="donors">Diversity &amp; Donors</button>
+        <button class="nav-btn" data-tab="donors">Cohort Stratifier</button>
         <button class="nav-btn" data-tab="data">Downloads &amp; API</button>
         <span class="nav-sep"></span>
         <a class="nav-ext" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a>
@@ -140,6 +140,21 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="noncoding" checked onchange="onFacetChange()" /> Non-coding / RNA</span><span class="facet-cnt" id="cnt-code-noncoding"></span></label>
           </details>
 
+          <details class="facet-group" id="facet-grp-orf" open>
+            <summary>
+              <span class="facet-title">Intact viral / TE ORF <span id="orf-active-cnt" class="note-line" style="font-weight:400;"></span></span>
+              <button type="button" class="act-link" style="font-size:11.5px;font-weight:400;" onclick="event.stopPropagation();clearOrfFilters()">Clear</button>
+            </summary>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="gag" onchange="onFacetChange()" /> Intact Gag</span><span class="facet-cnt" id="cnt-orf-gag"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="pro" onchange="onFacetChange()" /> Intact Pro</span><span class="facet-cnt" id="cnt-orf-pro"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="pol" onchange="onFacetChange()" /> Intact Pol</span><span class="facet-cnt" id="cnt-orf-pol"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="env" onchange="onFacetChange()" /> Intact Env (T1 / T2)</span><span class="facet-cnt" id="cnt-orf-env"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="acc" onchange="onFacetChange()" /> Intact Rec / Np9</span><span class="facet-cnt" id="cnt-orf-acc"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="orf1p" onchange="onFacetChange()" /> Intact L1 ORF1p</span><span class="facet-cnt" id="cnt-orf-orf1p"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="orf2p" onchange="onFacetChange()" /> Intact L1 ORF2p</span><span class="facet-cnt" id="cnt-orf-orf2p"></span></label>
+            <div class="note-line" style="font-size:11.5px;margin-top:4px;">Requires all checked ORFs (AND)</div>
+          </details>
+
           <details class="facet-group" id="facet-grp-reg">
             <summary>
               <span class="facet-title">Regulatory &amp; features <span id="reg-active-cnt" class="note-line" style="font-weight:400;"></span></span>
@@ -192,6 +207,8 @@
                       <button type="button" onclick="loadExampleSet('gwas');closeInlineMenus()">GWAS lead rsIDs</button>
                     </div>
                   </details>
+                  <span class="sep-dot">&middot;</span>
+                  <button type="button" class="act-link" onclick="switchTab('donors')">Stratify 377 HPRC donors by ancestry &amp; intact ORF &rarr;</button>
                 </div>
               </div>
             </div>
@@ -280,6 +297,7 @@
           </div>
 
           <div id="compare-bar-browse" class="compare-bar" style="display:none;"></div>
+          <div id="browse-composition" class="comp-strip" style="display:none;"></div>
 
           <!-- View 1: Elements (serves both full faceted catalog & active search/BED lookup) -->
           <div id="view-browse-elements">
@@ -291,7 +309,7 @@
                     <th class="sortable" data-sort="chr" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></button></th>
                     <th class="sortable col-type" data-sort="type" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></button></th>
                     <th class="sortable col-var" data-sort="var" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','var')">Variability<span class="sort-ico"></span></button></th>
-                    <th>Population frequencies</th>
+                    <th>Variation &amp; frequencies</th>
                     <th class="sortable col-reg" data-sort="note" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></button></th>
                     <th style="width:52px;text-align:right;">Pin</th>
                   </tr>
@@ -353,37 +371,42 @@
       </div>
     </section>
 
-    <!-- TAB 2: STRATIFIED DIVERSITY & HPRC DONORS (377) -->
+    <!-- TAB 2: COHORT STRATIFIER & HPRC DONORS (377) -->
     <section id="tab-donors" class="tab-panel">
       <div class="page-full">
-        <h1>Stratified diversity &amp; HPRC donors</h1>
-        <p class="lead">Filter 377 HPRC donors by ancestry or by whether they carry a specific intact dark-genome ORF, then see how other retroelement clades, active LINE-1s, and polymorphic loci co-vary.</p>
+        <h1>Cohort stratifier &amp; HPRC donors</h1>
+        <p class="lead">Filter 377 phased HPRC donors by ancestry and one or more intact dark-genome ORF conditions (for example, <em>HML-2 1q22 Gag intact = Carrier</em>), then inspect how clade ORF burden, ancestry composition, and other polymorphic loci break down under that selection. For within-locus conditioning (e.g., Gag vs. Pol/Env on the same provirus), click any polymorphic element in the catalog.</p>
 
         <div class="sec-head" style="margin-top:10px;">
-          <h2>Interactive cohort stratification</h2>
-          <button class="act-link" onclick="resetCohortStrat()">Reset stratification</button>
+          <h2>Interactive multi-condition cohort stratifier</h2>
+          <button type="button" class="act-link" onclick="resetCohortStrat()">Reset filters</button>
         </div>
-        <div class="strat-controls" id="cohort-strat-controls">
+        <div class="cond-bar" id="cohort-strat-controls">
           <div class="strat-grp">
             <strong>Ancestry:</strong>
-            <label><input type="checkbox" class="cs-sp" value="AFR" checked onchange="renderCohortStrat()" /> AFR</label>
-            <label><input type="checkbox" class="cs-sp" value="AMR" checked onchange="renderCohortStrat()" /> AMR</label>
-            <label><input type="checkbox" class="cs-sp" value="EAS" checked onchange="renderCohortStrat()" /> EAS</label>
-            <label><input type="checkbox" class="cs-sp" value="EUR" checked onchange="renderCohortStrat()" /> EUR</label>
-            <label><input type="checkbox" class="cs-sp" value="SAS" checked onchange="renderCohortStrat()" /> SAS</label>
-            <label><input type="checkbox" class="cs-sp" value="UNK" checked onchange="renderCohortStrat()" /> Unassigned (9)</label>
+            <span class="pill-group" id="cs-pop-pills">
+              <button type="button" class="pill-btn active" data-pop="ALL" onclick="toggleCohortPop('ALL')">All</button>
+              <button type="button" class="pill-btn" data-pop="AFR" onclick="toggleCohortPop('AFR')">AFR</button>
+              <button type="button" class="pill-btn" data-pop="AMR" onclick="toggleCohortPop('AMR')">AMR</button>
+              <button type="button" class="pill-btn" data-pop="EAS" onclick="toggleCohortPop('EAS')">EAS</button>
+              <button type="button" class="pill-btn" data-pop="EUR" onclick="toggleCohortPop('EUR')">EUR</button>
+              <button type="button" class="pill-btn" data-pop="SAS" onclick="toggleCohortPop('SAS')">SAS</button>
+              <button type="button" class="pill-btn" data-pop="UNK" onclick="toggleCohortPop('UNK')">Unassigned</button>
+            </span>
           </div>
           <div class="strat-grp">
-            <strong>Condition on ORF / locus:</strong>
-            <select id="cs-marker" onchange="renderCohortStrat()">
-              <option value="">No ORF condition (all donors)</option>
+            <strong>Add ORF / locus filter:</strong>
+            <select id="cs-marker" onchange="onCohortMarkerSelect()">
+              <option value="">Choose an intact ORF or polymorphic locus...</option>
             </select>
-            <select id="cs-state" onchange="renderCohortStrat()">
+            <select id="cs-state">
               <option value="carrier">Carrier (&ge;1 intact copy)</option>
-              <option value="hom">Homozygous intact (2 copies)</option>
+              <option value="hom">Homozygous (2 intact copies)</option>
               <option value="noncarrier">Non-carrier (0 intact copies)</option>
             </select>
+            <button type="button" class="btn btn-sm btn-primary" onclick="addCohortCondition()">+ Add filter</button>
           </div>
+          <div id="cs-active-chips" class="active-cond-row" style="display:none;"></div>
         </div>
         <div id="cohort-strat-out" style="margin-bottom:24px;"></div>
 
@@ -605,6 +628,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.4.2"></script>
+  <script src="js/app.js?v=4.5"></script>
 </body>
 </html>

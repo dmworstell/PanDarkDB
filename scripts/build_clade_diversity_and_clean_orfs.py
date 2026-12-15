@@ -182,6 +182,8 @@ hml2_mut_pos = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", 
 hml2_routes_from_tsv = defaultdict(Counter)
 hml2_struct_from_tsv = defaultdict(Counter)
 hml2_sample_carriers = defaultdict(lambda: defaultdict(int))  # loc_feature -> sample -> dosage
+hml2_sample_assayed = defaultdict(set)  # loc -> set of sample IDs assayed
+CAT_TO_CODE = {"ok": "I", "fs": "F", "stop": "S", "del": "D", "start": "T", "ins": "N", "abs": "A", "miss": "M"}
 import re as _re
 for (loc, sid, hap), (_, r) in best_hap.items():
     sp = pop_map.get(sid, "UNK")
@@ -194,9 +196,9 @@ for (loc, sid, hap), (_, r) in best_hap.items():
     gppe_ok = 1 if (pt == "Type 1" and po_ok and e_ok) else 0
     acc_ok = 1 if ((r.get("np9") if pt == "Type 1" else r.get("rec")) in INTACT_STATES) else 0
     mask = g_ok | (pr_ok << 1) | (po_ok << 2) | (e_ok << 3) | (gppe_ok << 4) | (acc_ok << 5)
-    hml2_counts[loc][(sp, st, mask)] += 1
 
-    # Record per-ORF disruption mechanisms & canonical routes on proviruses/fragments
+    # Classify per-gene disruption codes on this haplotype (enables exact conditional stacked bars!)
+    gene_codes = []
     if st in ("P", "F"):
         hml2_struct_from_tsv[loc][st] += 1
         hml2_routes_from_tsv[loc]["n"] += 1
@@ -211,6 +213,7 @@ for (loc, sid, hap), (_, r) in best_hap.items():
         for g in ("gag", "pro", "pol", "env", "rec", "np9"):
             raw_st = r.get(g) or "NA"
             if raw_st == "NA":
+                gene_codes.append("-")
                 continue
             mtxt = r.get(f"missense_{g}") or ""
             dels = [int(b) - int(a) + 1 for a, b in _re.findall(r"(\d+)-(\d+)del", mtxt)]
@@ -236,6 +239,7 @@ for (loc, sid, hap), (_, r) in best_hap.items():
                 cat = "ins"
             else:
                 cat = "miss"
+            gene_codes.append(CAT_TO_CODE.get(cat, "M"))
             hml2_disrupt[loc][g][cat] += 1
             if cat in ("fs", "stop"):
                 # Prefer real internal frameshift position (>1) over alignment-edge FS@1 caused by 1-Ndel
@@ -252,22 +256,34 @@ for (loc, sid, hap), (_, r) in best_hap.items():
                     m_st = _re.search(r"\b([A-Z]\d+\*|Stop_at_\d+)\b", mtxt)
                     if m_st:
                         hml2_mut_pos[loc][g][m_st.group(1)] += 1
+    else:
+        gene_codes = ["-"] * 6
+
+    dis_code = "".join(gene_codes)
+    hml2_counts[loc][(sp, st, mask, dis_code)] += 1
 
     if sid in cohort_meta:
+        hml2_sample_assayed[loc].add(sid)
         if g_ok:
             hml2_sample_carriers[f"{loc}|Gag"][sid] += 1
+        if pr_ok:
+            hml2_sample_carriers[f"{loc}|Gag-Pro"][sid] += 1
         if po_ok:
             hml2_sample_carriers[f"{loc}|Gag-Pro-Pol"][sid] += 1
         if e_ok:
             hml2_sample_carriers[f"{loc}|Env"][sid] += 1
+        if r.get("rec") in INTACT_STATES:
+            hml2_sample_carriers[f"{loc}|Rec"][sid] += 1
+        if r.get("np9") in INTACT_STATES:
+            hml2_sample_carriers[f"{loc}|Np9"][sid] += 1
         if st == "P":
             hml2_sample_carriers[f"{loc}|Provirus"][sid] += 1
 
 hml2_div = {}
 for loc, ctr in hml2_counts.items():
     pt = hml2_pt_by_loc.get(loc, "Type 2")
-    rows = [[sp, st, mask, cnt] for (sp, st, mask), cnt in sorted(ctr.items())]
-    total = sum(cnt for _, _, _, cnt in rows)
+    rows = [[sp, st, mask, dc, cnt] for (sp, st, mask, dc), cnt in sorted(ctr.items())]
+    total = sum(cnt for _, _, _, _, cnt in rows)
     if total >= 10:
         dis = {}
         for g in ("gag", "pro", "pol", "env", "rec", "np9"):
@@ -536,23 +552,27 @@ print(f"HML-2 slices merged: {dup_slices_merged} | routes backfilled: {routes_ba
 # ---------------------------------------------------------------------
 def human_trait_label(tid):
     parts = tid.split("::")
+    is_l1 = tid.startswith("LINE1_")
     if len(parts) == 2 and parts[1] == "L1_BOTH_INTACT":
         return "Dual-intact L1 (ORF1p + ORF2p)"
     if len(parts) >= 3:
         ft, kind = parts[1], parts[2]
-        ft_map = {
-            "STRUCT": "Element present",
-            "SOLOLTR": "Solo-LTR present",
-            "gag": "Gag intact",
-            "pro": "Pro intact",
-            "pol": "Pol intact",
-            "env": "Env intact",
-            "rec": "Rec intact",
-            "orf1p": "ORF1p intact",
-            "orf2p": "ORF2p intact",
-            "orf2p_en": "ORF2p EN intact",
-        }
-        base = ft_map.get(ft, f"{ft} intact")
+        if is_l1 and ft == "pol":
+            base = "ORF2p (RT domain) intact"
+        else:
+            ft_map = {
+                "STRUCT": "Element present",
+                "SOLOLTR": "Solo-LTR present",
+                "gag": "Gag intact",
+                "pro": "Pro intact",
+                "pol": "Pol intact",
+                "env": "Env intact",
+                "rec": "Rec intact",
+                "orf1p": "ORF1p intact",
+                "orf2p": "ORF2p intact",
+                "orf2p_en": "ORF2p EN intact",
+            }
+            base = ft_map.get(ft, f"{ft} intact")
         if kind == "RESTORED_ORF" or kind == "L1_RESTORED_ORF":
             return f"{base} (restored vs. GRCh38)"
         return base
@@ -628,22 +648,46 @@ marker_vecs = {}  # marker_id -> list of 0/1/2 dosages aligned to donor_ids
 donor_ids = sorted(cohort_meta.keys())
 donor_idx = {sid: i for i, sid in enumerate(donor_ids)}
 
-# Add curated HML-2 markers from artifact-filtered HML-2 dataset
+# Build loc -> primary hml2 uid map for deep links from Cohort Stratifier
+hml2_uid_by_loc = {}
+for x in clean_hml2:
+    if x.get("loc") and x["loc"] not in hml2_uid_by_loc:
+        hml2_uid_by_loc[x["loc"]] = f"hml2:{x['id']}"
+
+# Add curated HML-2 markers from artifact-filtered HML-2 dataset (unassayed donors encoded as '.')
 for m_key, m_label, clade in [
     ("HML-2_1q22|Gag", "HML-2 1q22 (K102) · Gag intact", "HERV-K HML-2"),
     ("HML-2_7p22.1|Gag-Pro-Pol", "HML-2 7p22.1 (K108) · Gag-Pro-Pol intact", "HERV-K HML-2"),
-    ("HML-2_19q11|Env", "HML-2 19q11 (K113/ERVK-19) · Env intact", "HERV-K HML-2"),
-    ("HML-2_11q22.1|Gag", "HML-2 11q22.1 (K118) · Gag intact", "HERV-K HML-2"),
+    ("HML-2_7p22.1|Gag", "HML-2 7p22.1 (K108) · Gag intact", "HERV-K HML-2"),
+    ("HML-2_10p12.1|Gag-Pro-Pol", "HML-2 10p12.1 · Gag-Pro-Pol intact", "HERV-K HML-2"),
     ("HML-2_12q14.1|Env", "HML-2 12q14.1 (K119) · Env intact", "HERV-K HML-2"),
+    ("HML-2_12q14.1|Gag", "HML-2 12q14.1 (K119) · Gag intact", "HERV-K HML-2"),
     ("HML-2_6q14.1|Gag", "HML-2 6q14.1 (K109) · Gag intact", "HERV-K HML-2"),
-    ("HML-2_3q27.2|Env", "HML-2 3q27.2 (K50b) · Env intact", "HERV-K HML-2"),
+    ("HML-2_11q22.1|Rec", "HML-2 11q22.1 (K118) · Rec intact", "HERV-K HML-2"),
+    ("HML-2_22q11.21|Gag-Pro", "HML-2 22q11.21 · Gag-Pro intact", "HERV-K HML-2"),
+    ("HML-2_1p31.1b|Np9", "HML-2 1p31.1b · Np9 intact", "HERV-K HML-2"),
+    ("HML-2_5p13.3|Rec", "HML-2 5p13.3 · Rec intact", "HERV-K HML-2"),
+    ("HML-2_5p13.3|Env", "HML-2 5p13.3 · Env intact", "HERV-K HML-2"),
+    ("HML-2_12q13.2|Gag-Pro", "HML-2 12q13.2 · Gag-Pro intact", "HERV-K HML-2"),
+    ("HML-2_1p36.21c|Rec", "HML-2 1p36.21c · Rec intact", "HERV-K HML-2"),
+    ("HML-2_19q11|Env", "HML-2 19q11 (ERVK-19) · Env intact", "HERV-K HML-2"),
     ("HML-2_8p23.1a|Env", "HML-2 8p23.1a (K115) · Env intact", "HERV-K HML-2"),
 ]:
+    loc_nm = m_key.split("|", 1)[0]
+    assayed = hml2_sample_assayed.get(loc_nm, set())
     cdict = hml2_sample_carriers.get(m_key, {})
-    vec = [min(2, cdict.get(sid, 0)) for sid in donor_ids]
-    n_car = sum(1 for v in vec if v > 0)
-    if 15 <= n_car <= 350:
-        cohort_markers.append({"id": m_key, "label": m_label, "clade": clade, "n_car": n_car})
+    vec = [str(min(2, cdict.get(sid, 0))) if sid in assayed else "." for sid in donor_ids]
+    n_assayed = sum(1 for v in vec if v != ".")
+    n_car = sum(1 for v in vec if v in ("1", "2"))
+    if n_assayed >= 150 and 15 <= n_car <= n_assayed - 15:
+        cohort_markers.append({
+            "id": m_key,
+            "uid": hml2_uid_by_loc.get(loc_nm, ""),
+            "label": m_label,
+            "clade": clade,
+            "n_car": n_car,
+            "n_assayed": n_assayed,
+        })
         marker_vecs[m_key] = vec
 
 # Add top polymorphic markers across non-HML-2 clades (HERV-W, HERV-H, HERV-E, HERV-9, LINE-1)
@@ -660,25 +704,35 @@ for fst, fam, lid, lbl, vals in sorted(iconic_candidates, key=lambda x: -x[0]):
     m_key = f"{lid}|{lbl}"
     if m_key in marker_vecs:
         continue
-    vec = [0] * len(donor_ids)
+    dos = [0] * len(donor_ids)
+    called = [0] * len(donor_ids)
     for i, sid in enumerate(hap_sids):
-        if vals[i] == "1" and sid in donor_idx:
-            vec[donor_idx[sid]] += 1
-    n_car = sum(1 for v in vec if v > 0)
-    if 20 <= n_car <= 345:
+        if sid in donor_idx:
+            idx = donor_idx[sid]
+            if vals[i] == "1":
+                dos[idx] += 1
+                called[idx] += 1
+            elif vals[i] == "0":
+                called[idx] += 1
+    vec = [str(min(2, dos[i])) if called[i] > 0 else "." for i in range(len(donor_ids))]
+    n_assayed = sum(1 for v in vec if v != ".")
+    n_car = sum(1 for v in vec if v in ("1", "2"))
+    if n_assayed >= 200 and 20 <= n_car <= n_assayed - 20:
         picked_fams[fam] += 1
         loc_obj = loci_by_id[lid]
         nice_lid = f"{loc_obj['sub']} ({loc_obj['c']}:{loc_obj['s']//1000000}Mb)"
         cohort_markers.append({
             "id": m_key,
             "lid": lid,
+            "uid": f"loc:{lid}",
             "label": f"{nice_lid} · {lbl}",
             "clade": fam,
             "n_car": n_car,
+            "n_assayed": n_assayed,
         })
         marker_vecs[m_key] = vec
 
-# Pack donor table + marker carrier bitstrings compactly
+# Pack donor table + marker carrier strings compactly ('0','1','2', or '.' for unassayed)
 donor_rows = [cohort_meta[sid] for sid in donor_ids]
 payload = {
     "hml2": hml2_div,
@@ -686,7 +740,7 @@ payload = {
     "cohort": {
         "donors": donor_rows,
         "markers": cohort_markers,
-        "dosages": {k: "".join(str(x) for x in v) for k, v in marker_vecs.items()},
+        "dosages": {k: "".join(v) for k, v in marker_vecs.items()},
     },
 }
 
@@ -697,4 +751,4 @@ with gzip.open(out_path, "wt") as f:
 print(f"Wrote {out_path} ({out_path.stat().st_size:,} bytes gzipped)")
 print(f"Cohort stratification markers ({len(cohort_markers)}):")
 for m in cohort_markers:
-    print(f"  [{m['clade']:12s}] {m['label']} (carriers: {m['n_car']}/377)")
+    print(f"  [{m['clade']:12s}] {m['label']} (carriers: {m['n_car']}/{m['n_assayed']})")
