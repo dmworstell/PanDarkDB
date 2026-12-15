@@ -968,19 +968,32 @@ document.getElementById('single-q').addEventListener('keydown', e => { if (e.key
 // =====================================================================
 // TAB 2: UNIFIED BROWSE CATALOG
 // =====================================================================
+function resetBrowseFilters() {
+  document.getElementById('b-q').value = '';
+  document.getElementById('b-feat').value = '';
+  document.querySelectorAll('.b-cat-box').forEach(cb => { cb.checked = cb.value !== 'teorf'; });
+  document.querySelectorAll('.b-var-box').forEach(cb => { cb.checked = true; });
+  bPage = 1;
+  renderBrowse();
+}
+
 function renderBrowse() {
   const q = document.getElementById('b-q').value.trim().toLowerCase();
-  const cat = document.getElementById('b-cat').value;
-  const vF = document.getElementById('b-var').value;
   const fF = document.getElementById('b-feat').value;
 
+  const catBoxes = [...document.querySelectorAll('.b-cat-box')];
+  const varBoxes = [...document.querySelectorAll('.b-var-box')];
+  const catSet = new Set(catBoxes.filter(c => c.checked).map(c => c.value));
+  const varSet = new Set(varBoxes.filter(c => c.checked).map(c => c.value));
+
+  const defaultCats = catBoxes.filter(c => c.value !== 'teorf').every(c => c.checked) && !catSet.has('teorf');
+  const narrowed = Boolean(q || fF || !defaultCats || varSet.size < varBoxes.length);
+  const resetBtn = document.getElementById('btn-reset-browse');
+  if (resetBtn) resetBtn.style.display = narrowed ? 'inline-flex' : 'none';
+
   browseHits = DB.unified.filter(r => {
-    if (cat === 'all' && r.cat === 'teorf') return false;
-    if (cat !== 'all' && r.cat !== cat) return false;
-    if (vF === 'variable' && !['variable', 'divergent', 'nonref'].includes(r.varTier)) return false;
-    if (vF === 'divergent' && r.varTier !== 'divergent') return false;
-    if (vF === 'nonref' && r.varTier !== 'nonref') return false;
-    if (vF === 'conserved' && r.varTier !== 'conserved') return false;
+    if (!catSet.has(r.cat)) return false;
+    if (!varSet.has(r.varTier)) return false;
     if (fF === 'cnv' && !r.hasCnv) return false;
     if (fF === 'hml2_t1' && r.hml2Type !== 'Type 1') return false;
     if (fF === 'hml2_t2' && r.hml2Type !== 'Type 2') return false;

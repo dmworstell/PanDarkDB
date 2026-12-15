@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.2" />
+  <link rel="stylesheet" href="css/style.css?v=3.3" />
 </head>
 <body>
   <header class="site-header">
@@ -165,24 +165,6 @@
       <div class="toolbar">
         <div class="toolbar-row">
           <input id="b-q" type="text" placeholder="Filter cytoband (1q22, 7p22.1), gene, array, CRC, Type 1/2, rsID..." oninput="bPage=1;renderBrowse()" />
-          <select id="b-cat" onchange="bPage=1;renderBrowse()">
-            <option value="all">All elements</option>
-            <option value="herv">HERVs &amp; HML-2 elements (incl. arrays)</option>
-            <option value="line1">LINE-1 elements</option>
-            <option value="sololtr">Solo-LTR elements (non-coding)</option>
-            <option value="other_te">Other retrotransposons &amp; LTRs</option>
-            <option value="epigenome">Epigenome &amp; chromatin (5mC / FIRE / Hi-C)</option>
-            <option value="ncorf">Non-canonical ORFs (GENCODE + non-ref)</option>
-            <option value="noncoding">Non-coding loci (lncRNA / antisense / pseudogene)</option>
-            <option value="teorf">All TE ORFs (Pfam-verified)</option>
-          </select>
-          <select id="b-var" onchange="bPage=1;renderBrowse()">
-            <option value="">Any variability</option>
-            <option value="variable">Variable / polymorphic</option>
-            <option value="divergent">High ancestry divergence</option>
-            <option value="nonref">Absent or disrupted in GRCh38</option>
-            <option value="conserved">Conserved across populations</option>
-          </select>
           <select id="b-feat" onchange="bPage=1;renderBrowse()">
             <option value="">Any subtype / annotation</option>
             <option value="cnv">Tandem array / multi-copy CNV</option>
@@ -193,6 +175,29 @@
             <option value="gwas">GWAS or eQTL / sQTL linked</option>
             <option value="quiet">Quiet in healthy organs</option>
           </select>
+          <button class="btn btn-sm" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;">Reset filters</button>
+        </div>
+
+        <div class="filter-matrix" aria-label="Multi-select catalog filters">
+          <div class="fgroup">
+            <span class="fgroup-lbl">Element class</span>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="bPage=1;renderBrowse()" /> HERVs &amp; HML-2</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="bPage=1;renderBrowse()" /> LINE-1</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="sololtr" checked onchange="bPage=1;renderBrowse()" /> Solo-LTRs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="other_te" checked onchange="bPage=1;renderBrowse()" /> Other TEs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="bPage=1;renderBrowse()" /> Epigenome</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="ncorf" checked onchange="bPage=1;renderBrowse()" /> Non-canonical ORFs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Non-coding RNAs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="teorf" onchange="bPage=1;renderBrowse()" /> Per-ORF TE records (16k)</label>
+          </div>
+          <div class="fgroup">
+            <span class="fgroup-lbl">Variability</span>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="nonref" checked onchange="bPage=1;renderBrowse()" /> Absent / rescued vs. GRCh38</label>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="divergent" checked onchange="bPage=1;renderBrowse()" /> Ancestry-divergent</label>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="variable" checked onchange="bPage=1;renderBrowse()" /> Polymorphic / CNV</label>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Non-coding</label>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="conserved" checked onchange="bPage=1;renderBrowse()" /> Conserved</label>
+          </div>
         </div>
       </div>
 
@@ -470,6 +475,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=3.2"></script>
+  <script src="js/app.js?v=3.3"></script>
 </body>
 </html>
