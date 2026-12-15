@@ -174,7 +174,10 @@ with gzip.open(HML2_ORF_PATH, "rt") as f:
             best_hap[key] = (prio, r)
 
 hml2_counts = defaultdict(Counter)
+hml2_disrupt = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", "env", "rec", "np9")})
+hml2_mut_pos = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", "env", "rec", "np9")})
 hml2_sample_carriers = defaultdict(lambda: defaultdict(int))  # loc_feature -> sample -> dosage
+import re as _re
 for (loc, sid, hap), (_, r) in best_hap.items():
     sp = pop_map.get(sid, "UNK")
     st = map_struct(r.get("Structure") or "")
@@ -187,6 +190,36 @@ for (loc, sid, hap), (_, r) in best_hap.items():
     acc_ok = 1 if ((r.get("np9") if pt == "Type 1" else r.get("rec")) in INTACT_STATES) else 0
     mask = g_ok | (pr_ok << 1) | (po_ok << 2) | (e_ok << 3) | (gppe_ok << 4) | (acc_ok << 5)
     hml2_counts[loc][(sp, st, mask)] += 1
+
+    # Record per-ORF disruption mechanisms on proviruses/fragments
+    if st in ("P", "F"):
+        for g in ("gag", "pro", "pol", "env", "rec", "np9"):
+            raw_st = r.get(g) or "NA"
+            if raw_st == "NA":
+                continue
+            if raw_st in INTACT_STATES:
+                cat = "ok"
+            elif raw_st == "Nonsense":
+                cat = "stop"
+            elif raw_st == "Frameshift":
+                cat = "fs"
+            elif raw_st == "Start_Lost":
+                cat = "start"
+            elif raw_st == "Insertion":
+                cat = "ins"
+            else:
+                cat = "miss"
+            hml2_disrupt[loc][g][cat] += 1
+            if cat in ("fs", "stop"):
+                mtxt = r.get(f"missense_{g}") or ""
+                m_fs = _re.search(r"Frameshift_at_(\d+)", mtxt)
+                if m_fs:
+                    hml2_mut_pos[loc][g][f"FS@{m_fs.group(1)}"] += 1
+                else:
+                    m_st = _re.search(r"([A-Z]\d+\*|Stop_at_\d+)", mtxt)
+                    if m_st:
+                        hml2_mut_pos[loc][g][m_st.group(1)] += 1
+
     if sid in cohort_meta:
         if g_ok:
             hml2_sample_carriers[f"{loc}|Gag"][sid] += 1
@@ -203,7 +236,16 @@ for loc, ctr in hml2_counts.items():
     rows = [[sp, st, mask, cnt] for (sp, st, mask), cnt in sorted(ctr.items())]
     total = sum(cnt for _, _, _, cnt in rows)
     if total >= 10:
-        entry = {"pt": pt, "n": total, "rows": rows}
+        dis = {}
+        for g in ("gag", "pro", "pol", "env", "rec", "np9"):
+            c = hml2_disrupt[loc][g]
+            if sum(c.values()) > 0:
+                top_m = hml2_mut_pos[loc][g].most_common(1)
+                obj = dict(c)
+                if top_m:
+                    obj["pos"] = top_m[0][0]
+                dis[g] = obj
+        entry = {"pt": pt, "n": total, "rows": rows, "dis": dis}
         hml2_div[loc] = entry
         for hid in loc_to_ids.get(loc, []):
             hml2_div[hid] = loc  # lightweight pointer to canonical loc key!

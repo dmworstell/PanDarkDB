@@ -77,6 +77,133 @@ function trimText(s, max = 50) {
 }
 
 let activeLookupMode = false;
+let lastFocusedEl = null;
+let suppressHashSync = false;
+let browseSortCustomized = false;
+
+function toggleMobileFilters(open) {
+  const rail = document.getElementById('facet-rail');
+  if (!rail) return;
+  rail.classList.toggle('mobile-open', Boolean(open));
+  if (open) rail.querySelector('button, input, select')?.focus();
+}
+
+function closeInlineMenus() {
+  document.querySelectorAll('details.inline-menu[open]').forEach(d => d.removeAttribute('open'));
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('details.inline-menu')) closeInlineMenus();
+});
+
+function toggleOptCol(colKey, show) {
+  const tbl = document.getElementById('browse-table');
+  if (!tbl) return;
+  tbl.classList.toggle(`hide-col-${colKey}`, !show);
+}
+
+function getActiveTabId() {
+  const act = document.querySelector('.nav-btn.active');
+  return act ? act.dataset.tab : 'browse';
+}
+
+function syncUrlState(push = false) {
+  if (suppressHashSync) return;
+  const tab = getActiveTabId();
+  const params = new URLSearchParams();
+  if (tab === 'browse') {
+    const q = (document.getElementById('single-q')?.value || '').trim();
+    if (q && lookupMode === 'single') params.set('q', q);
+    if (browseView && browseView !== 'elements') params.set('view', browseView);
+    if (browseSortCustomized) {
+      params.set('sort', SORT_STATE.browse.col);
+      params.set('dir', String(SORT_STATE.browse.dir));
+    }
+    const featChecked = [...document.querySelectorAll('.b-feat-box:checked')].map(c => c.value);
+    if (featChecked.length) params.set('feat', featChecked.join(','));
+    const allCats = [...document.querySelectorAll('.b-cat-box')];
+    const checkedCats = allCats.filter(c => c.checked).map(c => c.value);
+    const isDefCats = checkedCats.length === allCats.length - 1 && !checkedCats.includes('teorf');
+    if (!isDefCats && checkedCats.length) params.set('cat', checkedCats.join(','));
+    const allVars = [...document.querySelectorAll('.b-var-box')];
+    const checkedVars = allVars.filter(c => c.checked).map(c => c.value);
+    if (checkedVars.length < allVars.length && checkedVars.length) params.set('var', checkedVars.join(','));
+  }
+  if (currentSheetUid && document.getElementById('sheet')?.classList.contains('open')) {
+    params.set('uid', currentSheetUid);
+  }
+  const qs = params.toString();
+  const nextHash = `#${tab}${qs ? '?' + qs : ''}`;
+  if (window.location.hash !== nextHash) {
+    if (push) history.pushState(null, '', nextHash);
+    else history.replaceState(null, '', nextHash);
+  }
+}
+
+function copyCurrentViewLink() {
+  syncUrlState(false);
+  const url = window.location.href;
+  navigator.clipboard?.writeText(url).catch(() => {});
+  const btn = document.getElementById('btn-copy-view');
+  if (btn) {
+    btn.textContent = 'View link copied';
+    setTimeout(() => { btn.textContent = 'Copy view'; }, 1600);
+  }
+}
+
+function applyUrlState() {
+  suppressHashSync = true;
+  try {
+    const rawHash = window.location.hash.replace(/^#/, '');
+    const [rawTab, queryPart] = rawHash.split('?');
+    const tab = (rawTab === 'lookup' || !rawTab) ? 'browse' : rawTab;
+    const params = new URLSearchParams(queryPart || '');
+
+    if (params.has('cat')) {
+      const s = new Set(params.get('cat').split(',').filter(Boolean));
+      document.querySelectorAll('.b-cat-box').forEach(cb => { cb.checked = s.has(cb.value); });
+    }
+    if (params.has('feat')) {
+      const s = new Set(params.get('feat').split(',').filter(Boolean));
+      document.querySelectorAll('.b-feat-box').forEach(cb => { cb.checked = s.has(cb.value); });
+      if (s.size) document.getElementById('facet-grp-reg')?.setAttribute('open', '');
+    }
+    if (params.has('var')) {
+      const s = new Set(params.get('var').split(',').filter(Boolean));
+      document.querySelectorAll('.b-var-box').forEach(cb => { cb.checked = s.has(cb.value); });
+    }
+    syncAllMasterCheckboxes();
+
+    if (params.get('sort')) {
+      SORT_STATE.browse.col = params.get('sort');
+      SORT_STATE.browse.dir = Number(params.get('dir') || 1) || 1;
+      browseSortCustomized = true;
+    }
+
+    const qParam = params.get('q') || '';
+    const vParam = params.get('view') || 'elements';
+    const uidParam = params.get('uid') || '';
+
+    if (document.getElementById(`tab-${tab}`)) switchTab(tab, false);
+    if (tab === 'browse') {
+      document.getElementById('single-q').value = qParam;
+      if (qParam) {
+        lookupMode = 'single';
+        toggleBatchDrawer(false);
+        runLookup(false);
+      } else {
+        activeLookupMode = false;
+        document.getElementById('lookup-results').style.display = 'none';
+        renderBrowse();
+      }
+      if (['elements', 'subfam', 'tf'].includes(vParam)) setBrowseView(vParam, true, false);
+    }
+    if (uidParam && DB.byUid[uidParam]) openRecordSheet(DB.byUid[uidParam], false);
+    else if (!uidParam && document.getElementById('sheet')?.classList.contains('open')) closeSheet(false);
+  } finally {
+    suppressHashSync = false;
+  }
+}
+window.addEventListener('hashchange', () => { if (DB.unified.length) applyUrlState(); });
 
 function bi(name, sz = 13) {
   return `<svg class="bi" width="${sz}" height="${sz}" aria-hidden="true"><use href="#bi-${name}"></use></svg>`;
@@ -89,29 +216,34 @@ function decodeExons(s0, relEx) {
 }
 
 function goHome() {
-  closeSheet();
+  closeSheet(false);
   toggleBatchDrawer(false);
   activeLookupMode = false;
+  browseSortCustomized = false;
+  SORT_STATE.browse = { col: 'var', dir: 1 };
   document.getElementById('lookup-results').style.display = 'none';
   document.getElementById('single-q').value = '';
-  setBrowseView('elements', false);
+  setBrowseView('elements', false, false);
   resetBrowseFilters(false);
-  switchTab('browse');
+  switchTab('browse', true);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function switchTab(id) {
+function switchTab(id, pushUrl = true) {
   if (id === 'lookup') id = 'browse';
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${id}`));
-  if (!window.location.hash.startsWith(`#${id}?`)) window.location.hash = id;
   if (id === 'browse') {
-    if (activeLookupMode) renderLookupPage();
-    else renderBrowse();
+    if (browseView === 'elements') {
+      if (activeLookupMode) renderLookupPage();
+      else renderBrowse();
+    } else if (browseView === 'subfam') renderSubfamSummary();
+    else renderTfSummary();
   }
-  if (id === 'donors') renderDonors();
+  if (id === 'donors') { renderCohortStrat(); renderDonors(); }
+  if (pushUrl) syncUrlState(true);
 }
-document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab, true)));
 
 function toggleBatchDrawer(force) {
   const box = document.getElementById('lookup-batch-box');
@@ -395,6 +527,22 @@ function formatOrfLabel(o, parentPt) {
   return { title: o.ft, note: '' };
 }
 
+function humanTraitHeadline(tr) {
+  if (!tr) return '';
+  const nh = tr.nh || 754;
+  const pct = ((tr.af ?? 0) * 100).toFixed(1);
+  const nCar = Math.round((tr.af ?? 0) * nh);
+  const def = String(tr.def || '');
+  const mRest = def.match(/restored_intact_([a-z0-9]+)_ORF\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
+  if (mRest) {
+    const orfNm = mRest[1].toUpperCase() === 'GAG' ? 'Gag' : (mRest[1].toUpperCase() === 'ENV' ? 'Env' : (mRest[1].toUpperCase() === 'POL' ? 'Pol' : mRest[1]));
+    return `Intact ${orfNm} ORF (${mRest[2]} vs. ref ${mRest[3]} aa): ${pct}% (${nCar}/${nh} HPRC haps)`;
+  }
+  const ftMap = { gag: 'Gag', pro: 'Pro', pol: 'Pol', env: 'Env', rec: 'Rec', orf1p: 'ORF1p', orf2p: 'ORF2p', orf2p_en: 'ORF2p EN' };
+  const ev = tr.ft && ftMap[tr.ft] ? `Intact ${ftMap[tr.ft]} ORF` : cleanClassLabel(tr.cat);
+  return `${ev}: ${pct}% (${nCar}/${nh} HPRC haps)`;
+}
+
 function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos) {
   const traitsByLoc = {};
   const topTraitByLoc = {};
@@ -454,21 +602,21 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     let how = '';
     if (isArray && cnv) {
       const scopeTag = cnv.scope !== 'physical_locus' ? 'Array bucket' : 'Tandem array';
-      how = `${scopeTag}: ${cnv.mc}/${cnv.el || cnv.kn} multi-copy haps, up to ${cnv.max_cp}x`;
+      how = `${scopeTag}: ${cnv.mc}/${cnv.el || cnv.kn} multi-copy haps (up to ${cnv.max_cp}x)`;
     } else if (isEmptyRef && x.src !== 'HML2_CURATED_S5') {
-      how = `Non-ref insertion in ${pf.toFixed(1)}% of haps (${x.np}/${x.nh})` + (pDelta ? ` · ${pDelta}` : '');
+      how = `Non-ref insertion present: ${pf.toFixed(1)}% (${x.np}/${x.nh} HPRC haps)` + (pDelta ? ` · ${pDelta}` : '');
     } else if (x.prv > 0 && x.sltr > 0) {
-      how = `${x.prv} provirus vs. ${x.sltr} solo-LTR haps` + (hasCnv ? ` · ${cnv.mc} multi-copy` : '') + (pDelta ? ` · ${pDelta}` : '');
+      how = `Provirus ${x.prv}/${x.nh} vs. solo-LTR ${x.sltr}/${x.nh} haps` + (hasCnv ? ` · ${cnv.mc} multi-copy` : '') + (pDelta ? ` · ${pDelta}` : '');
     } else if (tr) {
-      how = `${cleanClassLabel(tr.cat)} · ${Math.round((tr.af ?? 0) * 100)}% global` + (pDelta ? ` · ${pDelta}` : '');
+      how = humanTraitHeadline(tr) + (pDelta ? ` · ${pDelta}` : '');
     } else if (rt && rt.gag_pro_pol_env > 0) {
-      how = `Type 1 provirus · Gag-Pro-Pol-Env intact in ${rt.gag_pro_pol_env}/${rt.n} haps · Np9 ${rt.np9}/${rt.n}`;
+      how = `Type 1 provirus · Gag-Pro-Pol-Env intact: ${((rt.gag_pro_pol_env / rt.n) * 100).toFixed(1)}% (${rt.gag_pro_pol_env}/${rt.n} haps) · Np9 ${rt.np9}/${rt.n}`;
     } else if (rt && rt.gag_pro_pol > 0) {
-      how = `${x.pt || 'Provirus'} · Gag-Pro-Pol ${rt.gag_pro_pol}/${rt.n}` + (rt.env ? ` · Env ${rt.env}/${rt.n}` : '');
+      how = `${x.pt || 'Provirus'} · Gag-Pro-Pol intact: ${((rt.gag_pro_pol / rt.n) * 100).toFixed(1)}% (${rt.gag_pro_pol}/${rt.n} haps)` + (rt.env ? ` · Env ${rt.env}/${rt.n}` : '');
     } else if (cnv && cnv.obs) {
       how = trimText(cnv.obs, 92);
     } else {
-      how = `Present in ${Math.round(pf)}% of haplotypes · ${cleanClassLabel(x.et).toLowerCase()}` + (pDelta ? ` · ${pDelta}` : '');
+      how = `Element present: ${pf.toFixed(1)}% (${x.np}/${x.nh} HPRC haps)` + (pDelta ? ` · ${pDelta}` : '');
     }
 
     const ccre = x.ccre || '';
@@ -958,7 +1106,7 @@ async function init() {
       fetchJsonMaybeGz('data/mirnas_1918.json.gz'),
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz'),
       fetchJsonMaybeGz('data/pseudogenes_te.json.gz'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.2'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.3'),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -966,34 +1114,21 @@ async function init() {
     indexCytobands(cytobands);
     buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
 
-    document.getElementById('load-note').textContent = `${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC + HGSVC3 + ENCODE cCRE / TFBS`;
+    document.getElementById('load-note').textContent = `Pre-alpha build · GRCh38 / T2T-CHM13 · ${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC Rel. 2–3 + HGSVC3 + ENCODE v3 · Coffin Lab, Tufts (2026)`;
     populateFacetCounts();
     syncAllMasterCheckboxes();
     buildSummaryViews();
     buildSuggestIndex();
     buildFeaturedPicks();
-    renderBrowse();
     populateCohortStratControls();
     renderCohortStrat();
     renderDonorSummary();
     updateFastaPreview();
 
-    const rawHash = window.location.hash.replace(/^#/, '');
-    const [tabPart, queryPart] = rawHash.split('?');
-    if (tabPart && (tabPart === 'lookup' || document.getElementById(`tab-${tabPart}`))) switchTab(tabPart);
-    if (queryPart) {
-      const params = new URLSearchParams(queryPart);
-      const qParam = params.get('q');
-      const uidParam = params.get('uid');
-      if (qParam) {
-        lookupMode = 'single';
-        toggleBatchDrawer(false);
-        document.getElementById('single-q').value = qParam;
-        runLookup();
-      }
-      if (uidParam && DB.byUid[uidParam]) {
-        openRecordSheet(DB.byUid[uidParam]);
-      }
+    if (window.location.hash && window.location.hash.length > 1) {
+      applyUrlState();
+    } else {
+      renderBrowse();
     }
   } catch (err) {
     document.getElementById('load-note').textContent = `Could not load catalog: ${err.message}`;
@@ -1028,12 +1163,25 @@ function ccreDotClass(tok) {
   return 'ccre-poised';
 }
 
+function toggleAncReadout(btn) {
+  const exp = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', exp ? 'false' : 'true');
+}
+
 function renderAncSpark(r) {
-  const vals = [['AFR', r.afr], ['AMR', r.amr], ['EAS', r.eas], ['EUR', r.eur], ['SAS', r.sas]].filter(([, v]) => v != null && !Number.isNaN(Number(v)));
+  const allPops = [['AFR', 'AF', r.afr], ['AMR', 'AM', r.amr], ['EAS', 'EA', r.eas], ['EUR', 'EU', r.eur], ['SAS', 'SA', r.sas]];
+  const vals = allPops.filter(([, , v]) => v != null && !Number.isNaN(Number(v)));
   if (vals.length < 3) return '';
-  const tip = vals.map(([k, v]) => `${k} ${Math.round(Number(v) * 100)}%`).join(' · ');
-  const bars = vals.map(([, v]) => `<i style="height:${Math.max(2, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i>`).join('');
-  return `<div class="anc-mini" title="${esc(tip)}">${bars}</div>`;
+  const exact = vals.map(([k, , v]) => `${k} ${Math.round(Number(v) * 100)}%`).join(' · ');
+  const bars = vals.map(([, , v]) => `<span><i style="height:${Math.max(2, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i></span>`).join('');
+  const lbls = vals.map(([k]) => `<span>${k[0]}</span>`).join('');
+  return `<div>
+    <button type="button" class="anc-mini-btn" aria-expanded="false" aria-label="Ancestry frequencies (${esc(exact)}). Activate to show values" title="${esc(exact)}" onclick="event.stopPropagation();toggleAncReadout(this)">
+      <span class="anc-mini-bars" aria-hidden="true">${bars}</span>
+      <span class="anc-mini-lbls" aria-hidden="true">${lbls}</span>
+    </button>
+    <div class="anc-mini-readout">${esc(exact)}</div>
+  </div>`;
 }
 
 function renderContextCellHtml(r) {
@@ -1067,26 +1215,38 @@ function renderRecordRows(tbodyId, rows) {
   if (!tb) return;
   tb.innerHTML = '';
   if (!rows.length) {
-    tb.innerHTML = `<tr><td colspan="7" style="color:var(--faint);padding:24px 22px;">No matching elements found. Try clearing filters or searching a cytoband, HERV, Alu, SVA, miRNA, lncRNA, pseudogene, TF name, enhancer class, GWAS rsID, or hg38 BED region.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" style="color:var(--faint);padding:24px 18px;">No matching elements found. Try clearing filters or searching a cytoband, HERV, Alu, SVA, miRNA, lncRNA, pseudogene, TF name, enhancer class, GWAS rsID, or hg38 BED region.</td></tr>`;
     return;
   }
-  rows.forEach(r => {
+  let shownRelatedDivider = false;
+  rows.forEach((r, idx) => {
+    if (activeLookupMode && !browseSortCustomized && r.matchTier >= 2 && idx > 0 && !shownRelatedDivider && rows.some(x => (x.matchTier ?? 9) < 2)) {
+      shownRelatedDivider = true;
+      const divTr = document.createElement('tr');
+      divTr.className = 'match-divider';
+      divTr.innerHTML = `<td colspan="7">Related &amp; overlapping records</td>`;
+      tb.appendChild(divTr);
+    }
     const tr = document.createElement('tr');
     tr.className = 'row-click';
     const posMain = r.band || r.chrom || '—';
     const posSub = r.start ? `${r.chrom}:${(r.start / 1e6).toFixed(2)} Mb` : (r.chm13 ? `CHM13 ${r.chm13.split(':')[0]}` : (r.chrom || ''));
     const subTag = r.matchedQuery ? `Query: ${r.matchedQuery} · ${r.subId}` : r.subId;
+    const reasonHtml = r.matchReason
+      ? `<span class="match-tag ${r.matchTier >= 2 ? 'rel' : ''}">${esc(r.matchReason)}</span>`
+      : '';
     const pinned = compareMap.has(r.uid);
+    const recHref = `#browse?uid=${encodeURIComponent(r.uid)}`;
     tr.innerHTML = `
-      <td><span class="cell-link">${esc(r.name)}</span><span class="sub mono">${esc(subTag)}</span></td>
+      <td><a class="cell-link" href="${recHref}" onclick="event.preventDefault();event.stopPropagation();openRecordSheet(DB.byUid['${esc(r.uid)}'])">${esc(r.name)}</a><span class="sub mono">${esc(subTag)}</span>${reasonHtml}</td>
       <td class="pos-cell"><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
-      <td><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
-      <td>${statusDot(r.varTier, r.varLabel)}${renderAncSpark(r)}</td>
+      <td class="col-type"><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
+      <td class="col-var">${statusDot(r.varTier, r.varLabel)}${renderAncSpark(r)}</td>
       <td>${esc(r.how)}</td>
-      <td>${renderContextCellHtml(r)}</td>
-      <td style="text-align:right;vertical-align:middle;"><button class="pin-btn ${pinned ? 'pinned' : ''}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')" title="Pin to compare side by side">${pinned ? bi('check2', 12) + ' Pinned' : bi('plus-lg', 13)}</button></td>
+      <td class="col-reg">${renderContextCellHtml(r)}</td>
+      <td style="text-align:right;vertical-align:middle;"><button type="button" class="pin-btn ${pinned ? 'pinned' : ''}" aria-label="${pinned ? 'Unpin ' + esc(r.name) + ' from comparison' : 'Pin ' + esc(r.name) + ' to compare'}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')">${pinned ? bi('check2', 12) + ' Pinned' : bi('plus-lg', 13)}</button></td>
     `;
-    tr.onclick = () => openRecordSheet(r);
+    tr.onclick = (ev) => { if (ev.target.closest('a, button')) return; openRecordSheet(r); };
     tb.appendChild(tr);
   });
 }
@@ -1335,12 +1495,67 @@ function normalizeQuery(raw) {
   return raw.trim().replace(/\b(ENSG\d{11})\.\d+\b/gi, '$1');
 }
 
+const CYTO_TOKEN_RE = /^(\d{1,2}|[xy])[pq]\d+(?:\.\d+)?$/i;
+function escRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function tokenMatchesRecord(r, tok) {
+  if (CYTO_TOKEN_RE.test(tok)) {
+    const band = (r.band || '').toLowerCase();
+    const expectedChr = 'chr' + tok.match(/^(\d{1,2}|[xy])/i)[1].toUpperCase();
+    // Strict chromosome & cytoband boundary match so 1q22 NEVER matches chr11 / 11q22.1
+    if (band) {
+      if (band === tok || band.startsWith(tok + '.')) return true;
+    }
+    if (r.chrom && r.chrom.startsWith('chr') && r.chrom.toLowerCase() !== expectedChr.toLowerCase()) {
+      return false;
+    }
+    const bRe = new RegExp(`(?:^|[^a-z0-9])${escRegex(tok)}(?=$|[^0-9a-z]|\\.[0-9])`, 'i');
+    return bRe.test(r.search);
+  }
+  return r.search.includes(tok);
+}
+
 function matchTokens(r, rawQuery) {
   const clean = normalizeQuery(rawQuery).toLowerCase().replace(/[.,;:!?]+$/g, '');
-  if (r.search.includes(clean)) return true;
   const toks = clean.replace(/[_/]+/g, ' ').split(/\s+/).map(t => t.replace(/[.,;:!?]+$/g, '')).filter(Boolean);
   if (!toks.length) return false;
-  return toks.every(tok => r.search.includes(tok));
+  return toks.every(tok => tokenMatchesRecord(r, tok));
+}
+
+function scoreAndExplainMatch(r, rawQuery) {
+  const ql = normalizeQuery(rawQuery).toLowerCase().replace(/[.,;:!?]+$/g, '');
+  const qNorm = ql.replace(/[_\s-]+/g, ' ').trim();
+  const toks = ql.replace(/[_/]+/g, ' ').split(/\s+/).filter(Boolean);
+  const nameNorm = (r.name || '').toLowerCase().replace(/[_\s-]+/g, ' ').trim();
+  const locNorm = (r.raw?.loc || '').toLowerCase().replace(/[_\s-]+/g, ' ').trim();
+  const aliases = (r.raw?.alias || '').toLowerCase().split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+  const band = (r.band || '').toLowerCase();
+
+  if (
+    r.name.toLowerCase() === ql ||
+    nameNorm === qNorm ||
+    locNorm === qNorm ||
+    (r.raw?.id || '').toLowerCase() === ql ||
+    (r.ensg || '').toLowerCase() === ql ||
+    aliases.includes(ql) ||
+    (locNorm && (locNorm.replace(/^hml 2 /, '') === qNorm.replace(/^hml 2 /, '') && r.kind === 'hml2'))
+  ) {
+    return { tier: 0, reason: 'Exact locus match' };
+  }
+  const cytoTok = toks.find(t => CYTO_TOKEN_RE.test(t));
+  if (cytoTok && band && (band === cytoTok || band.startsWith(cytoTok + '.'))) {
+    if (r.kind === 'hml2' && toks.some(t => /^hml[-_]?2$/.test(t))) {
+      return { tier: 0, reason: `Exact HML-2 at ${r.band} (${r.chrom})` };
+    }
+    return { tier: 1, reason: `Band ${r.band} (${r.chrom})` };
+  }
+  if (toks.some(t => /^rs\d+$/i.test(t)) && (r.tagSnp || '').toLowerCase() === ql) {
+    return { tier: 0, reason: `Lead GWAS / QTL SNP ${r.tagSnp}` };
+  }
+  if ((r.teExonInfo || '').toLowerCase().includes(ql) || (r.raw?.rna || '').toLowerCase().includes(ql)) {
+    return { tier: 2, reason: 'Overlapping / host transcript match' };
+  }
+  return { tier: 2, reason: 'Related annotation match' };
 }
 
 function setLookupSubFilter(f) {
@@ -1358,15 +1573,27 @@ function applyLookupSubFilter() {
   else if (lookupSubFilter === 'cnv') arr = arr.filter(x => x.hasCnv);
   else if (lookupSubFilter === 'nonref') arr = arr.filter(x => x.varTier === 'nonref');
   else if (lookupSubFilter === 'untagged') arr = arr.filter(x => x.untagged);
-  lookupHits = sortRecords(arr, SORT_STATE.browse);
+  if (browseSortCustomized) {
+    lookupHits = sortRecords(arr, SORT_STATE.browse);
+  } else {
+    lookupHits = [...arr].sort((a, b) =>
+      ((a.matchTier ?? 9) - (b.matchTier ?? 9)) ||
+      ((b.divScore || 0) - (a.divScore || 0)) ||
+      a.name.localeCompare(b.name)
+    );
+  }
   lookupPage = 1;
   const hasOrfBreakdown = lookupHits.some(r => (DB.orfsByLocus[r.raw?.id] || []).length > 0);
   const orfBtn = document.getElementById('btn-export-orfs');
   if (orfBtn) orfBtn.style.display = hasOrfBreakdown ? 'inline-flex' : 'none';
-  renderLookupPage();
+  updateDynamicFacetCounts(lookupHits, true);
+  if (browseView === 'subfam') renderSubfamSummary();
+  else if (browseView === 'tf') renderTfSummary();
+  else renderLookupPage();
 }
 
-function runLookup() {
+function runLookup(pushUrl = true) {
+  browseSortCustomized = false;
   const raw = lookupMode === 'batch'
     ? document.getElementById('batch-q').value
     : document.getElementById('single-q').value;
@@ -1392,24 +1619,36 @@ function runLookup() {
       const pad = coord.isPoint ? Math.max(flank, 10000) : flank;
       const qs = Math.max(0, coord.s - pad);
       const qe = coord.e + pad;
-      hits = DB.unified.filter(r => r.cat !== 'teorf' && r.chrom.toLowerCase() === coord.chrom.toLowerCase() && r.start > 0 && r.end >= qs && r.start <= qe);
+      hits = DB.unified
+        .filter(r => r.cat !== 'teorf' && r.chrom.toLowerCase() === coord.chrom.toLowerCase() && r.start > 0 && r.end >= qs && r.start <= qe)
+        .map(r => ({ ...r, matchTier: 0, matchReason: `Overlaps ${coord.chrom}:${qs.toLocaleString()}–${qe.toLocaleString()}` }));
     } else {
       const ql = normQ.toLowerCase();
       const exactBand = DB.cytoByName[ql];
       if (exactBand) {
-        hits = DB.unified.filter(r => r.cat !== 'teorf' && r.chrom === exactBand[0] && r.start > 0 && r.end >= exactBand[1] && r.start <= exactBand[2]);
+        hits = DB.unified
+          .filter(r => r.cat !== 'teorf' && r.chrom === exactBand[0] && r.start > 0 && r.end >= exactBand[1] && r.start <= exactBand[2])
+          .map(r => ({ ...r, matchTier: 1, matchReason: `Cytoband ${ql} (${exactBand[0]})` }));
       } else {
-        const primary = DB.unified.filter(r => r.cat !== 'teorf' && (
-          r.name.toLowerCase() === ql || r.subId.toLowerCase() === ql ||
-          (r.raw.loc && r.raw.loc.toLowerCase() === ql) ||
-          (r.raw.id && r.raw.id.toLowerCase() === ql) ||
-          (r.ensg && r.ensg.toLowerCase() === ql)
-        ));
-        if (primary.length) hits = primary;
-        else {
-          hits = DB.unified.filter(r => r.cat !== 'teorf' && matchTokens(r, normQ));
-          if (!hits.length) hits = DB.unified.filter(r => r.cat === 'teorf' && matchTokens(r, normQ));
+        let rawHits = DB.unified.filter(r => r.cat !== 'teorf' && matchTokens(r, normQ));
+        if (!rawHits.length) rawHits = DB.unified.filter(r => r.cat === 'teorf' && matchTokens(r, normQ));
+        // If searching an HML-2 locus with cytoband (e.g. "HML-2 1q22"), also surface overlapping host genes/elements in that exact locus window as tier 2 related hits
+        hits = rawHits.map(r => {
+          const sc = scoreAndExplainMatch(r, normQ);
+          return { ...r, matchTier: sc.tier, matchReason: sc.reason };
+        });
+        const exactLoc = hits.find(h => h.matchTier === 0 && h.start > 0 && h.end > h.start);
+        if (exactLoc && queries.length === 1) {
+          const seenRaw = new Set(hits.map(h => h.uid));
+          DB.unified.forEach(r => {
+            if (seenRaw.has(r.uid) || r.cat === 'teorf') return;
+            if (r.chrom === exactLoc.chrom && r.start > 0 && r.end >= exactLoc.start && r.start <= exactLoc.end) {
+              seenRaw.add(r.uid);
+              hits.push({ ...r, matchTier: 2, matchReason: `Overlaps ${exactLoc.name} (${exactLoc.chrom})` });
+            }
+          });
         }
+        hits.sort((a, b) => (a.matchTier - b.matchTier) || ((b.divScore || 0) - (a.divScore || 0)) || a.name.localeCompare(b.name));
       }
     }
     if (!hits.length) unmatched.push(qLine);
@@ -1480,6 +1719,7 @@ function runLookup() {
   if (lookupMode === 'batch') document.getElementById('batch-note').textContent = `${queries.length} queried · ${queries.length - unmatched.length} matched`;
   updateSortHeaders('browse');
   applyLookupSubFilter();
+  if (pushUrl) syncUrlState(true);
 }
 
 const CHROM_ORDER = {};
@@ -1516,8 +1756,9 @@ function updateSortHeaders(tableKey) {
   if (!thead) return;
   const st = SORT_STATE[tableKey];
   thead.querySelectorAll('th.sortable').forEach(th => {
-    const active = th.dataset.sort === st.col;
+    const active = th.dataset.sort === st.col && (tableKey !== 'browse' || browseSortCustomized || !activeLookupMode);
     th.classList.toggle('sorted', active);
+    th.setAttribute('aria-sort', active ? (st.dir === 1 ? 'ascending' : 'descending') : 'none');
     const ico = th.querySelector('.sort-ico');
     if (ico) ico.innerHTML = active ? (st.dir === 1 ? bi('caret-up-fill', 10) : bi('caret-down-fill', 10)) : bi('chevron-expand', 11);
   });
@@ -1525,16 +1766,25 @@ function updateSortHeaders(tableKey) {
 
 function toggleSort(tableKey, col) {
   const st = SORT_STATE[tableKey];
+  if (tableKey === 'browse') browseSortCustomized = true;
   if (st.col === col) st.dir *= -1;
   else { st.col = col; st.dir = ((tableKey === 'donors' && col !== 'id' && col !== 'sp') || ((tableKey === 'subfam' || tableKey === 'tf') && col !== 'sub' && col !== 'cls' && col !== 'tf')) ? -1 : 1; }
   updateSortHeaders(tableKey);
   if (tableKey === 'browse') {
     if (activeLookupMode) { lookupHits = sortRecords(lookupHits, st); lookupPage = 1; renderLookupPage(); }
     else { bPage = 1; renderBrowse(); }
+    syncUrlState(false);
   }
   else if (tableKey === 'subfam') renderSubfamSummary();
   else if (tableKey === 'tf') renderTfSummary();
   else if (tableKey === 'donors') { dPage = 1; renderDonors(); }
+}
+
+function updateExportScopeLabel(n, isSubset) {
+  const lbl = document.getElementById('export-scope-lbl');
+  if (lbl) lbl.textContent = isSubset ? `Export results (${n.toLocaleString()}):` : `Export catalog (${n.toLocaleString()}):`;
+  const mCnt = document.getElementById('mobile-browse-count');
+  if (mCnt) mCnt.textContent = `${n.toLocaleString()} element${n === 1 ? '' : 's'}`;
 }
 
 function renderLookupPage() {
@@ -1542,16 +1792,19 @@ function renderLookupPage() {
   const totalPages = Math.max(1, Math.ceil(lookupHits.length / PAGE_SIZE));
   lookupPage = Math.min(lookupPage, totalPages);
   document.getElementById('browse-count').textContent = `${lookupHits.length.toLocaleString()} matched element${lookupHits.length === 1 ? '' : 's'}`;
+  updateExportScopeLabel(lookupHits.length, true);
   renderRecordRows('browse-tbody', lookupHits.slice((lookupPage - 1) * PAGE_SIZE, lookupPage * PAGE_SIZE));
   renderPager('browse-pager', lookupPage, totalPages, lookupHits.length, p => { lookupPage = p; renderLookupPage(); });
 }
 
 function clearLookup() {
   activeLookupMode = false;
+  browseSortCustomized = false;
   document.getElementById('lookup-results').style.display = 'none';
   document.getElementById('single-q').value = '';
   bPage = 1;
   renderBrowse();
+  syncUrlState(true);
 }
 document.getElementById('single-q').addEventListener('keydown', e => {
   if (e.key === 'Escape') hideSuggest();
@@ -1620,7 +1873,11 @@ function buildSummaryViews() {
   DB.tfSummary = [...tfMap.values()].sort((a, b) => b.total - a.total);
 }
 
-function setBrowseView(v, doRender = true) {
+function getActiveElementSet() {
+  return activeLookupMode ? lookupHits : browseHits;
+}
+
+function setBrowseView(v, doRender = true, pushUrl = true) {
   browseView = v;
   document.querySelectorAll('#browse-view-seg .view-tab').forEach(b => b.classList.toggle('active', b.dataset.bview === v));
   document.getElementById('view-browse-elements').style.display = v === 'elements' ? 'block' : 'none';
@@ -1628,61 +1885,125 @@ function setBrowseView(v, doRender = true) {
   document.getElementById('view-browse-tf').style.display = v === 'tf' ? 'block' : 'none';
   document.getElementById('browse-export-btns').style.display = v === 'elements' ? 'flex' : 'none';
   if (doRender) {
-    if (v === 'elements' && activeLookupMode) renderLookupPage();
-    else renderBrowse();
+    if (v === 'elements') {
+      if (activeLookupMode) renderLookupPage();
+      else renderBrowse();
+    } else if (v === 'subfam') renderSubfamSummary();
+    else renderTfSummary();
   }
+  if (pushUrl) syncUrlState(true);
 }
 
 function renderSubfamSummary() {
-  const q = document.getElementById('single-q').value.trim().toLowerCase();
-  let rows = DB.subfamSummary.filter(s => !q || `${s.sub} ${s.cls}`.toLowerCase().includes(q));
+  const pool = getActiveElementSet();
+  const teCats = new Set(['herv', 'line1', 'alu', 'sva', 'sololtr', 'other_te']);
+  const subMap = new Map();
+  let nContrib = 0;
+  pool.forEach(r => {
+    if (!teCats.has(r.cat)) return;
+    const sub = r.kind === 'hml2' ? 'HERV-K (HML-2)' : (r.raw?.sub || r.typeSub || r.typeLabel);
+    if (!sub) return;
+    nContrib++;
+    let s = subMap.get(sub);
+    if (!s) { s = { sub, cls: r.typeLabel, total: 0, poly: 0, ccre: 0, tfbs: 0, rna: 0 }; subMap.set(sub, s); }
+    s.total++;
+    if (['variable', 'divergent', 'nonref'].includes(r.varTier)) s.poly++;
+    if (r.hasCcre) s.ccre++;
+    if (r.hasTfbs) s.tfbs++;
+    if (r.hasTeExon) s.rna++;
+  });
+  const localQ = (document.getElementById('subfam-filter')?.value || '').trim().toLowerCase();
+  let rows = [...subMap.values()].filter(s => !localQ || `${s.sub} ${s.cls}`.toLowerCase().includes(localQ));
   const st = SORT_STATE.subfam;
   rows.sort((a, b) => {
     const c = (st.col === 'sub' || st.col === 'cls') ? a[st.col].localeCompare(b[st.col]) : (a[st.col] - b[st.col]);
     return c * st.dir;
   });
   updateSortHeaders('subfam');
-  document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} TE subfamilies`;
-  document.getElementById('subfam-tbody').innerHTML = rows.slice(0, 150).map(s => `<tr class="row-click" onclick="jumpToSubfamBrowse('${esc(s.sub === 'HERV-K (HML-2)' ? 'HML-2' : s.sub)}')">
-    <td class="mono"><span class="cell-link">${esc(s.sub)}</span></td>
+  const noteEl = document.getElementById('subfam-scope-note');
+  const nNonTe = pool.length - nContrib;
+  if (noteEl) {
+    noteEl.textContent = `Grouped from ${nContrib.toLocaleString()} TE element${nContrib === 1 ? '' : 's'} of ${pool.length.toLocaleString()} current results` +
+      (nNonTe ? ` (${nNonTe.toLocaleString()} non-TE records such as lncRNAs/pseudogenes/ncORFs excluded from TE subfamilies)` : '');
+  }
+  document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} TE subfamil${rows.length === 1 ? 'y' : 'ies'}`;
+  const tb = document.getElementById('subfam-tbody');
+  if (!rows.length) {
+    tb.innerHTML = `<tr><td colspan="7" class="note-line" style="padding:20px 18px;">${nContrib === 0 ? 'None of the current filtered elements are annotated transposable elements (switch back to All Elements to view lncRNAs, pseudogenes, or ncORFs).' : 'No TE subfamilies match the local filter.'}</td></tr>`;
+    return;
+  }
+  tb.innerHTML = rows.slice(0, 150).map(s => `<tr class="row-click" onclick="jumpToSubfamBrowse('${esc(s.sub === 'HERV-K (HML-2)' ? 'HML-2' : s.sub)}')">
+    <td class="mono"><a class="cell-link" href="#browse?q=${encodeURIComponent(s.sub === 'HERV-K (HML-2)' ? 'HML-2' : s.sub)}" onclick="event.preventDefault();event.stopPropagation();jumpToSubfamBrowse('${esc(s.sub === 'HERV-K (HML-2)' ? 'HML-2' : s.sub)}')">${esc(s.sub)}</a></td>
     <td>${esc(s.cls)}</td>
-    <td class="mono">${s.total.toLocaleString()}</td>
-    <td class="mono">${s.poly.toLocaleString()}</td>
-    <td class="mono">${s.ccre.toLocaleString()}</td>
-    <td class="mono">${s.tfbs.toLocaleString()}</td>
-    <td class="mono">${s.rna.toLocaleString()}</td>
+    <td class="mono num">${s.total.toLocaleString()}</td>
+    <td class="mono num">${s.poly.toLocaleString()}</td>
+    <td class="mono num">${s.ccre.toLocaleString()}</td>
+    <td class="mono num">${s.tfbs.toLocaleString()}</td>
+    <td class="mono num">${s.rna.toLocaleString()}</td>
   </tr>`).join('');
 }
 
 function renderTfSummary() {
-  const q = document.getElementById('single-q').value.trim().toLowerCase();
-  let rows = DB.tfSummary.filter(t => !q || t.tf.toLowerCase().includes(q));
+  const pool = getActiveElementSet();
+  const tfMap = new Map();
+  let nContrib = 0;
+  pool.forEach(r => {
+    if (!r.tfbs) return;
+    nContrib++;
+    r.tfbs.split(',').forEach(rawTf => {
+      const tf = rawTf.trim();
+      if (!tf) return;
+      let t = tfMap.get(tf);
+      if (!t) { t = { tf, total: 0, aluSva: 0, hervLtr: 0, line1: 0, rna: 0, ccre: 0 }; tfMap.set(tf, t); }
+      t.total++;
+      if (r.cat === 'alu' || r.cat === 'sva') t.aluSva++;
+      else if (r.cat === 'herv' || r.cat === 'sololtr') t.hervLtr++;
+      else if (r.cat === 'line1') t.line1++;
+      else if (r.cat === 'mirna' || r.cat === 'lncrna' || r.cat === 'pseudogene') t.rna++;
+      if (r.hasCcre) t.ccre++;
+    });
+  });
+  const localQ = (document.getElementById('tf-filter')?.value || '').trim().toLowerCase();
+  let rows = [...tfMap.values()].filter(t => !localQ || t.tf.toLowerCase().includes(localQ));
   const st = SORT_STATE.tf;
   rows.sort((a, b) => {
     const c = st.col === 'tf' ? a.tf.localeCompare(b.tf) : (a[st.col] - b[st.col]);
     return c * st.dir;
   });
   updateSortHeaders('tf');
-  document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} ENCODE transcription factors`;
-  document.getElementById('tf-tbody').innerHTML = rows.slice(0, 200).map(t => `<tr class="row-click" onclick="jumpToTfBrowse('${esc(t.tf)}')">
-    <td class="mono"><span class="cell-link">${esc(t.tf)}</span></td>
-    <td class="mono">${t.total.toLocaleString()}</td>
-    <td class="mono">${t.aluSva.toLocaleString()}</td>
-    <td class="mono">${t.hervLtr.toLocaleString()}</td>
-    <td class="mono">${t.line1.toLocaleString()}</td>
-    <td class="mono">${t.rna.toLocaleString()}</td>
-    <td class="mono">${t.ccre.toLocaleString()}</td>
+  const noteEl = document.getElementById('tf-scope-note');
+  const nNoTf = pool.length - nContrib;
+  if (noteEl) {
+    noteEl.textContent = `Aggregated from ${nContrib.toLocaleString()} of ${pool.length.toLocaleString()} current elements with ENCODE ChIP-seq TFBS` +
+      (nNoTf ? ` (${nNoTf.toLocaleString()} lack TFBS annotation)` : '');
+  }
+  document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} bound TF${rows.length === 1 ? '' : 's'}`;
+  const tb = document.getElementById('tf-tbody');
+  if (!rows.length) {
+    tb.innerHTML = `<tr><td colspan="7" class="note-line" style="padding:20px 18px;">${nContrib === 0 ? 'None of the current filtered elements overlap annotated ENCODE ChIP-seq TF binding clusters.' : 'No transcription factors match the local filter.'}</td></tr>`;
+    return;
+  }
+  tb.innerHTML = rows.slice(0, 200).map(t => `<tr class="row-click" onclick="jumpToTfBrowse('${esc(t.tf)}')">
+    <td class="mono"><a class="cell-link" href="#browse?q=${encodeURIComponent(t.tf)}&feat=tfbs" onclick="event.preventDefault();event.stopPropagation();jumpToTfBrowse('${esc(t.tf)}')">${esc(t.tf)}</a></td>
+    <td class="mono num">${t.total.toLocaleString()}</td>
+    <td class="mono num">${t.aluSva.toLocaleString()}</td>
+    <td class="mono num">${t.hervLtr.toLocaleString()}</td>
+    <td class="mono num">${t.line1.toLocaleString()}</td>
+    <td class="mono num">${t.rna.toLocaleString()}</td>
+    <td class="mono num">${t.ccre.toLocaleString()}</td>
   </tr>`).join('');
 }
 
 // =====================================================================
 // FACET COUNTS + MASTER "ALL" CHECK-ON / CHECK-OFF LOGIC
 // =====================================================================
-function populateFacetCounts() {
+let CATALOG_FACET_TOTALS = null;
+
+function computeFacetCounts(arr) {
   const cats = {};
   const vars = {};
   const feats = { ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
-  DB.unified.forEach(r => {
+  arr.forEach(r => {
     cats[r.cat] = (cats[r.cat] || 0) + 1;
     if (r.cat === 'teorf') return;
     vars[r.varTier] = (vars[r.varTier] || 0) + 1;
@@ -1697,9 +2018,42 @@ function populateFacetCounts() {
     if (r.untagged) feats.untagged++;
     if (r.hasGwas) feats.gwas++;
   });
-  Object.entries(cats).forEach(([k, v]) => { const el = document.getElementById(`cnt-cat-${k}`); if (el) el.textContent = v.toLocaleString(); });
-  Object.entries(feats).forEach(([k, v]) => { const el = document.getElementById(`cnt-feat-${k}`); if (el) el.textContent = v.toLocaleString(); });
-  Object.entries(vars).forEach(([k, v]) => { const el = document.getElementById(`cnt-var-${k}`); if (el) el.textContent = v.toLocaleString(); });
+  return { cats, vars, feats };
+}
+
+function populateFacetCounts() {
+  CATALOG_FACET_TOTALS = computeFacetCounts(DB.unified);
+  updateDynamicFacetCounts(DB.unified, false);
+}
+
+function updateDynamicFacetCounts(pool, isFiltered) {
+  const cur = computeFacetCounts(pool);
+  const tot = CATALOG_FACET_TOTALS || cur;
+  const setCnt = (id, curVal, totVal) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = isFiltered ? `${(curVal || 0).toLocaleString()} / ${(totVal || 0).toLocaleString()}` : (totVal || 0).toLocaleString();
+  };
+  Object.keys(tot.cats).forEach(k => setCnt(`cnt-cat-${k}`, cur.cats[k] || 0, tot.cats[k] || 0));
+  Object.keys(tot.feats).forEach(k => setCnt(`cnt-feat-${k}`, cur.feats[k] || 0, tot.feats[k] || 0));
+  Object.keys(tot.vars).forEach(k => setCnt(`cnt-var-${k}`, cur.vars[k] || 0, tot.vars[k] || 0));
+
+  const note = document.getElementById('facet-scope-note');
+  if (note) {
+    note.textContent = isFiltered
+      ? `Counts: in results (${pool.length.toLocaleString()}) / catalog total`
+      : `Catalog totals (${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci)`;
+  }
+  const nFeat = document.querySelectorAll('.b-feat-box:checked').length;
+  const regBadge = document.getElementById('reg-active-cnt');
+  if (regBadge) regBadge.textContent = nFeat ? `(${nFeat} active)` : '';
+  const mLbl = document.getElementById('mobile-filter-lbl');
+  if (mLbl) {
+    const nCatOff = document.querySelectorAll('.b-cat-box:not([value="teorf"]):not(:checked)').length;
+    const nVarOff = document.querySelectorAll('.b-var-box:not(:checked)').length;
+    const activeFilters = nFeat + nCatOff + nVarOff;
+    mLbl.textContent = activeFilters ? `Filters (${activeFilters})` : 'Filters';
+  }
 }
 
 function syncMasterBox(selector, masterId) {
@@ -1745,8 +2099,6 @@ function resetBrowseFilters(doRender = true) {
 }
 
 function renderBrowse() {
-  if (browseView === 'subfam') { renderSubfamSummary(); return; }
-  if (browseView === 'tf') { renderTfSummary(); return; }
   const q = document.getElementById('single-q').value.trim().toLowerCase();
 
   const catBoxes = [...document.querySelectorAll('.b-cat-box')];
@@ -1784,13 +2136,18 @@ function renderBrowse() {
   });
 
   browseHits = sortRecords(browseHits, SORT_STATE.browse);
+  updateDynamicFacetCounts(browseHits, narrowed);
+  if (browseView === 'subfam') { renderSubfamSummary(); syncUrlState(false); return; }
+  if (browseView === 'tf') { renderTfSummary(); syncUrlState(false); return; }
   updateSortHeaders('browse');
 
   document.getElementById('browse-count').textContent = `${browseHits.length.toLocaleString()} elements`;
+  updateExportScopeLabel(browseHits.length, narrowed);
   const totalPages = Math.max(1, Math.ceil(browseHits.length / PAGE_SIZE));
   bPage = Math.min(bPage, totalPages);
   renderRecordRows('browse-tbody', browseHits.slice((bPage - 1) * PAGE_SIZE, bPage * PAGE_SIZE));
   renderPager('browse-pager', bPage, totalPages, browseHits.length, p => { bPage = p; renderBrowse(); });
+  syncUrlState(false);
 }
 
 // =====================================================================
@@ -2022,7 +2379,7 @@ function renderCohortStrat() {
   const allIdx = coh.donors.map((_, i) => i);
   const subIdx = allIdx.filter(i => {
     const d = coh.donors[i];
-    if (spSet.size < 5 && !spSet.has(d.sp)) return false;
+    if (spSet.size < 6 && !spSet.has(d.sp)) return false;
     if (markerId && dosStr) {
       const dos = Number(dosStr[i] || 0);
       if (state === 'carrier' && dos < 1) return false;
@@ -2066,17 +2423,17 @@ function renderCohortStrat() {
     </tr>`;
   }).join('');
 
-  // Ancestry composition of filtered subgroup
-  const pops = ['AFR', 'AMR', 'EAS', 'EUR', 'SAS'];
-  const spCounts = Object.fromEntries(pops.map(p => [p, 0]));
-  const allSpCounts = Object.fromEntries(pops.map(p => [p, 0]));
-  allIdx.forEach(i => { const p = coh.donors[i].sp; if (p in allSpCounts) allSpCounts[p]++; });
-  subIdx.forEach(i => { const p = coh.donors[i].sp; if (p in spCounts) spCounts[p]++; });
-  const spHtml = pops.map(p => {
+  // Ancestry composition of filtered subgroup (reconciles all 377 incl. 9 Unassigned)
+  const pops = [['AFR', 'AFR'], ['AMR', 'AMR'], ['EAS', 'EAS'], ['EUR', 'EUR'], ['SAS', 'SAS'], ['UNK', 'NA']];
+  const spCounts = Object.fromEntries(pops.map(([p]) => [p, 0]));
+  const allSpCounts = Object.fromEntries(pops.map(([p]) => [p, 0]));
+  allIdx.forEach(i => { const p = coh.donors[i].sp; if (p in allSpCounts) allSpCounts[p]++; else allSpCounts.UNK++; });
+  subIdx.forEach(i => { const p = coh.donors[i].sp; if (p in spCounts) spCounts[p]++; else spCounts.UNK++; });
+  const spHtml = pops.map(([p, lbl]) => {
     const pct = (spCounts[p] / subIdx.length) * 100;
     const base = (allSpCounts[p] / allIdx.length) * 100;
-    return `<div class="bar-row" style="grid-template-columns:40px 1fr 118px;">
-      <span>${p}</span>
+    return `<div class="bar-row" style="grid-template-columns:44px 1fr 122px;">
+      <span>${lbl}</span>
       <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
       <span style="text-align:right;">${pct.toFixed(1)}% (${spCounts[p]}) ${fmtDeltaPct(pct, base)}</span>
     </div>`;
@@ -2138,19 +2495,38 @@ function renderCohortStrat() {
 function renderDonorSummary() {
   const tb = document.getElementById('donor-summary-tbody');
   if (!tb || !DB.donors.length) return;
-  const pops = ['AFR', 'AMR', 'EAS', 'EUR', 'SAS'];
-  tb.innerHTML = pops.map(sp => {
-    const sub = DB.donors.filter(d => d.sp === sp);
+  const groups = [
+    ['AFR', 'AFR', d => d.sp === 'AFR'],
+    ['AMR', 'AMR', d => d.sp === 'AMR'],
+    ['EAS', 'EAS', d => d.sp === 'EAS'],
+    ['EUR', 'EUR', d => d.sp === 'EUR'],
+    ['SAS', 'SAS', d => d.sp === 'SAS'],
+    ['Unassigned (NA)', 'NA', d => !['AFR', 'AMR', 'EAS', 'EUR', 'SAS'].includes(d.sp)],
+  ];
+  const rowsHtml = groups.map(([lbl, , fn]) => {
+    const sub = DB.donors.filter(fn);
+    if (!sub.length) return '';
     return `<tr>
-      <td><strong class="mono">${sp}</strong></td>
-      <td class="mono">${sub.length}</td>
-      <td class="mono">${medianAndIqr(sub.map(d => d.herv_orf))}</td>
-      <td class="mono">${medianAndIqr(sub.map(d => d.rest_herv))}</td>
-      <td class="mono">${medianAndIqr(sub.map(d => d.poly_l1rc))}</td>
-      <td class="mono">${medianAndIqr(sub.map(d => d.poly_prov))}</td>
-      <td class="mono">${medianAndIqr(sub.map(d => d.poly_sltr))}</td>
+      <td><strong class="mono">${esc(lbl)}</strong></td>
+      <td class="mono num">${sub.length}</td>
+      <td class="mono num">${medianAndIqr(sub.map(d => d.herv_orf))}</td>
+      <td class="mono num">${medianAndIqr(sub.map(d => d.rest_herv))}</td>
+      <td class="mono num">${medianAndIqr(sub.map(d => d.poly_l1rc))}</td>
+      <td class="mono num">${medianAndIqr(sub.map(d => d.poly_prov))}</td>
+      <td class="mono num">${medianAndIqr(sub.map(d => d.poly_sltr))}</td>
     </tr>`;
   }).join('');
+  const all = DB.donors;
+  const totalRow = `<tr style="border-top:2px solid var(--line-head);font-weight:700;">
+    <td>All HPRC donors (368 assigned + 9 unassigned)</td>
+    <td class="mono num">${all.length}</td>
+    <td class="mono num">${medianAndIqr(all.map(d => d.herv_orf))}</td>
+    <td class="mono num">${medianAndIqr(all.map(d => d.rest_herv))}</td>
+    <td class="mono num">${medianAndIqr(all.map(d => d.poly_l1rc))}</td>
+    <td class="mono num">${medianAndIqr(all.map(d => d.poly_prov))}</td>
+    <td class="mono num">${medianAndIqr(all.map(d => d.poly_sltr))}</td>
+  </tr>`;
+  tb.innerHTML = rowsHtml + totalRow;
 }
 
 function renderDonors() {
@@ -2439,28 +2815,45 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
   const txtOf = p => p > 0 ? '#ffffff' : '#525252';
 
   if (clade === 'line1') {
+    const bp = (r.start > 0 && r.end > r.start) ? (r.end - r.start) : 0;
+    const subStr = String(r.raw?.sub || 'LINE-1');
+    const isOrf2OnlyName = /ORF2_candidate/i.test(subStr) && !/ORF1/i.test(subStr);
     const pO1 = l1 ? Math.round(((l1.o1h || 0) / 754) * 100) : pctOf(byFt.orf1p);
     const pO2 = l1 ? Math.round(((l1.o2h || 0) / 754) * 100) : Math.max(pctOf(byFt.orf2p), pctOf(byFt.pol), pctOf(byFt.orf2p_en));
     const nO1 = l1 ? `${l1.o1h} / 754` : cntOf(byFt.orf1p);
     const nO2 = l1 ? `${l1.o2h} / 754` : cntOf(byFt.orf2p || byFt.pol || byFt.orf2p_en);
-    const dual = l1 ? (l1.tier === 'FULL_DUAL_INTACT_RC' ? 'Yes (dual-intact active)' : cleanClassLabel(l1.tier)) : (pO1 > 0 && pO2 > 0 ? 'Both ORFs detected' : 'Single / disrupted');
-    return `<div class="sheet-sec"><h4>LINE-1 architecture &amp; bicistronic translation</h4>
+    const is5Trunc = isOrf2OnlyName || (bp > 50 && bp < 4800 && pO1 === 0 && (!l1 || l1.tier !== 'FULL_DUAL_INTACT_RC'));
+    const dual = is5Trunc
+      ? `5'-truncated (${bp > 50 ? bp.toLocaleString() + ' bp vs. ~6,030 bp canonical' : subStr})`
+      : (l1 ? (l1.tier === 'FULL_DUAL_INTACT_RC' ? 'Yes (dual-intact active)' : cleanClassLabel(l1.tier)) : (pO1 > 0 && pO2 > 0 ? 'Both ORFs detected' : 'Disrupted / single ORF'));
+
+    const utrEl = is5Trunc
+      ? `<rect x="2" y="24" width="66" height="25" rx="1" fill="#fafafa" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="35" y="40" text-anchor="middle" font-size="8.5" fill="#a61c1c">5' trunc.</text>`
+      : `<rect x="2" y="24" width="66" height="25" rx="1" fill="#e0e0e0"/><text x="35" y="40" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">5' UTR (Pol II)</text>`;
+    const o1El = is5Trunc
+      ? `<rect x="71" y="24" width="128" height="25" rx="1" fill="#fafafa" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="135" y="40" text-anchor="middle" font-size="8.5" fill="#a61c1c">ORF1p deleted / 5' trunc.</text>`
+      : `<rect x="71" y="24" width="128" height="25" rx="1" fill="${fillOf(pO1)}"/><text x="135" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pO1)}">ORF1p ${pO1}%</text>${pO1 < 95 ? `<text x="135" y="61" text-anchor="middle" font-size="8" fill="#a61c1c">${pO1 === 0 ? 'Stop/FS disrupted' : (100 - pO1) + '% disrupted'}</text>` : ''}`;
+    const o2Break = is5Trunc ? `<line x1="212" y1="19" x2="218" y2="54" stroke="#a61c1c" stroke-width="1.6"/><text x="215" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#a61c1c">// 5' break</text>` : `<line x1="199" y1="36" x2="215" y2="36" stroke="#6b6b6b" stroke-width="1.5"/><text x="207" y="20" text-anchor="middle" font-size="8" fill="#6b6b6b">63 bp</text>`;
+    const o2Sub = pO2 === 0
+      ? (is5Trunc ? `Truncated / stop-disrupted ORF2 region (${subStr})` : 'ORF2p disrupted by premature stop / frameshift')
+      : (pO2 < 95 ? `${100 - pO2}% disrupted · Unconventional termination–reinitiation` : 'Unconventional termination–reinitiation (~1–5% ORF2p/ORF1p stoichiometry)');
+
+    return `<div class="sheet-sec"><h4>LINE-1 architecture &amp; structural status</h4>
       <div class="svg-flat"><svg viewBox="0 0 540 76" width="100%" style="display:block;">
-        <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(r.raw?.sub || 'LINE-1')} non-LTR retrotransposon · intactness across 754 HPRC haplotypes</text>
-        <rect x="2" y="23" width="66" height="25" rx="1" fill="#e0e0e0"/><text x="35" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">5' UTR (Pol II)</text>
-        <rect x="71" y="23" width="128" height="25" rx="1" fill="${fillOf(pO1)}"/><text x="135" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pO1)}">ORF1p ${pO1}%</text>
-        <line x1="199" y1="35" x2="215" y2="35" stroke="#6b6b6b" stroke-width="1.5"/>
-        <rect x="215" y="23" width="268" height="25" rx="1" fill="${fillOf(pO2)}"/><text x="349" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pO2)}">ORF2p (EN · RT · Cys) ${pO2}%</text>
-        <rect x="486" y="23" width="52" height="25" rx="1" fill="#e0e0e0"/><text x="512" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">3' Poly(A)</text>
-        <text x="207" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">63 bp</text>
-        <text x="349" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Unconventional termination–reinitiation (~1–5% ORF2p/ORF1p stoichiometry)</text>
+        <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(subStr)}${is5Trunc ? ' · 5\'-truncated non-LTR retrotransposon' : ' · non-LTR retrotransposon'} (${bp > 50 ? bp.toLocaleString() + ' bp in GRCh38' : 'non-reference insertion'})</text>
+        ${utrEl}
+        ${o1El}
+        ${o2Break}
+        <rect x="215" y="24" width="268" height="25" rx="1" fill="${fillOf(pO2)}"/><text x="349" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pO2)}">ORF2p (EN · RT · Cys) ${pO2}%</text>
+        <rect x="486" y="24" width="52" height="25" rx="1" fill="#e0e0e0"/><text x="512" y="40" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">3' Poly(A)</text>
+        <text x="349" y="64" text-anchor="middle" font-size="8.5" fill="${pO2 === 0 ? '#a61c1c' : '#6b6b6b'}">${esc(o2Sub)}</text>
       </svg></div>
       <div class="table-surface"><table>
-        <thead><tr><th>Translation Route</th><th>Mechanism</th><th>Intact Haplotypes</th></tr></thead>
+        <thead><tr><th>Translation Route</th><th>Mechanism / Structural Status</th><th>Intact Haplotypes</th></tr></thead>
         <tbody>
-          <tr><td class="mono"><strong>ORF1p</strong></td><td class="note-line">Cap-dependent AUG start · 338 aa RNA-binding chaperone</td><td class="mono"><strong>${nO1}</strong> (${pO1}%)</td></tr>
+          <tr><td class="mono"><strong>ORF1p</strong></td><td class="note-line">${is5Trunc ? 'Missing — 5\'-truncated locus lacks canonical 5\' UTR & ORF1p' : 'Cap-dependent AUG start · 338 aa RNA-binding chaperone'}</td><td class="mono"><strong>${nO1}</strong> (${pO1}%)</td></tr>
           <tr><td class="mono"><strong>ORF2p (EN + RT)</strong></td><td class="note-line">Bicistronic termination–reinitiation · 1,275 aa endonuclease &amp; RT</td><td class="mono"><strong>${nO2}</strong> (${pO2}%)</td></tr>
-          <tr><td class="mono"><strong>Retrotransposition status</strong></td><td class="note-line">Requires cis-acting ORF1p + ORF2p</td><td class="mono">${esc(dual)}</td></tr>
+          <tr><td class="mono"><strong>Retrotransposition status</strong></td><td class="note-line">Requires cis-acting full-length ORF1p + ORF2p</td><td class="mono">${esc(dual)}</td></tr>
         </tbody>
       </table></div></div>`;
   }
@@ -2469,17 +2862,26 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
   const pPro = pctOf(byFt.pro);
   const pPol = pctOf(byFt.pol);
   const pEnv = pctOf(byFt.env);
+  const locBp = (r.start > 0 && r.end > r.start) ? (r.end - r.start) : 0;
+  const isFrag = locBp > 50 && locBp < 5000;
+  const fragBadge = isFrag ? ` · Truncated fragment (${locBp.toLocaleString()} bp vs. ~8–9 kb full provirus)` : '';
+  const segRect = (x0, w, p, lbl) => {
+    if (isFrag && p === 0) {
+      return `<rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="#fafafa" stroke="#b5b5b5" stroke-dasharray="3,2"/><text x="${x0 + w / 2}" y="39" text-anchor="middle" font-size="8.5" fill="#767676">${esc(lbl)} trunc./0%</text>`;
+    }
+    return `<rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="${fillOf(p)}"/><text x="${x0 + w / 2}" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${txtOf(p)}">${esc(lbl)} ${p}%</text>`;
+  };
 
   if (clade === 'beta_hervk') {
     return `<div class="sheet-sec"><h4>Class II Betaretrovirus-like (${esc(r.raw?.sub || r.raw?.fam)}) architecture &amp; frameshift routes</h4>
       <div class="svg-flat"><svg viewBox="0 0 540 76" width="100%" style="display:block;">
-        <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(r.raw?.sub || 'HERV-K')} provirus · coding intactness across 754 HPRC haplotypes</text>
-        <rect x="2" y="23" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="24" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">5' LTR</text>
-        <rect x="49" y="23" width="95" height="25" rx="1" fill="${fillOf(pGag)}"/><text x="96" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
-        <rect x="147" y="23" width="64" height="25" rx="1" fill="${fillOf(pPro)}"/><text x="179" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPro)}">Pro ${pPro}%</text>
-        <rect x="214" y="23" width="136" height="25" rx="1" fill="${fillOf(pPol)}"/><text x="282" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPol)}">Pol ${pPol}%</text>
-        <rect x="353" y="23" width="138" height="25" rx="1" fill="${fillOf(pEnv)}"/><text x="422" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pEnv)}">Env ${pEnv}%</text>
-        <rect x="494" y="23" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="516" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">3' LTR</text>
+        <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(r.raw?.sub || 'HERV-K')} provirus${esc(fragBadge)} · coding intactness across 754 HPRC haplotypes</text>
+        <rect x="2" y="23" width="44" height="25" rx="1" fill="${isFrag ? '#fafafa' : '#e0e0e0'}" stroke="${isFrag ? '#b5b5b5' : 'none'}" stroke-dasharray="${isFrag ? '3,2' : ''}"/><text x="24" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${isFrag ? '#767676' : '#1a1a1a'}">5' LTR</text>
+        ${segRect(49, 95, pGag, 'Gag')}
+        ${segRect(147, 64, pPro, 'Pro')}
+        ${segRect(214, 136, pPol, 'Pol')}
+        ${segRect(353, 138, pEnv, 'Env')}
+        <rect x="494" y="23" width="44" height="25" rx="1" fill="${isFrag ? '#fafafa' : '#e0e0e0'}" stroke="${isFrag ? '#b5b5b5' : 'none'}" stroke-dasharray="${isFrag ? '3,2' : ''}"/><text x="516" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${isFrag ? '#767676' : '#1a1a1a'}">3' LTR</text>
         <text x="145" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
         <text x="212" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
         <text x="422" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Spliced subgenomic Env</text>
@@ -2520,12 +2922,12 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
   const pPolAll = Math.max(pPro, pPol);
   return `<div class="sheet-sec"><h4>Class I Gammaretrovirus-like (${esc(r.raw?.sub || r.raw?.fam)}) architecture &amp; translation</h4>
     <div class="svg-flat"><svg viewBox="0 0 540 76" width="100%" style="display:block;">
-      <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(r.raw?.sub || r.raw?.fam)} Class I provirus · coding intactness across 754 HPRC haplotypes</text>
-      <rect x="2" y="23" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="24" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">5' LTR</text>
-      <rect x="49" y="23" width="108" height="25" rx="1" fill="${fillOf(pGag)}"/><text x="103" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
-      <rect x="160" y="23" width="188" height="25" rx="1" fill="${fillOf(pPolAll)}"/><text x="254" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPolAll)}">Pro-Pol (RT · IN) ${pPolAll}%</text>
-      <rect x="351" y="23" width="140" height="25" rx="1" fill="${fillOf(pEnv)}"/><text x="421" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pEnv)}">Env ${pEnv}%</text>
-      <rect x="494" y="23" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="516" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">3' LTR</text>
+      <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(r.raw?.sub || r.raw?.fam)} Class I provirus${esc(fragBadge)} · coding intactness across 754 HPRC haplotypes</text>
+      <rect x="2" y="23" width="44" height="25" rx="1" fill="${isFrag ? '#fafafa' : '#e0e0e0'}" stroke="${isFrag ? '#b5b5b5' : 'none'}" stroke-dasharray="${isFrag ? '3,2' : ''}"/><text x="24" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${isFrag ? '#767676' : '#1a1a1a'}">5' LTR</text>
+      ${segRect(49, 108, pGag, 'Gag')}
+      ${segRect(160, 188, pPolAll, 'Pro-Pol')}
+      ${segRect(351, 140, pEnv, 'Env')}
+      <rect x="494" y="23" width="44" height="25" rx="1" fill="${isFrag ? '#fafafa' : '#e0e0e0'}" stroke="${isFrag ? '#b5b5b5' : 'none'}" stroke-dasharray="${isFrag ? '3,2' : ''}"/><text x="516" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${isFrag ? '#767676' : '#1a1a1a'}">3' LTR</text>
       <text x="159" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">UAG readthrough</text>
       <text x="421" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Spliced subgenomic Env</text>
     </svg></div>
@@ -2818,6 +3220,135 @@ function updateLocusStratifier() {
   }
 }
 
+function renderProbRow(title, denomNote, segments) {
+  const cleanSegs = segments.filter(s => s.pct > 0.05);
+  if (!cleanSegs.length) return '';
+  const bars = cleanSegs.map(s => `<div class="prob-seg ${s.cls}" style="width:${s.pct.toFixed(1)}%" title="${esc(s.lbl)} (${s.pct.toFixed(1)}%)"></div>`).join('');
+  const legend = cleanSegs.map(s =>
+    `<span><i class="prob-swatch ${s.cls}"></i><strong>${s.pct.toFixed(1)}%</strong> ${esc(s.lbl)}${s.cnt ? ' <span class="mono">(' + esc(s.cnt) + ')</span>' : ''}</span>`
+  ).join('');
+  return `<div class="prob-item">
+    <div class="prob-head"><strong>${esc(title)}</strong><span class="note-line">${esc(denomNote)}</span></div>
+    <div class="prob-stack" role="img" aria-label="${esc(title)}: ${cleanSegs.map(s => s.pct.toFixed(1) + '% ' + s.lbl).join(', ')}">${bars}</div>
+    <div class="prob-legend">${legend}</div>
+  </div>`;
+}
+
+function getHml2DisruptMap(x) {
+  if (!DB.hapDiv?.hml2) return null;
+  let entry = DB.hapDiv.hml2[x.loc] || DB.hapDiv.hml2[x.id];
+  if (typeof entry === 'string') entry = DB.hapDiv.hml2[entry];
+  return entry?.dis || null;
+}
+
+function renderWhatVariesHere(r, linkedOrfs, l1) {
+  const x = r.raw;
+  const rows = [];
+
+  if (r.kind === 'hml2') {
+    const cnv = r.cnv;
+    if (cnv && (cnv.kn || cnv.el)) {
+      const N = cnv.kn || cnv.el;
+      const segs = [];
+      if (cnv.prv) segs.push({ lbl: 'Provirus', pct: (cnv.prv / N) * 100, cnt: `${cnv.prv}/${N}`, cls: 'seg-ok' });
+      if (cnv.sltr) segs.push({ lbl: 'Solo-LTR', pct: (cnv.sltr / N) * 100, cnt: `${cnv.sltr}/${N}`, cls: 'seg-alt' });
+      if (cnv.delp) segs.push({ lbl: 'Deleted provirus', pct: (cnv.delp / N) * 100, cnt: `${cnv.delp}/${N}`, cls: 'seg-fs' });
+      if (cnv.pre) segs.push({ lbl: 'Pre-integration (absent)', pct: (cnv.pre / N) * 100, cnt: `${cnv.pre}/${N}`, cls: 'seg-miss' });
+      if (cnv.rem) segs.push({ lbl: 'Remnant', pct: (cnv.rem / N) * 100, cnt: `${cnv.rem}/${N}`, cls: 'seg-miss' });
+      rows.push(renderProbRow('Structural state', `${N} artifact-filtered HPRC haplotypes`, segs));
+      if (cnv.mc > 0) {
+        const mcPct = (cnv.mc / N) * 100;
+        rows.push(renderProbRow('Copy number', `max ${cnv.max_cp}x per haplotype`, [
+          { lbl: 'Single-copy (1x)', pct: Math.max(0, 100 - mcPct), cnt: `${N - cnv.mc}/${N}`, cls: 'seg-ok' },
+          { lbl: `Multi-copy (2–${cnv.max_cp}x)`, pct: mcPct, cnt: `${cnv.mc}/${N}`, cls: 'seg-alt' },
+        ]));
+      }
+    } else if (x.nh > 0) {
+      const p = (x.pf ?? 0) * 100;
+      rows.push(renderProbRow('Insertion presence', `${x.nh} HPRC haplotypes`, [
+        { lbl: 'Present', pct: p, cnt: `${x.np}/${x.nh}`, cls: 'seg-ok' },
+        { lbl: 'Absent / empty site', pct: Math.max(0, 100 - p), cnt: `${x.nh - x.np}/${x.nh}`, cls: 'seg-miss' },
+      ]));
+    }
+    const dis = getHml2DisruptMap(x);
+    if (dis) {
+      const pt = x.pt || 'Type 2';
+      const specs = [
+        ['gag', 'Gag ORF'],
+        ['pro', 'Pro ORF'],
+        ['pol', 'Pol ORF'],
+        ['env', pt === 'Type 1' ? 'Type 1 Env frame (Δ292)' : 'Env ORF'],
+        [pt === 'Type 1' ? 'np9' : 'rec', pt === 'Type 1' ? 'Np9 (spliced)' : 'Rec (spliced)'],
+      ];
+      specs.forEach(([k, lbl]) => {
+        const d = dis[k];
+        if (!d) return;
+        const tot = (d.ok || 0) + (d.stop || 0) + (d.fs || 0) + (d.start || 0) + (d.ins || 0) + (d.miss || 0);
+        if (!tot) return;
+        const segs = [];
+        if (d.ok) segs.push({ lbl: 'Intact', pct: (d.ok / tot) * 100, cnt: `${d.ok}/${tot}`, cls: 'seg-ok' });
+        if (d.fs) segs.push({ lbl: `Frameshift${d.pos && d.pos.startsWith('FS@') ? ' (' + d.pos + ')' : ''}`, pct: (d.fs / tot) * 100, cnt: `${d.fs}/${tot}`, cls: 'seg-fs' });
+        if (d.stop) segs.push({ lbl: 'Premature stop', pct: (d.stop / tot) * 100, cnt: `${d.stop}/${tot}`, cls: 'seg-stop' });
+        if (d.start) segs.push({ lbl: 'Start lost', pct: (d.start / tot) * 100, cnt: `${d.start}/${tot}`, cls: 'seg-alt' });
+        if (d.ins) segs.push({ lbl: 'Disrupting insertion', pct: (d.ins / tot) * 100, cnt: `${d.ins}/${tot}`, cls: 'seg-alt' });
+        if (d.miss) segs.push({ lbl: 'Missing / truncated', pct: (d.miss / tot) * 100, cnt: `${d.miss}/${tot}`, cls: 'seg-miss' });
+        rows.push(renderProbRow(lbl, `${tot} provirus/fragment haplotypes`, segs));
+      });
+    }
+  } else if (r.kind === 'locus') {
+    if (x.nh > 0) {
+      const p = (x.pf ?? 0) * 100;
+      const isNonref = x.rs === 'empty_site' || x.rs === 'ABSENT';
+      rows.push(renderProbRow(isNonref ? 'Non-reference insertion presence' : 'Element presence', `${x.nh} HPRC haplotypes`, [
+        { lbl: 'Present', pct: p, cnt: `${x.np}/${x.nh}`, cls: 'seg-ok' },
+        { lbl: isNonref ? 'Empty GRCh38 site (absent)' : 'Absent / deleted', pct: Math.max(0, 100 - p), cnt: `${x.nh - x.np}/${x.nh}`, cls: 'seg-miss' },
+      ]));
+    }
+    if (l1) {
+      const p1 = ((l1.o1h || 0) / 754) * 100;
+      const p2 = ((l1.o2h || 0) / 754) * 100;
+      rows.push(renderProbRow(`LINE-1 ORF1p (${l1.o1aa} aa)`, '754 HPRC haplotypes', [
+        { lbl: 'Intact ORF1p', pct: p1, cnt: `${l1.o1h}/754`, cls: 'seg-ok' },
+        { lbl: 'Disrupted / absent', pct: Math.max(0, 100 - p1), cnt: `${754 - (l1.o1h || 0)}/754`, cls: 'seg-stop' },
+      ]));
+      rows.push(renderProbRow(`LINE-1 ORF2p (${l1.o2aa} aa)`, '754 HPRC haplotypes', [
+        { lbl: 'Intact ORF2p', pct: p2, cnt: `${l1.o2h}/754`, cls: 'seg-ok' },
+        { lbl: 'Disrupted / absent', pct: Math.max(0, 100 - p2), cnt: `${754 - (l1.o2h || 0)}/754`, cls: 'seg-stop' },
+      ]));
+    } else if (linkedOrfs && linkedOrfs.length) {
+      linkedOrfs.slice(0, 4).forEach(o => {
+        const p = (o.freq || 0) * 100;
+        const fl = formatOrfLabel(o, '');
+        rows.push(renderProbRow(`${fl.title} coding frame (${o.mod_aa} aa)`, '754 HPRC haplotypes', [
+          { lbl: 'Intact ORF', pct: p, cnt: `${o.n_int}/754`, cls: 'seg-ok' },
+          { lbl: 'Stop / FS / truncated / absent', pct: Math.max(0, 100 - p), cnt: `${754 - o.n_int}/754`, cls: 'seg-stop' },
+        ]));
+      });
+    }
+  } else if (r.kind === 'mei') {
+    const p = (x.af ?? 0) * 100;
+    rows.push(renderProbRow(x.src === 'NONREF' ? `Non-ref ${x.sub} insertion` : `Polymorphic ${x.sub} allele`, `${x.nh} HGSVC3 haplotypes`, [
+      { lbl: 'Insertion present', pct: p, cnt: `${x.np}/${x.nh}`, cls: 'seg-ok' },
+      { lbl: 'Empty site (absent)', pct: Math.max(0, 100 - p), cnt: `${x.nh - x.np}/${x.nh}`, cls: 'seg-miss' },
+    ]));
+  } else if (r.kind === 'sololtr') {
+    const p = (x.af ?? 0) * 100;
+    rows.push(renderProbRow(`Polymorphic ${x.sub} solo-LTR`, '754 HPRC haplotypes', [
+      { lbl: 'Solo-LTR present', pct: p, cls: 'seg-ok' },
+      { lbl: 'Absent / empty site', pct: Math.max(0, 100 - p), cls: 'seg-miss' },
+    ]));
+  } else if (r.kind === 'ncorf' && r.globalFreq != null) {
+    const p = Math.min(100, Math.max(0, Number(r.globalFreq) * 100));
+    rows.push(renderProbRow(r.varTier === 'nonref' ? `Non-ref ${x.aa} aa ORF vs. GRCh38 (${x.ref_aa} aa)` : `Intact ${x.aa} aa ORF`, 'HPRC pangenome haplotypes', [
+      { lbl: 'Intact / carrier haplotype', pct: p, cls: 'seg-ok' },
+      { lbl: r.varTier === 'nonref' ? 'GRCh38 reference allele' : 'Disrupted / non-carrier', pct: Math.max(0, 100 - p), cls: 'seg-miss' },
+    ]));
+  }
+
+  if (!rows.length) return '';
+  return `<div class="sheet-sec"><h4>What varies here (allele &amp; state probabilities)</h4><div class="prob-list">${rows.join('')}</div></div>`;
+}
+
 function renderHml2SchematicSvg(x, pt) {
   const rt = x.routes;
   if (!rt || !rt.n) return '';
@@ -2830,21 +3361,42 @@ function renderHml2SchematicSvg(x, pt) {
   const pGppe = pct(rt.gag_pro_pol_env);
   const envLbl = pt === 'Type 1' ? `T1 Env (theor.) ${pEnv}%` : `Env ${pEnv}%`;
   const accLbl = pt === 'Type 1' ? `Np9 ${pct(rt.np9)}%` : `Rec ${pct(rt.rec)}%`;
+  const dis = getHml2DisruptMap(x) || {};
+  const mutTag = (gKey, cx) => {
+    const d = dis[gKey];
+    if (!d) return '';
+    const tot = (d.ok || 0) + (d.stop || 0) + (d.fs || 0) + (d.start || 0) + (d.ins || 0) + (d.miss || 0);
+    if (!tot) return '';
+    const disN = tot - (d.ok || 0);
+    const disPct = Math.round((disN / tot) * 100);
+    if (disPct < 5) return '';
+    let tag = '';
+    if ((d.fs || 0) >= (d.stop || 0) && (d.fs || 0) > 0) tag = `${d.pos || 'FS'} (${disPct}%)`;
+    else if ((d.stop || 0) > 0) tag = `Stop (${disPct}%)`;
+    else if ((d.ins || 0) > 0) tag = `Ins (${disPct}%)`;
+    else if ((d.start || 0) > 0) tag = `Start lost`;
+    else tag = `Trunc. (${disPct}%)`;
+    return `<line x1="${cx}" y1="20" x2="${cx}" y2="24" stroke="#a61c1c" stroke-width="1.5"/><text x="${cx}" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#a61c1c">${esc(tag)}</text>`;
+  };
   return `<div class="svg-flat">
-    <svg viewBox="0 0 540 90" width="100%" style="display:block;">
-      <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(pt || 'HML-2')} provirus architecture · intactness across ${n} haplotypes</text>
-      <rect x="2" y="23" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="24" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">5' LTR</text>
-      <rect x="49" y="23" width="95" height="25" rx="1" fill="${fillOf(pGag)}"/><text x="96" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
-      <rect x="147" y="23" width="64" height="25" rx="1" fill="${fillOf(pPro)}"/><text x="179" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPro)}">Pro ${pPro}%</text>
-      <rect x="214" y="23" width="136" height="25" rx="1" fill="${fillOf(pPol)}"/><text x="282" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPol)}">Gag-Pro-Pol ${pPol}%</text>
-      <rect x="353" y="23" width="138" height="25" rx="1" fill="${fillOf(pEnv)}"/><text x="425" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${txtOf(pEnv)}">${esc(envLbl)}</text>
-      <rect x="494" y="23" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="516" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">3' LTR</text>
-      ${pt === 'Type 1' ? `<rect x="353" y="21" width="11" height="29" rx="1" fill="#ffffff" stroke="#a61c1c" stroke-width="1.2" stroke-dasharray="2,1"/><text x="358" y="61" text-anchor="middle" font-size="8.5" fill="#a61c1c">Δ292</text>` : ''}
-      ${pt === 'Type 1' && pGppe > 0 ? `<text x="265" y="79" text-anchor="middle" font-size="8.5" fill="#4d4d4d">Gag-Pro-Pol-Env route: ${pGppe}%</text>` : ''}
-      <path d="M 374 52 Q 438 72 494 52" fill="none" stroke="#0b57a4" stroke-width="1.2" stroke-dasharray="3,2"/>
-      <text x="442" y="79" text-anchor="middle" font-size="9" font-weight="600" fill="#0b57a4">${esc(accLbl)} (spliced)</text>
-      <text x="145" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
-      <text x="212" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
+    <svg viewBox="0 0 540 100" width="100%" style="display:block;">
+      <text x="2" y="10" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(pt || 'HML-2')} provirus architecture · intactness &amp; modal disruptions (${n} haplotypes)</text>
+      ${mutTag('gag', 96)}
+      ${mutTag('pro', 179)}
+      ${mutTag('pol', 282)}
+      ${mutTag('env', 425)}
+      <rect x="2" y="25" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="24" y="41" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">5' LTR</text>
+      <rect x="49" y="25" width="95" height="25" rx="1" fill="${fillOf(pGag)}"/><text x="96" y="41" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
+      <rect x="147" y="25" width="64" height="25" rx="1" fill="${fillOf(pPro)}"/><text x="179" y="41" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPro)}">Pro ${pPro}%</text>
+      <rect x="214" y="25" width="136" height="25" rx="1" fill="${fillOf(pPol)}"/><text x="282" y="41" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPol)}">Gag-Pro-Pol ${pPol}%</text>
+      <rect x="353" y="25" width="138" height="25" rx="1" fill="${fillOf(pEnv)}"/><text x="425" y="41" text-anchor="middle" font-size="9" font-weight="600" fill="${txtOf(pEnv)}">${esc(envLbl)}</text>
+      <rect x="494" y="25" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="516" y="41" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1a1a1a">3' LTR</text>
+      ${pt === 'Type 1' ? `<rect x="353" y="23" width="11" height="29" rx="1" fill="#ffffff" stroke="#a61c1c" stroke-width="1.2" stroke-dasharray="2,1"/><text x="358" y="64" text-anchor="middle" font-size="8.5" fill="#a61c1c">Δ292</text>` : ''}
+      ${pt === 'Type 1' && pGppe > 0 ? `<text x="265" y="84" text-anchor="middle" font-size="8.5" fill="#4d4d4d">Gag-Pro-Pol-Env route: ${pGppe}%</text>` : ''}
+      <path d="M 374 54 Q 438 76 494 54" fill="none" stroke="#0b57a4" stroke-width="1.2" stroke-dasharray="3,2"/>
+      <text x="442" y="84" text-anchor="middle" font-size="9" font-weight="600" fill="#0b57a4">${esc(accLbl)} (spliced)</text>
+      <text x="145" y="64" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
+      <text x="212" y="64" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
     </svg></div>`;
 }
 
@@ -3168,20 +3720,23 @@ function renderPanRefsHtml(r) {
   });
 
   if (!refs.length) return '';
-  return `<div class="sheet-sec"><h4>Primary references &amp; data sources</h4>
+  return `<div class="sheet-sec"><h4>Data sources &amp; references</h4>
     <ul class="ref-list">${refs.map(it =>
       `<li><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.label)} ${bi('box-arrow-up-right', 11)}</a></li>`
     ).join('')}</ul></div>`;
 }
 
-function openRecordSheet(r) {
+function openRecordSheet(r, pushUrl = true) {
   if (!r) return;
   currentSheetUid = r.uid;
   const copyBtn = document.getElementById('sheet-copy-btn');
   if (copyBtn) copyBtn.innerHTML = `${bi('link-45deg', 12)} Copy link`;
 
   const x = r.raw;
-  let body = `<div class="sheet-sec"><h4>Summary &amp; Provenance</h4><p style="margin:0 0 12px;font-size:14px;">${statusDot(r.varTier, r.varLabel)} — ${esc(r.how)}</p>`;
+  const topLinkedOrfs = (r.kind === 'hml2' || r.kind === 'locus') ? (DB.orfsByLocus[x.id] || []) : [];
+  const topL1 = (r.kind === 'hml2' || r.kind === 'locus') ? (r.l1 || DB.l1ByLocus[x.id]) : null;
+  let body = renderWhatVariesHere(r, topLinkedOrfs, topL1);
+  body += `<div class="sheet-sec"><h4>Summary &amp; Provenance</h4><p style="margin:0 0 12px;font-size:13.5px;">${statusDot(r.varTier, r.varLabel)} — ${esc(r.how)}</p>`;
 
   if (r.kind === 'mei') {
     body += `<dl class="kv">
@@ -3253,14 +3808,14 @@ function openRecordSheet(r) {
     if (x.seq) {
       const faaHdr = `>${x.id}|${x.sym}|${x.c}:${x.s}-${x.e}(${x.st})|${r.refGenome}`;
       body += `<div class="code-block" style="max-height:170px;">${esc(faaHdr)}\n${esc(x.seq)}</div>
-        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="navigator.clipboard?.writeText('${esc(x.seq)}')">Copy AA</button>
-          <button class="btn btn-sm" onclick="dl('${esc(x.sym)}_${esc(x.id)}.faa','${esc(faaHdr)}\\n${esc(x.seq)}\\n','text/plain')">Download AA (.faa)</button>
-          ${x.s > 0 ? `<button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch ${x.exons && x.exons.length ? 'spliced CDS DNA' : 'GRCh38 DNA'}</button>` : ''}
-          <a class="btn btn-primary btn-sm" href="https://dmworstell.github.io/DarkEpi/#screen?seq=${encodeURIComponent(x.seq)}&name=${encodeURIComponent(x.sym)}" target="_blank" rel="noopener">Screen epitopes in DarkEpi</a>
+        <div class="link-bar" style="margin-top:8px;">
+          <button type="button" class="act-link" onclick="navigator.clipboard?.writeText('${esc(x.seq)}')">Copy AA</button><span class="sep-dot">&middot;</span>
+          <button type="button" class="act-link" onclick="dl('${esc(x.sym)}_${esc(x.id)}.faa','${esc(faaHdr)}\\n${esc(x.seq)}\\n','text/plain')">Download AA (.faa)</button>
+          ${x.s > 0 ? `<span class="sep-dot">&middot;</span><button type="button" class="act-link" onclick="fetchSheetDna('hg38')">Fetch ${x.exons && x.exons.length ? 'spliced CDS DNA' : 'GRCh38 DNA'}</button>` : ''}
+          <span class="sep-dot">&middot;</span><a class="act-link" href="https://dmworstell.github.io/DarkEpi/#screen?seq=${encodeURIComponent(x.seq)}&name=${encodeURIComponent(x.sym)}" target="_blank" rel="noopener">Screen epitopes in DarkEpi ${bi('box-arrow-up-right', 11)}</a>
         </div>`;
     } else if (x.s > 0) {
-      body += `<button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA sequence</button>`;
+      body += `<button type="button" class="act-link" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA sequence (.fna)</button>`;
     }
     body += `<div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
   } else if (r.kind === 'hml2' || r.kind === 'locus') {
@@ -3285,11 +3840,11 @@ function openRecordSheet(r) {
       ${hml2TypeLine ? `<dt>HML-2 subtype</dt><dd><strong>${esc(hml2TypeLine)}</strong></dd>` : ''}
       ${r.kind === 'hml2' && x.acc ? `<dt>Accessory ORF</dt><dd><strong>${esc(x.acc)}</strong>${x.acc_st ? ' — ' + esc(x.acc_st) : ''}</dd>` : ''}
       ${r.uniprot ? `<dt>UniProtKB</dt><dd>${uniprotLinksHtml(r.uniprot)}</dd>` : ''}
-      <dt>Presence</dt><dd>${x.nh ? `${((x.pf ?? 0) * 100).toFixed(1)}% · ${x.np}/${x.nh} haplotypes` : 'See structural spectrum below'}</dd>
-      <dt>Copy number / Array</dt><dd>${cnv ? (cnv.mc > 0 || cnv.max_cp > 1 ? `<strong>${cnv.mc} multi-copy haplotypes · max ${cnv.max_cp}x/hap</strong> · ${cnv.scope === 'physical_locus' ? 'Physical locus' : 'Array bucket'}` : `Single-copy across ${cnv.el} eligible haps`) : `${x.prv} provirus · ${x.sltr} solo-LTR`}</dd>
+      <dt>Element presence</dt><dd>${x.nh ? `<strong>${((x.pf ?? 0) * 100).toFixed(1)}%</strong> (${x.np}/${x.nh} HPRC Rel. 2–3 callable haplotypes carrying insertion)` : 'See structural spectrum below'}</dd>
+      <dt>Copy number / Array</dt><dd>${cnv ? (cnv.mc > 0 || cnv.max_cp > 1 ? `<strong>${cnv.mc}/${cnv.el} multi-copy haplotypes · max ${cnv.max_cp}x/hap</strong> · ${cnv.scope === 'physical_locus' ? 'Physical locus (artifact-filtered)' : 'Array bucket (artifact-filtered)'}` : `Single-copy across ${cnv.el} eligible artifact-filtered haplotypes`) : `${x.prv} provirus · ${x.sltr} solo-LTR`}</dd>
       ${l1 ? `<dt>LINE-1 activity</dt><dd><strong>${esc(cleanClassLabel(l1.tier))}</strong> · ORF1 ${l1.o1h}/754 (${l1.o1aa} aa) · ORF2 ${l1.o2h}/754 (${l1.o2aa} aa)</dd>` : ''}
       ${x.gn || x.gc ? `<dt>Nearest gene</dt><dd>${esc(x.gn || x.gc)}</dd>` : ''}
-      ${tr ? `<dt>Polymorphic trait</dt><dd>${esc(cleanClassLabel(tr.cat))} — ${esc(tr.def || '')}</dd>` : ''}
+      ${tr ? `<dt>Polymorphic event</dt><dd><strong>${esc(humanTraitHeadline(tr))}</strong><span class="sub">Inclusion: all ${tr.nh || 754} phased HPRC haplotypes &middot; Fst ${tr.fst != null ? Number(tr.fst).toFixed(3) : '—'}</span></dd>` : ''}
       ${tr || l1 ? `<dt>Short-read tag</dt><dd>${tr?.tag ? `${linkifyPanBio(tr.tag)} · r² = ${tr.r2?.toFixed(2) ?? '—'}` : (l1?.r2 != null ? `Best 1KGP SNP r² = ${l1.r2.toFixed(2)}` : 'Long-read only')}</dd>` : ''}
     </dl></div>`;
 
@@ -3442,11 +3997,14 @@ function openRecordSheet(r) {
   if (r.chm13) {
     linkRow.push(`<a class="act-link" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hs1&position=${encodeURIComponent(r.chm13.replace(/,/g, ''))}" target="_blank" rel="noopener">UCSC T2T-CHM13 ${bi('box-arrow-up-right', 11)}</a>`);
   }
-  const epSearch = r.kind === 'hml2' && r.raw.alias ? r.raw.alias.split(',')[0].trim() : r.name.split(' ')[0];
-  linkRow.push(`<a class="act-link" href="https://dmworstell.github.io/DarkEpi/#find?q=${encodeURIComponent(epSearch)}" target="_blank" rel="noopener">Check epitopes in DarkEpi ${bi('box-arrow-up-right', 11)}</a>`);
+  const epSearch = r.kind === 'hml2' && r.raw.alias
+    ? (r.raw.alias.split(',').find(a => /ERVK/i.test(a)) || r.raw.alias.split(',')[0]).trim()
+    : r.name.split(' ')[0];
+  linkRow.push(`<a class="act-link" href="https://dmworstell.github.io/DarkEpi/#find?q=${encodeURIComponent(epSearch)}&from=pandark" target="_blank" rel="noopener">Search DarkEpi for ${esc(epSearch)} ${bi('box-arrow-up-right', 11)}</a>`);
   body += `<div class="link-bar" style="padding-top:10px;border-top:1px solid var(--line-soft);">${linkRow.join('<span class="sep-dot">&middot;</span>')}</div>`;
 
   openSheet(r.name, `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''} · ${r.subId}`, body);
+  if (pushUrl) syncUrlState(true);
   if (LOCUS_STRAT_STATE) updateLocusStratifier();
   if (LOCUS_VIEW.uid === r.uid && document.getElementById('locus-track-svg-host')) {
     renderLocalLocusTrackInto();
@@ -3510,17 +4068,61 @@ function renderPager(elId, page, totalPages, totalRows, onGo) {
 }
 
 function openSheet(title, sub, html) {
-  document.getElementById('sheet-title').textContent = title;
+  if (!document.getElementById('sheet').classList.contains('open')) {
+    lastFocusedEl = document.activeElement;
+  }
+  const titleEl = document.getElementById('sheet-title');
+  titleEl.textContent = title;
   document.getElementById('sheet-sub').textContent = sub;
-  document.getElementById('sheet-body').innerHTML = html;
+  const bodyEl = document.getElementById('sheet-body');
+  bodyEl.innerHTML = html;
+  bodyEl.scrollTop = 0;
+
+  // Build accessible in-drawer section jump links for long records
+  const jumpEl = document.getElementById('sheet-jump');
+  if (jumpEl) {
+    const secs = [...bodyEl.querySelectorAll('.sheet-sec')];
+    const links = [];
+    secs.forEach((sec, idx) => {
+      const h4 = sec.querySelector('h4');
+      if (!h4) return;
+      const id = `sheet-sec-${idx}`;
+      sec.id = id;
+      const rawTxt = h4.textContent.replace(/·.*$/, '').replace(/\(.*\)/, '').trim();
+      const shortTxt = trimText(rawTxt, 26);
+      links.push(`<button type="button" class="act-link" style="font-size:12px;" onclick="document.getElementById('${id}')?.scrollIntoView({behavior:'smooth',block:'start'})">${esc(shortTxt)}</button>`);
+    });
+    if (links.length >= 3) {
+      jumpEl.innerHTML = `<span>Jump to:</span> ${links.join('<span class="sep-dot">&middot;</span>')}`;
+      jumpEl.style.display = 'flex';
+    } else {
+      jumpEl.style.display = 'none';
+    }
+  }
+
   document.getElementById('backdrop').classList.add('open');
   document.getElementById('sheet').classList.add('open');
+  requestAnimationFrame(() => titleEl.focus());
 }
-function closeSheet() {
+
+function closeSheet(pushUrl = true) {
+  const sheet = document.getElementById('sheet');
+  const wasOpen = sheet.classList.contains('open');
   document.getElementById('backdrop').classList.remove('open');
-  document.getElementById('sheet').classList.remove('open');
+  sheet.classList.remove('open');
+  currentSheetUid = '';
+  if (wasOpen && pushUrl) syncUrlState(false);
+  if (wasOpen && lastFocusedEl && typeof lastFocusedEl.focus === 'function' && document.contains(lastFocusedEl)) {
+    lastFocusedEl.focus();
+  }
+  lastFocusedEl = null;
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('facet-rail')?.classList.contains('mobile-open')) toggleMobileFilters(false);
+    else if (document.getElementById('sheet')?.classList.contains('open')) closeSheet(true);
+  }
+});
 
 function dl(name, txt, mime) {
   const a = document.createElement('a');

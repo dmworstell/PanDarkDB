@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.2" />
-  <link rel="stylesheet" href="css/style.css?v=4.2" />
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.3" />
+  <link rel="stylesheet" href="css/style.css?v=4.3" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -46,7 +46,7 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="wordmark" href="#browse" onclick="event.preventDefault();goHome()">
-        <img src="img/logo.svg?v=4.2" width="28" height="28" alt="" />
+        <img src="img/logo.svg?v=4.3" width="28" height="28" alt="" />
         <span class="wordmark-text">
           <span class="wordmark-title">PanDarkDB</span>
           <span class="wordmark-sub">Human Pangenome Dark-Genome Atlas</span>
@@ -63,7 +63,7 @@
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-tab="browse">Catalog &amp; Lookup</button>
         <button class="nav-btn" data-tab="donors">Diversity &amp; Donors</button>
-        <button class="nav-btn" data-tab="data">Export &amp; API</button>
+        <button class="nav-btn" data-tab="data">Downloads &amp; API</button>
         <span class="nav-sep"></span>
         <a class="nav-ext" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a>
       </nav>
@@ -73,15 +73,26 @@
   <main>
     <!-- TAB 1 (PRIMARY): UNIFIED UNBOXED PORTAL WITH LEFT FACET SIDEBAR -->
     <section id="tab-browse" class="tab-panel active">
+      <div class="mobile-filter-bar">
+        <button type="button" class="btn btn-sm" id="btn-mobile-filters" onclick="toggleMobileFilters(true)">
+          <svg class="bi" width="13" height="13" aria-hidden="true"><use href="#bi-funnel"></use></svg>
+          <span id="mobile-filter-lbl">Filters</span>
+        </button>
+        <span id="mobile-browse-count" class="note-line"></span>
+      </div>
       <div class="portal-layout">
-        <aside class="facet-rail" aria-label="Catalog filters">
+        <aside class="facet-rail" id="facet-rail" aria-label="Catalog filters">
+          <div class="facet-close-mobile">
+            <span>Filters</span>
+            <button type="button" class="btn btn-sm" onclick="toggleMobileFilters(false)">Apply &amp; close</button>
+          </div>
           <button id="btn-toggle-batch" class="rail-btn" onclick="toggleBatchDrawer()">
             <svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-upload"></use></svg>
             Upload BED / VCF / gene list
           </button>
 
           <div class="rail-row">
-            <span>Coord window</span>
+            <label for="coord-flank">Coord window</label>
             <select id="coord-flank" onchange="if(activeLookupMode) runLookup()">
               <option value="0">Exact overlap</option>
               <option value="10000">&plusmn;10 kb</option>
@@ -95,11 +106,13 @@
             Reset all filters
           </button>
 
-          <div class="facet-group">
-            <div class="facet-head">
+          <div id="facet-scope-note" class="facet-scope-note">Catalog totals (66,520 loci)</div>
+
+          <details class="facet-group" open>
+            <summary>
               <span class="facet-title">Element class</span>
-              <label class="facet-all"><input type="checkbox" id="b-cat-all" checked onchange="toggleFacetGroup('.b-cat-box', this.checked)" /> All</label>
-            </div>
+              <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-cat-all" checked onchange="toggleFacetGroup('.b-cat-box', this.checked)" /> All</label>
+            </summary>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="onFacetChange()" /> HERVs (incl. HML-2)</span><span class="facet-cnt" id="cnt-cat-herv"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="onFacetChange()" /> LINE-1</span><span class="facet-cnt" id="cnt-cat-line1"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="alu" checked onchange="onFacetChange()" /> Alu SINE</span><span class="facet-cnt" id="cnt-cat-alu"></span></label>
@@ -113,13 +126,13 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="onFacetChange()" /> Other ncRNAs</span><span class="facet-cnt" id="cnt-cat-noncoding"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="onFacetChange()" /> Epigenome</span><span class="facet-cnt" id="cnt-cat-epigenome"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="teorf" onchange="onFacetChange()" /> Per-ORF TE records</span><span class="facet-cnt" id="cnt-cat-teorf"></span></label>
-          </div>
+          </details>
 
-          <div class="facet-group">
-            <div class="facet-head">
-              <span class="facet-title">Regulatory &amp; features</span>
-              <label class="facet-all"><input type="checkbox" id="b-feat-all" onchange="toggleFacetGroup('.b-feat-box', this.checked)" /> All</label>
-            </div>
+          <details class="facet-group" id="facet-grp-reg">
+            <summary>
+              <span class="facet-title">Regulatory &amp; features <span id="reg-active-cnt" class="note-line" style="font-weight:400;"></span></span>
+              <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-feat-all" onchange="toggleFacetGroup('.b-feat-box', this.checked)" /> All</label>
+            </summary>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="ccre" onchange="onFacetChange()" /> Enhancer / Promoter</span><span class="facet-cnt" id="cnt-feat-ccre"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="onFacetChange()" /> TF binding site</span><span class="facet-cnt" id="cnt-feat-tfbs"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="onFacetChange()" /> Overlaps TE exon</span><span class="facet-cnt" id="cnt-feat-te_exon"></span></label>
@@ -130,19 +143,19 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="l1_active" onchange="onFacetChange()" /> Active LINE-1</span><span class="facet-cnt" id="cnt-feat-l1_active"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="untagged" onchange="onFacetChange()" /> Long-read only</span><span class="facet-cnt" id="cnt-feat-untagged"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="gwas" onchange="onFacetChange()" /> GWAS / eQTL</span><span class="facet-cnt" id="cnt-feat-gwas"></span></label>
-          </div>
+          </details>
 
-          <div class="facet-group">
-            <div class="facet-head">
+          <details class="facet-group" open>
+            <summary>
               <span class="facet-title">Population variability</span>
-              <label class="facet-all"><input type="checkbox" id="b-var-all" checked onchange="toggleFacetGroup('.b-var-box', this.checked)" /> All</label>
-            </div>
+              <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-var-all" checked onchange="toggleFacetGroup('.b-var-box', this.checked)" /> All</label>
+            </summary>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="nonref" checked onchange="onFacetChange()" /> Absent / rescued</span><span class="facet-cnt" id="cnt-var-nonref"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="divergent" checked onchange="onFacetChange()" /> Ancestry-divergent</span><span class="facet-cnt" id="cnt-var-divergent"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="variable" checked onchange="onFacetChange()" /> Polymorphic / CNV</span><span class="facet-cnt" id="cnt-var-variable"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="noncoding" checked onchange="onFacetChange()" /> Reference RNA</span><span class="facet-cnt" id="cnt-var-noncoding"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="conserved" checked onchange="onFacetChange()" /> Conserved</span><span class="facet-cnt" id="cnt-var-conserved"></span></label>
-          </div>
+          </details>
         </aside>
 
         <div class="portal-main">
@@ -151,34 +164,49 @@
               <div>
                 <h1 id="portal-title">Dark-Genome &amp; Transposon Pangenome Catalog</h1>
                 <div class="ctx-meta">
-                  <span id="load-note">Loading HPRC + HGSVC3 + ENCODE atlas...</span>
-                  <span class="examples-inline">
-                    <span>Try:</span>
-                    <button onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button>
-                    <button onclick="loadExampleSet('arrays')">Tandem arrays</button>
-                    <button onclick="loadExampleSet('alu_sva_reg')">Alu/SVA enhancers</button>
-                    <button onclick="loadExampleSet('rna_te')">TE-exon lncRNAs &amp; miRNAs</button>
-                    <button onclick="loadExampleSet('hml2_t1_t2')">HML-2 Type 1 vs. 2</button>
-                    <button onclick="loadExampleSet('bed')">BED regions</button>
-                    <button onclick="loadExampleSet('gwas')">GWAS rsIDs</button>
-                  </span>
+                  <span id="load-note">Pre-alpha build &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 + HGSVC3 + ENCODE v3 &middot; Coffin Lab, Tufts</span>
+                  <span class="sep-dot">&middot;</span>
+                  <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button></span>
+                  <details class="inline-menu" id="examples-menu">
+                    <summary>More examples &#9662;</summary>
+                    <div class="inline-menu-pop">
+                      <button type="button" onclick="loadExampleSet('hml2_1q22');closeInlineMenus()">HML-2 1q22 (single locus)</button>
+                      <button type="button" onclick="loadExampleSet('arrays');closeInlineMenus()">HML-2 tandem arrays (CNV)</button>
+                      <button type="button" onclick="loadExampleSet('alu_sva_reg');closeInlineMenus()">Alu / SVA enhancers</button>
+                      <button type="button" onclick="loadExampleSet('rna_te');closeInlineMenus()">TE-exon lncRNAs &amp; miRNAs</button>
+                      <button type="button" onclick="loadExampleSet('hml2_t1_t2');closeInlineMenus()">HML-2 Type 1 vs. Type 2</button>
+                      <button type="button" onclick="loadExampleSet('bed');closeInlineMenus()">GRCh38 BED intervals</button>
+                      <button type="button" onclick="loadExampleSet('gwas');closeInlineMenus()">GWAS lead rsIDs</button>
+                    </div>
+                  </details>
                 </div>
-              </div>
-              <div id="browse-export-btns" class="export-bar">
-                <span>Export:</span>
-                <button class="act-link" onclick="exportActiveTable('tsv')">TSV</button><span class="sep-dot">&middot;</span>
-                <button class="act-link" onclick="exportActiveTable('csv')">CSV</button><span class="sep-dot">&middot;</span>
-                <button class="act-link" onclick="exportActiveTable('bed')">BED6</button><span class="sep-dot">&middot;</span>
-                <button class="act-link" onclick="exportActiveTable('bed9')">IGV</button><span class="sep-dot">&middot;</span>
-                <button class="act-link" onclick="exportActiveFasta()">FASTA</button>
               </div>
             </div>
 
             <div class="view-tabs" id="browse-view-seg">
-              <button class="view-tab active" data-bview="elements" onclick="setBrowseView('elements')">All Elements</button>
-              <button class="view-tab" data-bview="subfam" onclick="setBrowseView('subfam')">By TE Subfamily</button>
-              <button class="view-tab" data-bview="tf" onclick="setBrowseView('tf')">By Bound TF</button>
-              <span class="view-tab-right"><strong id="browse-count" style="color:var(--ink);"></strong></span>
+              <button type="button" class="view-tab active" data-bview="elements" onclick="setBrowseView('elements')">All Elements</button>
+              <button type="button" class="view-tab" data-bview="subfam" onclick="setBrowseView('subfam')">By TE Subfamily</button>
+              <button type="button" class="view-tab" data-bview="tf" onclick="setBrowseView('tf')">By Bound TF</button>
+              <div class="view-tab-right">
+                <strong id="browse-count" style="color:var(--ink);"></strong>
+                <span class="sep-dot">&middot;</span>
+                <button type="button" class="act-link" id="btn-copy-view" onclick="copyCurrentViewLink()">Copy view</button>
+                <details class="inline-menu" id="cols-menu">
+                  <summary>Columns &#9662;</summary>
+                  <div class="inline-menu-pop right">
+                    <label><input type="checkbox" id="col-tog-type" checked onchange="toggleOptCol('type', this.checked)" /> Type</label>
+                    <label><input type="checkbox" id="col-tog-reg" checked onchange="toggleOptCol('reg', this.checked)" /> Regulatory &amp; Context</label>
+                  </div>
+                </details>
+                <span id="browse-export-btns" class="export-bar">
+                  <span id="export-scope-lbl">Export results:</span>
+                  <button type="button" class="act-link" onclick="exportActiveTable('tsv')">TSV</button><span class="sep-dot">&middot;</span>
+                  <button type="button" class="act-link" onclick="exportActiveTable('csv')">CSV</button><span class="sep-dot">&middot;</span>
+                  <button type="button" class="act-link" onclick="exportActiveTable('bed')">BED6</button><span class="sep-dot">&middot;</span>
+                  <button type="button" class="act-link" onclick="exportActiveTable('bed9')">IGV</button><span class="sep-dot">&middot;</span>
+                  <button type="button" class="act-link" onclick="exportActiveFasta()">FASTA</button>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -228,16 +256,16 @@
           <!-- View 1: Elements (serves both full faceted catalog & active search/BED lookup) -->
           <div id="view-browse-elements">
             <div class="table-wrap">
-              <table>
+              <table id="browse-table">
                 <thead id="browse-thead">
                   <tr>
-                    <th class="sortable" data-sort="name" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="chr" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
-                    <th>How It Varies &amp; In Whom</th>
-                    <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
-                    <th style="width:48px;text-align:right;">Pin</th>
+                    <th class="sortable" data-sort="name" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></button></th>
+                    <th class="sortable" data-sort="chr" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></button></th>
+                    <th class="sortable col-type" data-sort="type" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></button></th>
+                    <th class="sortable col-var" data-sort="var" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','var')">Variability<span class="sort-ico"></span></button></th>
+                    <th>Population frequencies</th>
+                    <th class="sortable col-reg" data-sort="note" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></button></th>
+                    <th style="width:52px;text-align:right;">Pin</th>
                   </tr>
                 </thead>
                 <tbody id="browse-tbody"></tbody>
@@ -248,17 +276,21 @@
 
           <!-- View 2: By TE Subfamily -->
           <div id="view-browse-subfam" style="display:none;">
+            <div class="group-banner">
+              <span id="subfam-scope-note">Grouped by TE subfamily across current elements</span>
+              <input id="subfam-filter" type="text" placeholder="Filter TE subfamilies..." oninput="renderSubfamSummary()" aria-label="Filter TE subfamilies" />
+            </div>
             <div class="table-wrap">
               <table>
                 <thead id="subfam-thead">
                   <tr>
-                    <th class="sortable" data-sort="sub" onclick="toggleSort('subfam','sub')">TE Subfamily<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="cls" onclick="toggleSort('subfam','cls')">Class<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="total" onclick="toggleSort('subfam','total')">Total Loci<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="poly" onclick="toggleSort('subfam','poly')">Polymorphic / Non-Ref<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="ccre" onclick="toggleSort('subfam','ccre')">ENCODE cCRE<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="tfbs" onclick="toggleSort('subfam','tfbs')">TF Binding Sites<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="rna" onclick="toggleSort('subfam','rna')">RNA Exon Hits<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="sub" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','sub')">TE Subfamily<span class="sort-ico"></span></button></th>
+                    <th class="sortable" data-sort="cls" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','cls')">Class<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="total" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','total')">Loci<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="poly" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','poly')">Polymorphic / Non-Ref<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="ccre" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','ccre')">ENCODE cCRE<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="tfbs" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','tfbs')">TFBS<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="rna" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('subfam','rna')">RNA Exon Hits<span class="sort-ico"></span></button></th>
                   </tr>
                 </thead>
                 <tbody id="subfam-tbody"></tbody>
@@ -268,17 +300,21 @@
 
           <!-- View 3: By Bound TF -->
           <div id="view-browse-tf" style="display:none;">
+            <div class="group-banner">
+              <span id="tf-scope-note">Grouped by ENCODE bound TF across current elements</span>
+              <input id="tf-filter" type="text" placeholder="Filter transcription factors..." oninput="renderTfSummary()" aria-label="Filter transcription factors" />
+            </div>
             <div class="table-wrap">
               <table>
                 <thead id="tf-thead">
                   <tr>
-                    <th class="sortable" data-sort="tf" onclick="toggleSort('tf','tf')">Transcription Factor<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="total" onclick="toggleSort('tf','total')">Total Dark Elements<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="aluSva" onclick="toggleSort('tf','aluSva')">Alu / SVA<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="hervLtr" onclick="toggleSort('tf','hervLtr')">HERVs &amp; Solo-LTRs<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="line1" onclick="toggleSort('tf','line1')">LINE-1<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="rna" onclick="toggleSort('tf','rna')">miRNAs &amp; lncRNAs<span class="sort-ico"></span></th>
-                    <th class="sortable" data-sort="ccre" onclick="toggleSort('tf','ccre')">In ENCODE cCRE<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="tf" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','tf')">Transcription Factor<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="total" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','total')">Total Elements<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="aluSva" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','aluSva')">Alu / SVA<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="hervLtr" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','hervLtr')">HERVs &amp; Solo-LTRs<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="line1" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','line1')">LINE-1<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="rna" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','rna')">miRNAs &amp; lncRNAs<span class="sort-ico"></span></button></th>
+                    <th class="sortable num" data-sort="ccre" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('tf','ccre')">In ENCODE cCRE<span class="sort-ico"></span></button></th>
                   </tr>
                 </thead>
                 <tbody id="tf-tbody"></tbody>
@@ -307,6 +343,7 @@
             <label><input type="checkbox" class="cs-sp" value="EAS" checked onchange="renderCohortStrat()" /> EAS</label>
             <label><input type="checkbox" class="cs-sp" value="EUR" checked onchange="renderCohortStrat()" /> EUR</label>
             <label><input type="checkbox" class="cs-sp" value="SAS" checked onchange="renderCohortStrat()" /> SAS</label>
+            <label><input type="checkbox" class="cs-sp" value="UNK" checked onchange="renderCohortStrat()" /> Unassigned (9)</label>
           </div>
           <div class="strat-grp">
             <strong>Condition on ORF / locus:</strong>
@@ -385,12 +422,12 @@
     <!-- TAB 3: EXPORT TABLES, FASTA BUILDER & API -->
     <section id="tab-data" class="tab-panel">
       <div class="page-full">
-        <h1>Export ready-to-use tables, sequences &amp; API</h1>
-        <p class="lead">Download publication- and Excel-ready tables showing how dark-genome elements vary and in whom — including GRCh38 and CHM13 coordinates, ENCODE enhancers and TFBS, TE-exon overlaps, UniProt/Ensembl IDs, and copy-number distributions.</p>
+        <h1>Downloads, sequences &amp; API</h1>
+        <p class="lead">Download structured tables of dark-genome pangenome variation with GRCh38 and T2T-CHM13 coordinates, ENCODE enhancers and TFBS, TE-exon overlaps, UniProt/Ensembl IDs, and copy-number distributions.</p>
 
         <div class="sec-head">
-          <h2>Ready-to-use variation tables</h2>
-          <span class="note-line">TSV for R/Python &middot; CSV for Excel &middot; BED6 for IGV/UCSC &middot; CC-BY 4.0</span>
+          <h2>Curated download tables (full release slices)</h2>
+          <span class="note-line">TSV for R/Python &middot; CSV for spreadsheets &middot; BED6 for IGV/UCSC &middot; CC-BY 4.0</span>
         </div>
         <div class="table-wrap" style="margin-bottom:24px;">
           <table>
@@ -519,18 +556,19 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
   </main>
 
   <div id="backdrop" class="backdrop" onclick="closeSheet()"></div>
-  <aside id="sheet" class="sheet" aria-label="Element details">
+  <aside id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
     <div class="sheet-head">
       <div>
-        <h3 id="sheet-title">Element</h3>
+        <h3 id="sheet-title" tabindex="-1">Element</h3>
         <div id="sheet-sub" class="note-line" style="margin-top:3px;"></div>
       </div>
       <div class="link-bar" style="flex-shrink:0;">
-        <button class="act-link" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">TSV</button><span class="sep-dot">&middot;</span>
-        <button class="act-link" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button><span class="sep-dot">&middot;</span>
-        <button class="act-link" onclick="closeSheet()" title="Close" aria-label="Close"><svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-x-lg"></use></svg></button>
+        <button type="button" class="act-link" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">Export record (TSV)</button><span class="sep-dot">&middot;</span>
+        <button type="button" class="act-link" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button><span class="sep-dot">&middot;</span>
+        <button type="button" class="act-link" id="sheet-close-btn" onclick="closeSheet()" title="Close" aria-label="Close detail view"><svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-x-lg"></use></svg></button>
       </div>
     </div>
+    <nav id="sheet-jump" class="sheet-jump" aria-label="Section navigation" style="display:none;"></nav>
     <div class="sheet-body" id="sheet-body"></div>
   </aside>
 
@@ -539,6 +577,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.2"></script>
+  <script src="js/app.js?v=4.3"></script>
 </body>
 </html>
