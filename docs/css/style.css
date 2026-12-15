@@ -30,36 +30,15 @@ a:hover { text-decoration: underline; }
 code, .mono { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .bi { display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
 
-/* Standard flat academic checkboxes with official Bootstrap check2 / dash-lg SVGs */
+/* Native OS checkboxes — zero artificial custom box styling */
 input[type="checkbox"] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   margin: 0;
-  border: 1px solid #888888;
-  border-radius: 1px;
-  background: #ffffff;
+  accent-color: var(--accent);
   cursor: pointer;
-  display: inline-block;
   flex-shrink: 0;
   vertical-align: middle;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 12px 12px;
-}
-input[type="checkbox"]:hover { border-color: #333333; }
-input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[type="checkbox"]:checked {
-  border-color: #444444;
-  background-color: #ffffff;
-  background-image: url('../img/icons/check2.svg');
-}
-input[type="checkbox"]:indeterminate {
-  border-color: #444444;
-  background-color: #ffffff;
-  background-image: url('../img/icons/dash-lg.svg');
-  background-size: 10px 10px;
 }
 
 /* Classic institutional light header bar (PubMed / ClinVar / NAR style) */
@@ -131,42 +110,42 @@ input[type="checkbox"]:indeterminate {
 }
 .nav-ext:hover { color: var(--accent-hover); text-decoration: underline; }
 
-/* Full-bleed page shells */
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
 /* Two-column unboxed portal workspace (PubMed / ClinVar / UniProt) */
 .portal-layout {
-  display: grid; grid-template-columns: 262px minmax(0, 1fr);
+  display: grid; grid-template-columns: 256px minmax(0, 1fr);
   min-height: calc(100vh - 53px - 45px);
 }
 .facet-rail {
   background: var(--rail);
   border-right: 1px solid var(--line);
   padding: 14px 15px 28px;
-  display: flex; flex-direction: column; gap: 12px;
+  display: flex; flex-direction: column; gap: 11px;
 }
+/* Borderless academic links in sidebar (replaces AI rectangular button boxes) */
 .rail-btn {
-  width: 100%; display: inline-flex; align-items: center; gap: 7px;
-  padding: 6px 10px; background: #ffffff; border: 1px solid #bdbdbd;
-  border-radius: 2px; font-family: inherit; font-size: 12.5px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 0; background: none; border: none;
+  font-family: inherit; font-size: 12.5px; font-weight: 600;
   color: var(--accent); cursor: pointer; text-align: left;
 }
-.rail-btn:hover { border-color: var(--accent); background: #f0f6fc; }
-.rail-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+.rail-btn:hover { color: var(--accent-hover); text-decoration: underline; }
+.rail-btn.active { color: var(--ink); }
 .rail-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   font-size: 12.5px; color: var(--ink); font-weight: 700;
 }
 .rail-row select {
-  padding: 4px 7px; border: 1px solid #bdbdbd; border-radius: 2px;
+  padding: 3px 6px; border: 1px solid #c0c0c0; border-radius: 2px;
   background: #ffffff; font-family: inherit; font-size: 12px; color: var(--ink);
 }
 
 .facet-group {
   border-top: 1px solid var(--line);
-  padding-top: 11px;
-  display: flex; flex-direction: column; gap: 5px;
+  padding-top: 10px;
+  display: flex; flex-direction: column; gap: 4px;
 }
 .facet-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -225,7 +204,20 @@ input[type="checkbox"]:indeterminate {
 }
 .examples-inline button:hover { text-decoration: underline; }
 
-.export-bar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+/* Plain inline link lists (replaces boxy button clusters) */
+.export-bar, .link-bar {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  font-size: 12px; color: var(--faint);
+}
+.act-link {
+  background: none; border: none; padding: 0; margin: 0;
+  font-family: inherit; font-size: 12.5px; font-weight: 400;
+  color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  text-decoration: none; white-space: nowrap;
+}
+.act-link:hover { color: var(--accent-hover); text-decoration: underline; }
+.act-link.active { color: var(--ink); font-weight: 700; }
+.sep-dot { color: #b5b5b5; user-select: none; }
 
 /* Plain underlined view tabs */
 .view-tabs {
@@ -252,21 +244,21 @@ input[type="checkbox"]:indeterminate {
 .upload-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin-bottom: 8px; padding: 6px 10px;
-  border: 1px dashed #999999; border-radius: 2px; background: #ffffff;
+  border: 1px dashed #a3a3a3; background: #ffffff;
   font-size: 12px; color: var(--muted);
 }
 .upload-bar.dragover { border-color: var(--accent); background: #f0f6fc; }
 textarea.batch-box {
   width: 100%; min-height: 82px; padding: 8px 10px;
   font-family: var(--mono); font-size: 12px; line-height: 1.45;
-  border: 1px solid #bdbdbd; border-radius: 2px;
+  border: 1px solid #c0c0c0;
   background: #ffffff; color: var(--ink); resize: vertical;
 }
 textarea.batch-box:focus { outline: none; border-color: var(--accent); }
 
 /* Lookup active filter strip */
 .active-strip {
-  padding: 9px 22px;
+  padding: 8px 22px;
   background: #f2f6fb;
   border-bottom: 1px solid #c5d6ea;
   display: flex; justify-content: space-between; align-items: center;
@@ -349,17 +341,17 @@ tbody tr.row-click:hover { background: #f0f5fa; }
 .st-muted { color: var(--faint); }
 
 .pin-btn {
-  padding: 3px 7px; border-radius: 2px; border: 1px solid transparent;
-  background: transparent; color: var(--muted); font-family: inherit; font-size: 11.5px;
+  padding: 2px 4px; border: none; background: transparent;
+  color: var(--accent); font-family: inherit; font-size: 12px;
   cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;
 }
-.pin-btn:hover { border-color: #bdbdbd; background: #ffffff; color: var(--accent); }
-.pin-btn.pinned { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+.pin-btn:hover { text-decoration: underline; }
+.pin-btn.pinned { color: var(--ink); font-weight: 700; }
 
-/* Clean flat buttons */
+/* Minimal classic buttons (used only for primary form submits, not link lists) */
 .btn {
-  padding: 5px 10px; border-radius: 2px; border: 1px solid #bdbdbd;
-  background: #ffffff; color: var(--ink); font-family: inherit;
+  padding: 4px 10px; border-radius: 2px; border: 1px solid #bdbdbd;
+  background: #f8f8f8; color: var(--ink); font-family: inherit;
   font-size: 12px; font-weight: 600; cursor: pointer;
   display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
 }
@@ -367,14 +359,14 @@ tbody tr.row-click:hover { background: #f0f5fa; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn-primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.btn-sm { padding: 4px 8px; font-size: 12px; }
+.btn-sm { padding: 3px 8px; font-size: 12px; }
 
 .pager {
   display: flex; justify-content: space-between; align-items: center;
   padding: 12px 22px; font-size: 12.5px; color: var(--faint);
 }
 
-/* Secondary full-width unboxed pages (Donors, Export & API) */
+/* Secondary full-width unboxed pages (Diversity & Donors, Export & API) */
 .page-full { padding: 20px 24px 48px; max-width: 1400px; }
 .page-full h1 { margin: 0 0 4px; font-size: 19px; font-weight: 700; color: var(--ink); }
 .page-full .lead { margin: 0 0 18px; font-size: 13px; color: var(--muted); max-width: 860px; }
@@ -395,9 +387,25 @@ tbody tr.row-click:hover { background: #f0f5fa; }
 .note-line { font-size: 12px; color: var(--faint); }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; margin-top: 22px; }
 
+/* Stratified conditional diversity controls (flat inline, zero AI boxes) */
+.strat-controls {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 8px 0; margin-bottom: 10px; border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+}
+.strat-grp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.strat-grp label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--ink); }
+.strat-grp select {
+  padding: 3px 6px; border: 1px solid #c0c0c0; border-radius: 2px;
+  background: #ffffff; font-family: inherit; font-size: 12px; color: var(--ink);
+}
+.delta-pos { color: var(--ok); font-weight: 700; }
+.delta-neg { color: var(--danger); font-weight: 700; }
+.delta-zero { color: var(--faint); }
+
 .code-block {
-  background: var(--rail); border: 1px solid var(--line); border-radius: 2px;
-  padding: 10px 12px; font-family: var(--mono); font-size: 11.5px;
+  background: #fafafa; border: none; border-left: 2px solid #c0c0c0;
+  padding: 8px 12px; font-family: var(--mono); font-size: 11.5px;
   white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere;
   line-height: 1.5; max-height: 190px; overflow: auto; color: var(--ink);
 }
@@ -406,7 +414,7 @@ tbody tr.row-click:hover { background: #f0f5fa; }
 .backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32); z-index: 90; display: none; }
 .backdrop.open { display: block; }
 .sheet {
-  position: fixed; top: 0; right: -660px; width: min(660px, 96vw); height: 100vh;
+  position: fixed; top: 0; right: -680px; width: min(680px, 96vw); height: 100vh;
   background: #ffffff; z-index: 100; border-left: 1px solid var(--line);
   transition: right 0.16s ease; display: flex; flex-direction: column;
 }
@@ -437,16 +445,16 @@ tbody tr.row-click:hover { background: #f0f5fa; }
 .ref-list li { font-size: 12.5px; line-height: 1.4; }
 .ref-list a { display: inline-flex; align-items: center; gap: 4px; }
 
-.svg-flat {
-  padding: 6px 0 4px; margin-bottom: 8px; overflow-x: auto;
+.svg-flat, .svg-card {
+  padding: 6px 0 6px; margin-bottom: 10px; overflow-x: auto;
   border-bottom: 1px solid var(--line-soft);
 }
+/* Plain inline TF links (replaces boxed tag chips) */
 .tf-btn {
-  display: inline-block; padding: 1px 6px; margin: 2px 4px 2px 0; border-radius: 2px;
-  background: var(--rail); border: 1px solid var(--line); color: var(--ink);
-  font-family: var(--mono); font-size: 11.5px; cursor: pointer;
+  display: inline; padding: 0; margin: 0; border: none; background: none;
+  color: var(--accent); font-family: var(--mono); font-size: 12px; cursor: pointer;
 }
-.tf-btn:hover { border-color: var(--accent); color: var(--accent); background: #ffffff; }
+.tf-btn:hover { text-decoration: underline; }
 .bar-row { display: grid; grid-template-columns: 40px 1fr 48px; align-items: center; gap: 8px; margin-bottom: 5px; font-family: var(--mono); font-size: 11.5px; }
 .bar-track { height: 7px; background: var(--thead); overflow: hidden; }
 .bar-fill { height: 100%; background: var(--accent); }

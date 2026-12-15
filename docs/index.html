@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.1" />
-  <link rel="stylesheet" href="css/style.css?v=4.1" />
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.2" />
+  <link rel="stylesheet" href="css/style.css?v=4.2" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -46,7 +46,7 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="wordmark" href="#browse" onclick="event.preventDefault();goHome()">
-        <img src="img/logo.svg?v=4.1" width="28" height="28" alt="" />
+        <img src="img/logo.svg?v=4.2" width="28" height="28" alt="" />
         <span class="wordmark-text">
           <span class="wordmark-title">PanDarkDB</span>
           <span class="wordmark-sub">Human Pangenome Dark-Genome Atlas</span>
@@ -62,7 +62,7 @@
 
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-tab="browse">Catalog &amp; Lookup</button>
-        <button class="nav-btn" data-tab="donors">HPRC Donors</button>
+        <button class="nav-btn" data-tab="donors">Diversity &amp; Donors</button>
         <button class="nav-btn" data-tab="data">Export &amp; API</button>
         <span class="nav-sep"></span>
         <a class="nav-ext" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a>
@@ -90,7 +90,7 @@
             </select>
           </div>
 
-          <button class="btn btn-sm" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;width:100%;justify-content:center;">
+          <button class="rail-btn" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;">
             <svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-arrow-counterclockwise"></use></svg>
             Reset all filters
           </button>
@@ -165,11 +165,12 @@
                 </div>
               </div>
               <div id="browse-export-btns" class="export-bar">
-                <button class="btn btn-sm" onclick="exportActiveTable('tsv')"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> TSV</button>
-                <button class="btn btn-sm" onclick="exportActiveTable('csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportActiveTable('bed')">BED6</button>
-                <button class="btn btn-sm" onclick="exportActiveTable('bed9')">IGV</button>
-                <button class="btn btn-sm" onclick="exportActiveFasta()">FASTA</button>
+                <span>Export:</span>
+                <button class="act-link" onclick="exportActiveTable('tsv')">TSV</button><span class="sep-dot">&middot;</span>
+                <button class="act-link" onclick="exportActiveTable('csv')">CSV</button><span class="sep-dot">&middot;</span>
+                <button class="act-link" onclick="exportActiveTable('bed')">BED6</button><span class="sep-dot">&middot;</span>
+                <button class="act-link" onclick="exportActiveTable('bed9')">IGV</button><span class="sep-dot">&middot;</span>
+                <button class="act-link" onclick="exportActiveFasta()">FASTA</button>
               </div>
             </div>
 
@@ -288,12 +289,43 @@
       </div>
     </section>
 
-    <!-- TAB 2: HPRC DONORS (377) -->
+    <!-- TAB 2: STRATIFIED DIVERSITY & HPRC DONORS (377) -->
     <section id="tab-donors" class="tab-panel">
       <div class="page-full">
-        <h1>Per-donor retroelement &amp; dark-ORF burden</h1>
-        <p class="lead">Compare 377 HPRC Release 2+3 donors across superpopulations by intact HERV ORFs, rescued ORFs, active LINE-1s, and polymorphic proviruses or solo-LTRs.</p>
+        <h1>Stratified diversity &amp; HPRC donors</h1>
+        <p class="lead">Filter 377 HPRC donors by ancestry or by whether they carry a specific intact dark-genome ORF, then see how other retroelement clades, active LINE-1s, and polymorphic loci co-vary.</p>
 
+        <div class="sec-head" style="margin-top:10px;">
+          <h2>Interactive cohort stratification</h2>
+          <button class="act-link" onclick="resetCohortStrat()">Reset stratification</button>
+        </div>
+        <div class="strat-controls" id="cohort-strat-controls">
+          <div class="strat-grp">
+            <strong>Ancestry:</strong>
+            <label><input type="checkbox" class="cs-sp" value="AFR" checked onchange="renderCohortStrat()" /> AFR</label>
+            <label><input type="checkbox" class="cs-sp" value="AMR" checked onchange="renderCohortStrat()" /> AMR</label>
+            <label><input type="checkbox" class="cs-sp" value="EAS" checked onchange="renderCohortStrat()" /> EAS</label>
+            <label><input type="checkbox" class="cs-sp" value="EUR" checked onchange="renderCohortStrat()" /> EUR</label>
+            <label><input type="checkbox" class="cs-sp" value="SAS" checked onchange="renderCohortStrat()" /> SAS</label>
+          </div>
+          <div class="strat-grp">
+            <strong>Condition on ORF / locus:</strong>
+            <select id="cs-marker" onchange="renderCohortStrat()">
+              <option value="">No ORF condition (all donors)</option>
+            </select>
+            <select id="cs-state" onchange="renderCohortStrat()">
+              <option value="carrier">Carrier (&ge;1 intact copy)</option>
+              <option value="hom">Homozygous intact (2 copies)</option>
+              <option value="noncarrier">Non-carrier (0 intact copies)</option>
+            </select>
+          </div>
+        </div>
+        <div id="cohort-strat-out" style="margin-bottom:24px;"></div>
+
+        <div class="sec-head">
+          <h2>Baseline burden by superpopulation</h2>
+          <span class="note-line">Median (IQR) across 377 HPRC donors</span>
+        </div>
         <div class="table-wrap" style="margin-bottom:22px;">
           <table>
             <thead>
@@ -326,8 +358,7 @@
             <option value="F">XX</option>
             <option value="M">XY</option>
           </select>
-          <button class="btn btn-sm" onclick="exportDonors('tsv')"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> TSV</button>
-          <button class="btn btn-sm" onclick="exportDonors('csv')">CSV</button>
+          <span class="export-bar"><span>Export:</span> <button class="act-link" onclick="exportDonors('tsv')">TSV</button><span class="sep-dot">&middot;</span><button class="act-link" onclick="exportDonors('csv')">CSV</button></span>
           <span id="donor-count" class="note-line" style="margin-left:auto;"></span>
         </div>
 
@@ -494,10 +525,10 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
         <h3 id="sheet-title">Element</h3>
         <div id="sheet-sub" class="note-line" style="margin-top:3px;"></div>
       </div>
-      <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button class="btn btn-sm" id="sheet-export-btn" onclick="exportCurrentSheetRecord()"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> TSV</button>
-        <button class="btn btn-sm" id="sheet-copy-btn" onclick="copyCurrentSheetLink()"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-link-45deg"></use></svg> Copy link</button>
-        <button class="btn btn-sm" onclick="closeSheet()" title="Close"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-x-lg"></use></svg></button>
+      <div class="link-bar" style="flex-shrink:0;">
+        <button class="act-link" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">TSV</button><span class="sep-dot">&middot;</span>
+        <button class="act-link" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button><span class="sep-dot">&middot;</span>
+        <button class="act-link" onclick="closeSheet()" title="Close" aria-label="Close"><svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-x-lg"></use></svg></button>
       </div>
     </div>
     <div class="sheet-body" id="sheet-body"></div>
@@ -508,6 +539,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.1"></script>
+  <script src="js/app.js?v=4.2"></script>
 </body>
 </html>
