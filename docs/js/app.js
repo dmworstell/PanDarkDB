@@ -1484,10 +1484,11 @@ let suggestActiveIdx = -1;
 function buildSuggestIndex() {
   const items = [];
   DB.subfamSummary.slice(0, 120).forEach(s => {
+    const keyExtra = s.sub === 'HERV-K (HML-2)' ? ' hml-2 hml2' : '';
     items.push({
       label: s.sub,
       meta: `TE Subfamily · ${s.total.toLocaleString()} loci · ${s.cls}`,
-      key: `${s.sub} ${s.cls}`.toLowerCase(),
+      key: `${s.sub} ${s.cls}${keyExtra}`.toLowerCase(),
       action: 'subfam', val: s.sub, prio: 0, chromOrd: 0, startPos: 0,
     });
   });
@@ -4219,7 +4220,7 @@ async function zoomLtrTfbs(which) {
       const [rCcre, rChip, rJasp] = await Promise.all([
         fetch(`${base};track=encodeCcreCombined${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
         fetch(`${base};track=encRegTfbsClustered${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
-        fetch(`${base};track=jaspar2024${q};maxItemsOutput=160`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+        fetch(`${base};track=jaspar2024${q};maxItemsOutput=6000`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
       ]);
       data = {
         ccres: Array.isArray(rCcre.encodeCcreCombined) ? rCcre.encodeCcreCombined : [],
