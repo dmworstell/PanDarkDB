@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""
+PanDarkDB REST API Server (optional dynamic backend for programmatic NAR API access & custom domain hosting).
+Uses Python standard library + sqlite3 (or FastAPI/uvicorn if installed) against api/pandarkdb.sqlite.
+Run locally: python3 api/server.py --port 8010
+"""
+import argparse
+import json
+import os
+import sqlite3
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+DB_PATH = os.path.join(os.path.dirname(__file__), "pandarkdb.sqlite")
+DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "docs", "data"))
+
+
+def query_db(sql, params=()):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+    conn.close()
+    return rows
+
+
+class PanDarkHandler(BaseHTTPRequestHandler):
+    def _send_json(self, obj, code=200):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        qs = parse_qs(u.query)
+        q = (qs.get("q", [""])[0] or "").strip()
+        limit = min(500, max(1, int(qs.get("limit", ["50"])[0])))
+
+        if u.path in ("/", "/api/health"):
+            summary = json.load(open(os.path.join(DATA_DIR, "summary.json")))
+            return self._send_json({"status": "ok", "service": "PanDarkDB API", "version": summary["version"], "counts": summary["counts"]})
+
+        if u.path == "/api/ncorfs":
+            track = qs.get("track", [""])[0]
+            min_intact = float(qs.get("min_intact", ["0"])[0])
+            sql = "SELECT * FROM ncorfs WHERE intact_pct >= ?"
+            params = [min_intact]
+            if track:
+                sql += " AND track LIKE ?"
+                params.append(f"%{track}%")
+            if q:
+                sql += " AND (sym LIKE ? OR id LIKE ? OR ensg LIKE ? OR edits LIKE ?)"
+                params.extend([f"%{q}%"] * 4)
+            sql += " ORDER BY intact_pct DESC LIMIT ?"
+            params.append(limit)
+            return self._send_json({"results": query_db(sql, params)})
+
+        if u.path == "/api/te_loci":
+            fam = qs.get("family", [""])[0]
+            chrom = qs.get("chrom", [""])[0]
+            sql = "SELECT * FROM te_loci WHERE 1=1"
+            params = []
+            if fam:
+                sql += " AND family = ?"
+                params.append(fam)
+            if chrom:
+                sql += " AND chrom = ?"
+                params.append(chrom)
+            if q:
+                sql += " AND (locus_id LIKE ? OR subfamily LIKE ? OR gene_symbol LIKE ?)"
+                params.extend([f"%{q}%"] * 3)
+            sql += " ORDER BY top_fst DESC NULLS LAST LIMIT ?"
+            params.append(limit)
+            return self._send_json({"results": query_db(sql, params)})
+
+        if u.path == "/api/traits":
+            min_fst = float(qs.get("min_fst", ["0"])[0])
+            tier = qs.get("tag_tier", [""])[0]
+            sql = "SELECT * FROM poly_traits WHERE COALESCE(global_fst, 0) >= ?"
+            params = [min_fst]
+            if tier:
+                sql += " AND tag_tier = ?"
+                params.append(tier)
+            if q:
+                sql += " AND (trait_id LIKE ? OR subfamily LIKE ? OR top_gwas LIKE ? OR top_qtl LIKE ?)"
+                params.extend([f"%{q}%"] * 4)
+            sql += " ORDER BY global_fst DESC LIMIT ?"
+            params.append(limit)
+            return self._send_json({"results": query_db(sql, params)})
+
+        if u.path == "/api/fasta":
+            fasta_path = os.path.join(DATA_DIR, "pandark_hprc_proteomics.fasta")
+            body = open(fasta_path, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Disposition", "attachment; filename=PanDarkDB_HPRC_Proteomics.fasta")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        return self._send_json({"error": "Not found", "endpoints": ["/api/health", "/api/ncorfs", "/api/te_loci", "/api/traits", "/api/fasta"]}, 404)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8010)
+    args = ap.parse_args()
+    srv = ThreadingHTTPServer((args.host, args.port), PanDarkHandler)
+    print(f"PanDarkDB API listening on http://{args.host}:{args.port}")
+    srv.serve_forever()

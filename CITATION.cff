@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+title: "PanDarkDB: Human Pangenome Database of Non-Canonical ORFs, Retroelements, and Structural Variation"
+authors:
+  - family-names: Worstell
+    given-names: Daniel
+    affiliation: Tufts University School of Medicine (Coffin Lab)
+version: 1.0.0
+date-released: 2026-12-15
+url: "https://dmworstell.github.io/PanDarkDB/"
+repository-code: "https://github.com/dmworstell/PanDarkDB"
+license: MIT
