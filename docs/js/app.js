@@ -37,8 +37,10 @@ function lbl(s) { return LABELS[s] || String(s || '—').replace(/_/g, ' '); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
 function num(v, d = 1) { return (v === null || v === undefined || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d); }
 
+const DATA_V = '1.2';
 async function fetchJsonMaybeGz(path) {
-  const res = await fetch(path);
+  const sep = path.includes('?') ? '&' : '?';
+  const res = await fetch(`${path}${sep}v=${DATA_V}`);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
   const buf = await res.arrayBuffer();
   const u8 = new Uint8Array(buf);
@@ -397,9 +399,9 @@ function renderTeSub() {
     buildRow = x => {
       const tr = document.createElement('tr');
       tr.className = 'row-click';
-      tr.innerHTML = `<td class="mono"><strong>${esc(x.lid)}</strong>${x.gn ? `<span class="subtext">${esc(x.gn)}</span>` : ''}</td>
+      tr.innerHTML = `<td class="mono" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(x.lid)}"><strong>${esc(x.lid)}</strong>${x.gn ? `<span class="subtext">${esc(x.gn)}</span>` : ''}</td>
         <td>${esc(x.fam)}<span class="subtext mono">${esc(x.sub)}</span></td>
-        <td class="mono">${esc(x.ft)}<span class="subtext">${esc(x.dom || '—')}</span></td>
+        <td class="mono" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(x.dom || '')}">${esc(x.ft)}<span class="subtext">${esc(x.dom || '—')}</span></td>
         <td class="num">${x.ref_aa} → ${x.mod_aa} aa</td>
         <td class="num">${(x.freq*100).toFixed(1)}%<span class="subtext">${x.n_int} / 754</span></td>
         <td class="num">${num(x.fst, 3)}</td>`;
