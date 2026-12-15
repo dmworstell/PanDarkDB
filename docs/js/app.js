@@ -3787,11 +3787,14 @@ function renderHml2NonProvSchematicSvg(r) {
   const bp = (x.s > 0 && x.e > x.s) ? (x.e - x.s) : 0;
   const isEmpty = x.et === 'empty_site';
   const pct = x.nh > 0 ? `${((x.pf ?? 0) * 100).toFixed(1)}% (${x.np}/${x.nh} haps)` : 'Present in GRCh38';
+  const subM = `${x.sub || ''} ${x.id || ''} ${x.src || ''}`.match(/(?:^|[^a-z0-9])(LTR5_Hs|LTR5A|LTR5B|LTR5)(?=$|[^a-z0-9])/i)
+    || `${x.id || ''}_${x.src || ''}`.match(/(?:^|_)(LTR5_Hs|LTR5A|LTR5B|LTR5)(?=_|$)/i);
+  const ltrSub = subM ? (subM[1].toUpperCase() === 'LTR5_HS' ? 'LTR5_Hs' : subM[1].toUpperCase()) : 'LTR5';
   if (isEmpty) {
-    const insLbl = (x.sltr > 0 && !(x.prv > 0)) ? `Inserted LTR5_Hs solo-LTR (${pct})` : `Inserted HML-2 element (${pct})`;
-    return `<div class="sheet-sec"><h4>Polymorphic non-reference HML-2 insertion architecture</h4>
+    const insLbl = (x.sltr > 0 && !(x.prv > 0)) ? `Inserted ${ltrSub} solo-LTR (${pct})` : `Inserted HML-2 (${ltrSub}) allele (${pct})`;
+    return `<div class="sheet-sec"><h4>Polymorphic non-reference HML-2 (${esc(ltrSub)}) insertion architecture</h4>
       <div class="svg-flat"><svg viewBox="0 0 540 82" width="100%" style="display:block;">
-        <text x="2" y="12" font-size="10" font-weight="600" fill="#4d4d4d">GRCh38 pre-integration site vs. non-reference HML-2 insertion allele</text>
+        <text x="2" y="12" font-size="9.8" font-weight="600" fill="#4d4d4d">GRCh38 pre-integration site vs. non-reference HML-2 (${esc(ltrSub)}) insertion allele</text>
         <text x="2" y="34" font-size="8.5" font-weight="600" fill="#525252">GRCh38:</text>
         <rect x="64" y="22" width="180" height="16" rx="1" fill="#e6e6e6"/><text x="154" y="33" text-anchor="middle" font-size="8.2" fill="#1a1a1a">5' flank</text>
         <rect x="246" y="22" width="46" height="16" rx="1" fill="#f3f3f3" stroke="#94a3b8" stroke-dasharray="2,2"/><text x="269" y="33" text-anchor="middle" font-size="8" fill="#525252">TSD</text>
@@ -3802,15 +3805,15 @@ function renderHml2NonProvSchematicSvg(r) {
         <rect x="446" y="50" width="92" height="18" rx="1" fill="#e6e6e6"/><text x="492" y="62" text-anchor="middle" font-size="8.2" fill="#1a1a1a">3' flank</text>
       </svg></div></div>`;
   }
-  return `<div class="sheet-sec"><h4>HML-2 Solo-LTR (LTR5_Hs) regulatory architecture</h4>
+  return `<div class="sheet-sec"><h4>HML-2 Solo-LTR (${esc(ltrSub)}) regulatory architecture</h4>
     <div class="svg-flat"><svg viewBox="0 0 540 66" width="100%" style="display:block;">
-      <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">HML-2 Solo-LTR · ${bp ? bp.toLocaleString() + ' bp' : '~968 bp'} · ${esc(pct)}</text>
+      <text x="2" y="13" font-size="9.8" font-weight="600" fill="#4d4d4d">HML-2 ${esc(ltrSub)} Solo-LTR · ${bp ? bp.toLocaleString() + ' bp' : '~968 bp'} · ${esc(pct)}</text>
       <rect x="2" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="29" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">5' TSD</text>
       <rect x="59" y="23" width="212" height="22" rx="1" fill="#0b57a4"/><text x="165" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U3 (Enhancer / Promoter${r.ntf ? ' · ' + r.ntf + ' TFs' : ''})</text>
       <rect x="274" y="23" width="94" height="22" rx="1" fill="#2c4c76"/><text x="321" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">R (TSS / PolyA)</text>
       <rect x="371" y="23" width="110" height="22" rx="1" fill="#525252"/><text x="426" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U5</text>
       <rect x="484" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="511" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">3' TSD</text>
-      <text x="270" y="59" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Recombined solo-LTR lacking internal gag-pro-pol-env · retains active LTR5_Hs U3 regulatory motifs</text>
+      <text x="270" y="59" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Recombined solo-LTR lacking internal gag-pro-pol-env · retains ${esc(ltrSub)} U3 regulatory motifs</text>
     </svg></div></div>`;
 }
 
