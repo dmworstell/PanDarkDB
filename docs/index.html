@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=2.0" />
+  <link rel="stylesheet" href="css/style.css?v=2.3" />
 </head>
 <body>
   <header class="site-header">
@@ -40,7 +40,7 @@
         <div class="mode-bar">
           <div class="seg-group">
             <button class="seg-btn active" id="mode-single-btn" onclick="setLookupMode('single')">Quick search</button>
-            <button class="seg-btn" id="mode-batch-btn" onclick="setLookupMode('batch')">Check a list or BED regions</button>
+            <button class="seg-btn" id="mode-batch-btn" onclick="setLookupMode('batch')">Upload BED / paste a list</button>
           </div>
           <span id="load-note" class="note-line">Loading HPRC variation atlas...</span>
         </div>
@@ -53,10 +53,18 @@
         </div>
 
         <div id="lookup-batch-box" style="display:none;">
-          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line — cytobands (1q22, HML-2 7p22.1), HERV/TE names, gene symbols, Ensembl IDs, or hg38 intervals (chr:start-end or BED)..."></textarea>
+          <div id="bed-dropzone" class="upload-bar">
+            <span>Drop a <code>.bed</code>, <code>.txt</code>, <code>.tsv</code>, or <code>.csv</code> file here (runs locally in your browser)</span>
+            <label class="btn btn-sm" style="margin:0;">
+              Choose file
+              <input id="batch-file" type="file" accept=".bed,.txt,.tsv,.csv,.list" style="display:none;" onchange="handleBatchFile(this.files[0])" />
+            </label>
+          </div>
+          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line — BED intervals (chr1&#9;155627000&#9;155636000), cytobands (HML-2 1q22), HERV/TE names, gene symbols, or Ensembl IDs..."></textarea>
           <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-primary" onclick="runLookup()">Check all items</button>
-            <button class="btn btn-sm" onclick="exportLookupTsv()">Export matches (.TSV)</button>
+            <button class="btn btn-sm" onclick="exportLookupTsv()">Export TSV</button>
+            <button class="btn btn-sm" onclick="exportLookupBed()">Export BED</button>
             <span id="batch-note" class="note-line"></span>
           </div>
         </div>
@@ -64,36 +72,32 @@
         <div class="examples">
           <span>Try:</span>
           <button onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button>
-          <button onclick="loadExampleSet('hervs')">Batch: HERVs &amp; transposons</button>
-          <button onclick="loadExampleSet('rt')">Batch: Radiation-induced ORFs</button>
-          <button onclick="loadExampleSet('cancer')">Batch: Cancer &amp; non-ref loci</button>
-          <button onclick="loadExampleSet('region')">Region: chr15:63.0–63.2 Mb</button>
+          <button onclick="loadExampleSet('hervs')">List: HERVs &amp; transposons</button>
+          <button onclick="loadExampleSet('bed')">BED regions (3 loci)</button>
+          <button onclick="loadExampleSet('cancer')">List: Cancer &amp; non-ref loci</button>
         </div>
       </div>
 
       <div id="lookup-results" style="display:none;margin-bottom:32px;">
         <div class="sec-head">
-          <h2 id="lookup-res-title">Matched loci</h2>
+          <h2 id="lookup-res-title">Matched elements</h2>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <select id="lookup-sort" onchange="sortLookupAndRender()" style="padding:6px 10px;border:1px solid var(--line-strong);border-radius:6px;font-size:12.5px;background:#fff;">
-              <option value="var">Sort: Most variable first</option>
-              <option value="chr">Sort: Chromosome order</option>
-              <option value="alpha">Sort: Alphabetical (A–Z)</option>
-              <option value="div">Sort: Ancestry divergence</option>
-            </select>
             <button class="btn btn-sm" onclick="exportLookupTsv()">Export TSV</button>
+            <button class="btn btn-sm" onclick="exportLookupBed()">Export BED</button>
             <button class="btn btn-sm" onclick="clearLookup()">Clear</button>
           </div>
         </div>
+        <div id="lookup-summary" class="summary-line"></div>
         <div class="table-surface">
           <table>
-            <thead>
+            <thead id="lookup-thead">
               <tr>
-                <th>Locus / Gene</th>
-                <th>Type</th>
-                <th>Population Variability</th>
+                <th class="sortable" data-sort="name" onclick="toggleSort('lookup','name')">Element / Gene<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="chr" onclick="toggleSort('lookup','chr')">Position<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="type" onclick="toggleSort('lookup','type')">Type<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="var" onclick="toggleSort('lookup','var')">Population Variability<span class="sort-ico"></span></th>
                 <th>How It Varies Across Humans</th>
-                <th>Tagging &amp; Context</th>
+                <th class="sortable" data-sort="note" onclick="toggleSort('lookup','note')">Tagging &amp; Context<span class="sort-ico"></span></th>
               </tr>
             </thead>
             <tbody id="lookup-tbody"></tbody>
@@ -105,13 +109,14 @@
       <div id="featured-section">
         <div class="sec-head">
           <h2>Examples of human dark-genome variation</h2>
-          <span class="note-line">Click any row to see ancestry breakdown and details</span>
+          <span class="note-line">Click any row for ancestry frequencies and linked ORFs</span>
         </div>
         <div class="table-surface">
           <table>
             <thead>
               <tr>
-                <th>Locus / Gene</th>
+                <th>Element / Gene</th>
+                <th>Position</th>
                 <th>Type</th>
                 <th>Population Variability</th>
                 <th>How It Varies Across Humans</th>
@@ -129,13 +134,13 @@
       <div class="page-head">
         <h1>Browse dark-genome &amp; transposon variation</h1>
         <p>
-          Explore coding and non-coding variation across 754 phased HPRC haplotypes — including retroelement insertions, non-coding transcripts, solo-LTRs, epigenomic regulation, and all 7,264 GENCODE Ribo-seq ORFs.
+          Explore coding and non-coding variation across 754 phased HPRC haplotypes — click any column header to sort by chromosome order, name, type, or variability.
         </p>
       </div>
 
       <div class="toolbar">
         <div class="toolbar-row">
-          <input id="b-q" type="text" placeholder="Filter gene, HERV, TE subfamily, chromosome, GWAS trait..." oninput="bPage=1;renderBrowse()" />
+          <input id="b-q" type="text" placeholder="Filter cytoband (1q22), gene, HERV, TE subfamily, GWAS trait..." oninput="bPage=1;renderBrowse()" />
           <select id="b-cat" onchange="bPage=1;renderBrowse()">
             <option value="all">All elements</option>
             <option value="herv">HERVs &amp; HML-2 elements</option>
@@ -165,26 +170,22 @@
 
       <div class="filter-strip">
         <span id="browse-count"></span>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <select id="b-sort" onchange="bPage=1;renderBrowse()" style="padding:6px 10px;border:1px solid var(--line-strong);border-radius:6px;font-size:12.5px;background:#fff;">
-            <option value="var">Sort: Most variable first</option>
-            <option value="chr">Sort: Chromosome order</option>
-            <option value="alpha">Sort: Alphabetical (A–Z)</option>
-            <option value="div">Sort: Ancestry divergence</option>
-          </select>
-          <button class="btn btn-sm" onclick="exportBrowseTsv()">Export filtered TSV</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="exportBrowseTsv()">Export TSV</button>
+          <button class="btn btn-sm" onclick="exportBrowseBed()">Export BED</button>
         </div>
       </div>
 
       <div class="table-surface">
         <table>
-          <thead>
+          <thead id="browse-thead">
             <tr>
-              <th>Locus / Gene</th>
-              <th>Type</th>
-              <th>Population Variability</th>
+              <th class="sortable" data-sort="name" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></th>
+              <th class="sortable" data-sort="chr" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></th>
+              <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
+              <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
               <th>How It Varies Across Humans</th>
-              <th>Tagging &amp; Context</th>
+              <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Tagging &amp; Context<span class="sort-ico"></span></th>
             </tr>
           </thead>
           <tbody id="browse-tbody"></tbody>
@@ -277,6 +278,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=2.2"></script>
+  <script src="js/app.js?v=2.3"></script>
 </body>
 </html>

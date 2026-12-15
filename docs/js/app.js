@@ -1,5 +1,5 @@
-// PanDarkDB — User-Oriented Lookup, Batch Check & Unified Dark-Genome Variation Browser
-const DATA_V = '2.2';
+// PanDarkDB — User-Oriented Lookup, BED/List Upload & Unified Dark-Genome Variation Browser
+const DATA_V = '2.3';
 const DB = {
   ready: false,
   unified: [],       // Unified plain-English searchable records (non-coding + coding + TEs + epigenome)
@@ -21,12 +21,21 @@ let bPage = 1;
 let filteredFasta = [];
 const PAGE_SIZE = 25;
 
+// Interactive column sort state for Lookup and Browse tables
+const SORT_STATE = {
+  lookup: { col: 'var', dir: 1 },
+  browse: { col: 'var', dir: 1 },
+};
+
+const DIAMOND_BOTH = '<svg width="8" height="11" viewBox="0 0 8 11" style="vertical-align:-1px"><path d="M4 0L7.5 4.2H0.5Z" fill="currentColor" opacity="0.45"/><path d="M4 11L0.5 6.8H7.5Z" fill="currentColor" opacity="0.45"/></svg>';
+const DIAMOND_ASC  = '<svg width="8" height="11" viewBox="0 0 8 11" style="vertical-align:-1px"><path d="M4 0L7.5 4.2H0.5Z" fill="currentColor"/><path d="M4 11L0.5 6.8H7.5Z" fill="currentColor" opacity="0.22"/></svg>';
+const DIAMOND_DESC = '<svg width="8" height="11" viewBox="0 0 8 11" style="vertical-align:-1px"><path d="M4 0L7.5 4.2H0.5Z" fill="currentColor" opacity="0.22"/><path d="M4 11L0.5 6.8H7.5Z" fill="currentColor"/></svg>';
+
 const EXAMPLE_SETS = {
   hml2_1q22: { mode: 'single', text: 'HML-2 1q22' },
   hervs: { mode: 'batch', text: 'HML-2 1q22\nHML2_SCAN_00010\nERVV-2\nERVH-3\nLINE1_L1HS_chr5_119684785' },
-  rt: { mode: 'batch', text: 'ERVV-2\nLNCAROD\nLINC03032\nLINC00520\nERVE-5\nMIR4280HG' },
+  bed: { mode: 'batch', text: 'chr1\t155625000\t155636000\tHML2_1q22_region\nchr15\t63080000\t63085000\tHML2_15q22_sQTL\nchr5\t119680000\t119695000\tL1HS_5q23' },
   cancer: { mode: 'batch', text: 'RP4-718J7.4\nRP4-566L20.1\nXXbac-BPG254F23.7\nRP11-297P16.4\nLINC01531\nLINC00973' },
-  region: { mode: 'single', text: 'chr15:63000000-63200000' },
 };
 
 // Common retrovirology aliases for well-known HML-2 / HERV-K proviruses by cytoband
@@ -420,6 +429,9 @@ async function init() {
     buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2);
     DB.ready = true;
     document.getElementById('load-note').textContent = '';
+    initDropzone();
+    updateSortHeaders('lookup');
+    updateSortHeaders('browse');
     renderFeatured();
     updateFastaPreview();
 
@@ -446,14 +458,18 @@ function renderRecordRows(tbodyId, rows) {
   const tb = document.getElementById(tbodyId);
   tb.innerHTML = '';
   if (!rows.length) {
-    tb.innerHTML = `<tr><td colspan="5" style="color:var(--faint);padding:24px 16px;">No matching loci found. Try a gene name, HERV/TE family (e.g. L1HS, HML-2), or hg38 interval (chr15:63000000-63200000).</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="6" style="color:var(--faint);padding:24px 14px;">No matching elements found. Try a cytoband (1q22), HERV/TE name (HML-2 1q22, K102, L1HS), gene, or hg38 BED region.</td></tr>`;
     return;
   }
   rows.forEach(r => {
     const tr = document.createElement('tr');
     tr.className = 'row-click';
+    const posMain = r.band || r.chrom || '—';
+    const posSub = r.start ? `${r.chrom}:${(r.start / 1e6).toFixed(2)} Mb` : (r.chrom || '');
+    const subTag = r.matchedQuery ? `Query: ${r.matchedQuery} · ${r.subId}` : r.subId;
     tr.innerHTML = `
-      <td><span class="cell-primary mono">${esc(r.name)}</span><span class="sub">${esc(r.subId)}</span></td>
+      <td><span class="cell-primary mono">${esc(r.name)}</span><span class="sub">${esc(subTag)}</span></td>
+      <td><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
       <td><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
       <td>${statusDot(r.varTier, r.varLabel)}</td>
       <td>${esc(r.how)}</td>
@@ -465,12 +481,61 @@ function renderRecordRows(tbodyId, rows) {
 }
 
 // =====================================================================
-// TAB 1: SINGLE & BATCH LOOKUP (GENES, HERVs, TEs, ORFs, OR BED REGIONS)
+// FILE UPLOAD (.BED / .TXT / .TSV / .CSV) + DRAG & DROP
+// =====================================================================
+function initDropzone() {
+  const dz = document.getElementById('bed-dropzone');
+  if (!dz) return;
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+  dz.addEventListener('drop', e => {
+    const f = e.dataTransfer?.files?.[0];
+    if (f) handleBatchFile(f);
+  });
+}
+
+function handleBatchFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const raw = String(reader.result || '');
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('track ') && !l.startsWith('browser '));
+    const parsed = [];
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      const cols = l.split(/[\t,]+/).map(c => c.trim());
+      // Skip common TSV/CSV header row
+      if (i === 0 && /^(chrom|chr|gene|symbol|locus|id|name|orf|element)/i.test(cols[0]) && !/^chr[\dXYM]+$/i.test(cols[0])) continue;
+      // Standard BED (chrom, start, end[, label])
+      if (cols.length >= 3 && /^(chr)?(\d{1,2}|X|Y|M)$/i.test(cols[0]) && /^\d+$/.test(cols[1]) && /^\d+$/.test(cols[2])) {
+        const chr = cols[0].toLowerCase().startsWith('chr') ? 'chr' + cols[0].slice(3).toUpperCase() : 'chr' + cols[0].toUpperCase();
+        parsed.push(cols[3] ? `${chr}\t${cols[1]}\t${cols[2]}\t${cols[3]}` : `${chr}\t${cols[1]}\t${cols[2]}`);
+      } else {
+        parsed.push(cols[0]);
+      }
+    }
+    setLookupMode('batch');
+    document.getElementById('batch-q').value = parsed.slice(0, 1000).join('\n');
+    document.getElementById('batch-note').textContent = `Loaded ${parsed.length} items from ${file.name}`;
+    runLookup();
+  };
+  reader.readAsText(file);
+}
+
+// =====================================================================
+// TAB 1: SINGLE & BATCH LOOKUP (BED, CYTOBANDS, HERVs, TEs, GENES)
 // =====================================================================
 function parseCoordQuery(token) {
-  const m = token.match(/^(chr[\dXYM]+)\s*[:\t ]\s*([\d,]+)\s*[-\t ]\s*([\d,]+)/i);
+  // Supports "chr1\t155625000\t155636000\tlabel" or "chr15:63000000-63200000"
+  const bedCols = token.split(/\t+/);
+  if (bedCols.length >= 3 && /^(chr)?(\d{1,2}|X|Y|M)$/i.test(bedCols[0]) && /^\d+$/.test(bedCols[1]) && /^\d+$/.test(bedCols[2])) {
+    const c = bedCols[0].toLowerCase().startsWith('chr') ? 'chr' + bedCols[0].slice(3).toUpperCase() : 'chr' + bedCols[0].toUpperCase();
+    return { chrom: c, s: parseInt(bedCols[1], 10), e: parseInt(bedCols[2], 10), label: bedCols[3] || `${c}:${bedCols[1]}-${bedCols[2]}` };
+  }
+  const m = token.match(/^(chr[\dXYM]+)\s*[: ]\s*([\d,]+)\s*[- ]\s*([\d,]+)/i);
   if (!m) return null;
-  return { chrom: m[1].replace(/^chr/i, 'chr'), s: parseInt(m[2].replace(/,/g, ''), 10), e: parseInt(m[3].replace(/,/g, ''), 10) };
+  const c = 'chr' + m[1].slice(3).toUpperCase();
+  return { chrom: c, s: parseInt(m[2].replace(/,/g, ''), 10), e: parseInt(m[3].replace(/,/g, ''), 10), label: token };
 }
 
 function loadExampleSet(key) {
@@ -530,20 +595,35 @@ function runLookup() {
     }
     if (!hits.length) unmatched.push(qLine);
     else {
-      const cap = queries.length > 1 ? 15 : 200;
+      const cap = queries.length > 1 ? 25 : 250;
+      const qLbl = coord ? coord.label : qLine;
       hits.slice(0, cap).forEach(h => {
-        if (!seen.has(h.uid)) { seen.add(h.uid); matched.push(h); }
+        if (!seen.has(h.uid)) {
+          seen.add(h.uid);
+          matched.push(queries.length > 1 ? { ...h, matchedQuery: qLbl } : h);
+        }
       });
     }
   }
 
-  lookupHits = sortRecords(matched, document.getElementById('lookup-sort')?.value || 'var');
+  lookupHits = sortRecords(matched, SORT_STATE.lookup);
   lookupPage = 1;
   document.getElementById('featured-section').style.display = 'none';
   document.getElementById('lookup-results').style.display = 'block';
-  const missNote = unmatched.length ? ` · no hits for ${unmatched.slice(0, 3).join(', ')}${unmatched.length > 3 ? '…' : ''}` : '';
-  document.getElementById('lookup-res-title').textContent = `${matched.length.toLocaleString()} matching record${matched.length === 1 ? '' : 's'}${missNote}`;
+  document.getElementById('lookup-res-title').textContent = `${matched.length.toLocaleString()} matching element${matched.length === 1 ? '' : 's'}`;
+  const nPoly = matched.filter(x => ['variable', 'divergent', 'nonref'].includes(x.varTier)).length;
+  const nNonref = matched.filter(x => x.varTier === 'nonref').length;
+  const nUntag = matched.filter(x => x.untagged).length;
+  const parts = [
+    `<span><strong>${queries.length - unmatched.length}</strong> of ${queries.length} queried matched</span>`,
+    `<span><strong>${nPoly}</strong> polymorphic / divergent</span>`,
+  ];
+  if (nNonref) parts.push(`<span><strong>${nNonref}</strong> absent or rescued vs. GRCh38</span>`);
+  if (nUntag) parts.push(`<span><strong>${nUntag}</strong> long-read only</span>`);
+  if (unmatched.length) parts.push(`<span style="color:var(--warn);">No match: ${esc(unmatched.slice(0, 4).join(', '))}${unmatched.length > 4 ? ` (+${unmatched.length - 4})` : ''}</span>`);
+  document.getElementById('lookup-summary').innerHTML = parts.join(' · ');
   if (lookupMode === 'batch') document.getElementById('batch-note').textContent = `${queries.length} queried · ${queries.length - unmatched.length} matched`;
+  updateSortHeaders('lookup');
   renderLookupPage();
 }
 
@@ -553,26 +633,54 @@ CHROM_ORDER.chrX = 23; CHROM_ORDER.chrY = 24; CHROM_ORDER.chrM = 25;
 
 function chromNum(c) { return CHROM_ORDER[c] || 99; }
 
-function sortRecords(arr, mode) {
+function sortRecords(arr, st) {
   const rankMap = { nonref: 0, divergent: 1, variable: 2, noncoding: 3, conserved: 4 };
+  const col = st.col || 'var';
+  const dir = st.dir || 1;
   const copy = [...arr];
-  if (mode === 'chr') {
-    copy.sort((a, b) => (chromNum(a.chrom) - chromNum(b.chrom)) || ((a.start || 0) - (b.start || 0)) || a.name.localeCompare(b.name));
-  } else if (mode === 'alpha') {
-    copy.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-  } else if (mode === 'div') {
-    copy.sort((a, b) => (b.divScore || 0) - (a.divScore || 0) || a.name.localeCompare(b.name));
-  } else {
-    copy.sort((a, b) => (rankMap[a.varTier] ?? 5) - (rankMap[b.varTier] ?? 5) || (b.divScore || 0) - (a.divScore || 0));
-  }
+  copy.sort((a, b) => {
+    let cmp = 0;
+    if (col === 'chr') {
+      cmp = (chromNum(a.chrom) - chromNum(b.chrom)) || ((a.start || 0) - (b.start || 0)) || a.name.localeCompare(b.name);
+    } else if (col === 'name') {
+      cmp = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    } else if (col === 'type') {
+      cmp = a.typeLabel.localeCompare(b.typeLabel) || a.name.localeCompare(b.name);
+    } else if (col === 'note') {
+      cmp = (a.note || '').localeCompare(b.note || '') || a.name.localeCompare(b.name);
+    } else {
+      cmp = ((rankMap[a.varTier] ?? 5) - (rankMap[b.varTier] ?? 5)) || ((b.divScore || 0) - (a.divScore || 0)) || a.name.localeCompare(b.name);
+    }
+    return cmp * dir;
+  });
   return copy;
 }
 
-function sortLookupAndRender() {
-  const mode = document.getElementById('lookup-sort')?.value || 'var';
-  lookupHits = sortRecords(lookupHits, mode);
-  lookupPage = 1;
-  renderLookupPage();
+function updateSortHeaders(tableKey) {
+  const thead = document.getElementById(`${tableKey}-thead`);
+  if (!thead) return;
+  const st = SORT_STATE[tableKey];
+  thead.querySelectorAll('th.sortable').forEach(th => {
+    const ico = th.querySelector('.sort-ico');
+    const active = th.dataset.sort === st.col;
+    th.classList.toggle('sorted', active);
+    if (ico) ico.innerHTML = active ? (st.dir === 1 ? DIAMOND_ASC : DIAMOND_DESC) : DIAMOND_BOTH;
+  });
+}
+
+function toggleSort(tableKey, col) {
+  const st = SORT_STATE[tableKey];
+  if (st.col === col) st.dir *= -1;
+  else { st.col = col; st.dir = 1; }
+  updateSortHeaders(tableKey);
+  if (tableKey === 'lookup') {
+    lookupHits = sortRecords(lookupHits, st);
+    lookupPage = 1;
+    renderLookupPage();
+  } else {
+    bPage = 1;
+    renderBrowse();
+  }
 }
 
 function renderLookupPage() {
@@ -590,6 +698,7 @@ function clearLookup() {
 document.getElementById('single-q').addEventListener('keydown', e => { if (e.key === 'Enter') runLookup(); });
 
 function exportLookupTsv() { exportUnifiedTsv(lookupHits, 'PanDarkDB_lookup_results.tsv'); }
+function exportLookupBed() { exportUnifiedBed(lookupHits, 'PanDarkDB_lookup_hg38.bed'); }
 
 // =====================================================================
 // TAB 2: UNIFIED BROWSE CATALOG
@@ -601,7 +710,7 @@ function renderBrowse() {
   const fF = document.getElementById('b-feat').value;
 
   browseHits = DB.unified.filter(r => {
-    if (cat === 'all' && r.cat === 'teorf') return false; // avoid duplicating loci unless TeORFs selected
+    if (cat === 'all' && r.cat === 'teorf') return false;
     if (cat !== 'all' && r.cat !== cat) return false;
     if (vF === 'variable' && !['variable', 'divergent', 'nonref'].includes(r.varTier)) return false;
     if (vF === 'divergent' && r.varTier !== 'divergent') return false;
@@ -614,8 +723,8 @@ function renderBrowse() {
     return true;
   });
 
-  const sortMode = document.getElementById('b-sort')?.value || 'var';
-  browseHits = sortRecords(browseHits, sortMode);
+  browseHits = sortRecords(browseHits, SORT_STATE.browse);
+  updateSortHeaders('browse');
 
   document.getElementById('browse-count').textContent = `${browseHits.length.toLocaleString()} elements`;
   const totalPages = Math.max(1, Math.ceil(browseHits.length / PAGE_SIZE));
@@ -625,12 +734,25 @@ function renderBrowse() {
 }
 
 function exportBrowseTsv() { exportUnifiedTsv(browseHits, 'PanDarkDB_browse_export.tsv'); }
+function exportBrowseBed() { exportUnifiedBed(browseHits, 'PanDarkDB_browse_hg38.bed'); }
 
 function exportUnifiedTsv(arr, filename) {
   if (!arr.length) return;
-  const hdr = ['name', 'id_or_sub', 'chrom', 'start', 'end', 'type', 'variability', 'how_it_varies', 'context'];
-  const lines = [hdr.join('\t')].concat(arr.map(r => [r.name, r.subId, r.chrom, r.start, r.end, r.typeLabel, r.varLabel, r.how, r.note].join('\t')));
+  const hdr = ['query_input', 'name', 'id_or_sub', 'cytoband', 'chrom', 'start', 'end', 'type', 'variability', 'how_it_varies', 'context'];
+  const lines = [hdr.join('\t')].concat(arr.map(r => [r.matchedQuery || '', r.name, r.subId, r.band || '', r.chrom, r.start, r.end, r.typeLabel, r.varLabel, r.how, r.note].join('\t')));
   dl(filename, lines.join('\n'), 'text/tab-separated-values');
+}
+
+function exportUnifiedBed(arr, filename) {
+  const withCoords = arr.filter(r => r.chrom && r.start > 0);
+  if (!withCoords.length) return;
+  const lines = withCoords.map(r => {
+    const s0 = Math.max(0, r.start - 1);
+    const e0 = Math.max(r.start, r.end || r.start + 1);
+    const nm = `${r.name}|${r.varLabel.replace(/\s+/g, '_')}`;
+    return `${r.chrom}\t${s0}\t${e0}\t${nm}`;
+  });
+  dl(filename, lines.join('\n') + '\n', 'text/plain');
 }
 
 // =====================================================================
