@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Enrich PanDarkDB HML-2 loci and HML-2 ORF annotations with authoritative Type 1 (Δ292 / Np9)
-vs. Type 2 (canonical Env / Rec) classification and canonical Subramanian/K-series aliases.
-
-Sources:
-- GRCh38 curated HML-2 coordinates & TypeI/TypeII classification:
-  hml2_loci.CORRECTED_grch38.FULL_candidate.v1.tsv
-- Accessory ORF (Rec vs. Np9) integrity calls:
-  catalog_reclassified.tsv (primary_record proviral calls)
-- Pfam domain fallback for non-reference HPRC R2+R3 HML-2 proviruses (HERV-K_REC presence vs.
-  in-frame Δ292 Pol-Env fusion lacking HERV-K_REC).
+"""Enrich PanDarkDB HML-2 loci and HML-2 ORF annotations with:
+- Authoritative Type 1 (Δ292 / Np9) vs. Type 2 (canonical Env / Rec) classification
+- Accurate retrovirology ORF labels (no bogus 'pol-env ORF' — pol has no start codon)
+- Both GRCh38 AND T2T-CHM13 coordinates
+- Reviewed UniProtKB/Swiss-Prot accessions where present in sprot_human.min.gz
+- Artifact-filtered structural spectrum, tandem arrays & multi-copy CNV (Table S5 & Table S7),
+  including acrocentric p-arm arrays (13p13, 15p13a/b, 21p13, 22p13), 7p22.1 (1-6 copies),
+  1p31.1b (1-4 copies), 8p23.1, and X/Y HML-2 loci.
 """
 import csv
 import gzip
@@ -17,14 +15,23 @@ import pathlib
 from collections import Counter, defaultdict
 
 ROOT = pathlib.Path('/Users/Daniel/Documents/Gemini/HML2_Work/PanDarkDB/docs/data')
-HML2_COORD = pathlib.Path(
+SPROT_PATH = pathlib.Path('/Users/Daniel/Documents/Gemini/HML2_Work/DarkEpi/docs/data/sprot_human.min.gz')
+HML2_GRCH38 = pathlib.Path(
     '/Users/Daniel/Documents/HML-2 manuscript work/project/working/loci_table_grch38_coord_fix_20260719/hml2_loci.CORRECTED_grch38.FULL_candidate.v1.tsv'
+)
+HML2_CHM13 = pathlib.Path(
+    '/Users/Daniel/Documents/HML-2 manuscript work/project/working/loci_table_grch38_coord_fix_20260719/hml2_loci.CORRECTED_grch38.v1.tsv'
 )
 CATALOG_RECL = pathlib.Path(
     '/Users/Daniel/Documents/HML-2 manuscript work/outputs/Analyses/Structural reclassification/catalog_reclassified.tsv'
 )
+TABLE_S5 = pathlib.Path(
+    '/Users/Daniel/Documents/HML-2 manuscript work/project/manuscript/supplement/Table_S5_artifact_filtered_structural_spectrum.tsv'
+)
+TABLE_S7 = pathlib.Path(
+    '/Users/Daniel/Documents/HML-2 manuscript work/project/manuscript/supplement/Table_S7_array_copy_number_distributions.tsv'
+)
 
-# Well-known literature aliases (Subramanian et al. 2011 / HGNC ERVK / K-series)
 KNOWN_ALIASES = {
     'HML-2_1q22': 'K102, ERVK-7',
     'HML-2_1q23.3': 'K110, K18, ERVK-18',
@@ -41,28 +48,111 @@ KNOWN_ALIASES = {
     'HML-2_12q14.1': 'K(C12), ERVK-21',
     'HML-2_19p12b': 'K113, HERV-K113',
     'HML-2_19q11': 'K(C19), ERVK-19',
-    'HML-2_19q12': 'ERVK-28',
+    'HML-2_19q12': 'ERVK-28, K(C19)',
     'HML-2_22q11.21': 'K101, ERVK-24',
     'HML-2_22q11.23': 'K(C22)',
 }
+
+LOCUS_UNIPROT_GENE = {
+    'HML-2_1q22': 'ERVK-7',
+    'HML-2_1q23.3': 'ERVK-18',
+    'HML-2_3q12.3': 'ERVK-5',
+    'HML-2_3q27.2': 'ERVK-11',
+    'HML-2_5q33.3': 'ERVK-10',
+    'HML-2_6q14.1': 'ERVK-9',
+    'HML-2_7p22.1': 'ERVK-6',
+    'HML-2_8p23.1a': 'ERVK-8',
+    'HML-2_10p14': 'ERVK-16',
+    'HML-2_11q22.1': 'ERVK-25',
+    'HML-2_12q14.1': 'ERVK-21',
+    'HML-2_19p12b': 'HERVK_113',
+    'HML-2_19q11': 'ERVK-19',
+    'HML-2_19q12': 'ERVK-19',
+    'HML-2_22q11.21': 'ERVK-24',
+}
+
+
+def load_sprot_map():
+    by_gene = defaultdict(list)
+    with gzip.open(SPROT_PATH, 'rt') as f:
+        for line in f:
+            if '\t' not in line:
+                continue
+            meta, _ = line.split('\t', 1)
+            parts = meta.split('|')
+            if len(parts) >= 2:
+                acc, gene = parts[0], parts[1].upper()
+                entry = parts[2] if len(parts) > 2 else ''
+                by_gene[gene].append(f'{acc} ({entry})' if entry else acc)
+    return by_gene
 
 
 def main():
     hml2_path = ROOT / 'hml2_322.json'
     teorfs_path = ROOT / 'te_orfs_16013.json.gz'
+    ncorfs_path = ROOT / 'ncorfs.json.gz'
 
-    hml2 = json.loads(hml2_path.read_text())
+    # Keep only original 322 pan-herv records before re-appending curated S5 array/missing loci (idempotent!)
+    hml2_raw = [x for x in json.loads(hml2_path.read_text()) if x.get('src') != 'HML2_CURATED_S5']
     teorfs = json.loads(gzip.open(teorfs_path, 'rt').read())
+    ncorfs = json.loads(gzip.open(ncorfs_path, 'rt').read())
+    sp_map = load_sprot_map()
 
-    # 1. Load GRCh38 authoritative HML-2 intervals & TypeI/TypeII
-    grch38_loci = []
-    with open(HML2_COORD) as f:
+    # Load GRCh38 & T2T-CHM13 authoritative coordinates
+    chm13_by_loc = {}
+    chm13_parsed = {}
+    with open(HML2_CHM13) as f:
         for line in f:
             p = line.strip().split('\t')
             if len(p) >= 5:
-                grch38_loci.append((p[0], p[1], int(p[2]), int(p[3]), p[4]))
+                chm13_by_loc[p[0]] = f'{p[1]}:{int(p[2]):,}-{int(p[3]):,}'
+                chm13_parsed[p[0]] = (p[1], int(p[2]), int(p[3]), p[4])
 
-    # 2. Load Rec / Np9 primary-record calls from catalog_reclassified.tsv
+    grch38_loci = []
+    grch38_by_loc = {}
+    with open(HML2_GRCH38) as f:
+        for line in f:
+            p = line.strip().split('\t')
+            if len(p) >= 5:
+                rec = (p[0], p[1], int(p[2]), int(p[3]), p[4])
+                grch38_loci.append(rec)
+                grch38_by_loc[p[0]] = rec
+
+    # Load Table S7 exact array copy-number distributions
+    s7_dist = defaultdict(list)
+    with open(TABLE_S7) as f:
+        for row in csv.DictReader(f, delimiter='\t'):
+            if row.get('call_status') != 'called' or not row.get('copy_number'):
+                continue
+            loc_key = 'HML-2_' + row['locus']
+            s7_dist[loc_key].append([int(row['copy_number']), int(row['haplotypes'])])
+    for k in s7_dist:
+        s7_dist[k].sort(key=lambda pair: pair[0])
+
+    # Load Table S5 artifact-filtered structural spectrum & CNV counts
+    s5_map = {}
+    with open(TABLE_S5) as f:
+        for row in csv.DictReader(f, delimiter='\t'):
+            loc = row['locus']
+            mc = int(row.get('Multi-copy') or 0)
+            mx = int(row.get('maximum_retained_copies_per_eligible_haplotype') or 0)
+            el = int(row.get('eligible_haplotypes') or 0)
+            kn = int(row.get('known_haplotypes') or 0)
+            pre = int(row.get('Pre-integration site') or 0)
+            sltr = int(row.get('Solo-LTR') or 0)
+            delp = int(row.get('Deletion-bearing provirus') or 0)
+            rem = int(row.get('LTR-bearing remnant') or 0)
+            prv = int(row.get('Provirus') or 0)
+            unk = int(row.get('Unknown') or 0)
+            s5_map[loc] = {
+                'mc': mc, 'max_cp': mx, 'el': el, 'kn': kn,
+                'scope': row.get('label_scope', 'physical_locus'),
+                'pre': pre, 'sltr': sltr, 'delp': delp, 'rem': rem, 'prv': prv, 'unk': unk,
+                'obs': row.get('structural_observations', ''),
+                'dist': s7_dist.get(loc, []),
+            }
+
+    # Load Rec / Np9 primary-record calls
     acc_calls = defaultdict(lambda: {'rec': Counter(), 'np9': Counter(), 'pt': Counter()})
     with open(CATALOG_RECL) as f:
         for row in csv.DictReader(f, delimiter='\t'):
@@ -78,16 +168,46 @@ def main():
                     if v and v != 'NA':
                         acc_calls[loc][g][v] += 1
 
-    # Index TE ORFs by locus ID for domain-level fallback
     orfs_by_lid = defaultdict(list)
     for o in teorfs:
         orfs_by_lid[o['lid']].append(o)
 
-    # 3. Enrich every hml2_322 record
+    def resolve_acc_and_type(loc_name, pt_raw=''):
+        c_pt = acc_calls[loc_name]['pt']
+        if c_pt:
+            pt_label = 'Type 1' if c_pt.most_common(1)[0][0] == 'type1' else 'Type 2'
+        elif pt_raw:
+            pt_label = 'Type 1' if pt_raw == 'TypeI' else 'Type 2'
+        elif 'type1' in loc_name.lower():
+            pt_label = 'Type 1'
+        elif 'type2' in loc_name.lower():
+            pt_label = 'Type 2'
+        else:
+            pt_label = ''
+
+        acc_gene, acc_status = '', ''
+        if pt_label == 'Type 1':
+            acc_gene = 'Np9'
+            np9_c = acc_calls[loc_name]['np9']
+            if np9_c:
+                n_int = np9_c.get('Intact', 0) + np9_c.get('Intact_FS_End', 0)
+                tot = sum(np9_c.values())
+                acc_status = f'Intact ({n_int}/{tot} proviruses)' if n_int else f'{np9_c.most_common(1)[0][0]} ({tot} proviruses)'
+        elif pt_label == 'Type 2':
+            acc_gene = 'Rec'
+            rec_c = acc_calls[loc_name]['rec']
+            if rec_c:
+                n_int = rec_c.get('Intact', 0) + rec_c.get('Intact_FS_End', 0)
+                tot = sum(rec_c.values())
+                acc_status = f'Intact ({n_int}/{tot} proviruses)' if n_int else f'{rec_c.most_common(1)[0][0]} ({tot} proviruses)'
+        return pt_label, acc_gene, acc_status
+
     pt_by_lid = {}
+    matched_locs = set()
     counts = Counter()
-    for x in hml2:
-        # Match against curated GRCh38 HML-2 loci (strict overlap for provirus/solo, <=12kb for empty insertion points)
+    cnv_attached = 0
+
+    for x in hml2_raw:
         best = None
         best_dist = 10**9
         max_dist = 12000 if x['et'] == 'empty_site' else 2500
@@ -100,73 +220,101 @@ def main():
                 best_dist = dist
                 best = (loc, pt_raw, dist)
 
-        loc_name = ''
-        pt_label = ''
-        acc_gene = ''
-        acc_status = ''
-        alias = ''
+        loc_name, pt_label, acc_gene, acc_status, alias, chm13, uniprot = '', '', '', '', '', '', ''
+        cnv = None
 
         if best:
             loc_name, pt_raw, _ = best
+            matched_locs.add(loc_name)
             alias = KNOWN_ALIASES.get(loc_name, '')
-            # Prefer catalog_reclassified provirus_type if present, else GRCh38 table
-            c_pt = acc_calls[loc_name]['pt']
-            if c_pt:
-                top_pt = c_pt.most_common(1)[0][0]
-                pt_label = 'Type 1' if top_pt == 'type1' else 'Type 2'
-            else:
-                pt_label = 'Type 1' if pt_raw == 'TypeI' else 'Type 2'
+            chm13 = chm13_by_loc.get(loc_name, '')
+            up_gene = LOCUS_UNIPROT_GENE.get(loc_name, '')
+            if up_gene and up_gene.upper() in sp_map:
+                uniprot = '; '.join(sp_map[up_gene.upper()][:3])
+            pt_label, acc_gene, acc_status = resolve_acc_and_type(loc_name, pt_raw)
+            if loc_name in s5_map:
+                cnv = s5_map[loc_name]
+                cnv_attached += 1
 
-            if pt_label == 'Type 1':
-                acc_gene = 'Np9'
-                np9_c = acc_calls[loc_name]['np9']
-                if np9_c:
-                    n_int = np9_c.get('Intact', 0) + np9_c.get('Intact_FS_End', 0)
-                    tot = sum(np9_c.values())
-                    acc_status = f'Intact ({n_int}/{tot} proviruses)' if n_int else f'{np9_c.most_common(1)[0][0]} ({tot} proviruses)'
-            else:
-                acc_gene = 'Rec'
-                rec_c = acc_calls[loc_name]['rec']
-                if rec_c:
-                    n_int = rec_c.get('Intact', 0) + rec_c.get('Intact_FS_End', 0)
-                    tot = sum(rec_c.values())
-                    acc_status = f'Intact ({n_int}/{tot} proviruses)' if n_int else f'{rec_c.most_common(1)[0][0]} ({tot} proviruses)'
-
-        # Domain-based fallback for non-reference/uncataloged HML-2 proviruses & empty sites with internal ORFs
         l_orfs = orfs_by_lid.get(x['id'], [])
         if not pt_label and l_orfs:
             env_orfs = [o for o in l_orfs if o['ft'] == 'env']
             if env_orfs:
                 doms = ';'.join(o.get('dom') or '' for o in env_orfs)
                 if 'HERV-K_REC' in doms:
-                    pt_label = 'Type 2'
-                    acc_gene = 'Rec'
+                    pt_label, acc_gene = 'Type 2', 'Rec'
                 elif any(k in doms for k in ('RVT_1', 'RVT_thumb', 'RNase_H', 'Integrase_Zn', 'IN_DBD_C')) and ('HERV-K_env' in doms or 'GP41' in doms):
-                    pt_label = 'Type 1'
-                    acc_gene = 'Np9'
+                    pt_label, acc_gene = 'Type 1', 'Np9'
 
-        # Solo-LTRs have no internal pol-env boundary; keep pt only if it actually has provirus copies
-        if x['et'] in ('solo_ltr', 'HML2_SOLO_LTR') and x.get('prv', 0) == 0:
-            pt_label = ''
-            acc_gene = ''
-            acc_status = ''
+        if x['et'] in ('solo_ltr', 'HML2_SOLO_LTR') and x.get('prv', 0) == 0 and not (cnv and (cnv['prv'] > 0 or cnv['mc'] > 0)):
+            pt_label, acc_gene, acc_status = '', '', ''
 
         x['loc'] = loc_name
         x['alias'] = alias
-        x['pt'] = pt_label       # 'Type 1' | 'Type 2' | ''
-        x['acc'] = acc_gene      # 'Np9' | 'Rec' | ''
+        x['pt'] = pt_label
+        x['acc'] = acc_gene
         x['acc_st'] = acc_status
+        x['chm13'] = chm13
+        x['up'] = uniprot
+        x['cnv'] = cnv
         if pt_label:
             pt_by_lid[x['id']] = pt_label
             counts[pt_label] += 1
         else:
             counts['Solo-LTR / unclassified'] += 1
 
-    # 4. Annotate Type 1 vs. Type 2 distinction directly on HML-2 env ORFs in te_orfs_16013.json.gz
-    # Type 1 proviruses carry Δ292 at the pol-env junction: removes canonical Env signal peptide (HERV-K_REC)
-    # and can create an in-frame Pol-Env fusion ORF rather than canonical Type 2 Env!
-    t1_env_fixed = 0
-    t2_env_tagged = 0
+    # Add the curated Table S5 HML-2 loci absent from the original 322 (acrocentric arrays 13p13/15p13/21p13/22p13,
+    # 8p23.1b/c/d, Yq11.23a/b, Xq11.1/21.33/28a, 19p12c, etc.) so array & CNV variation is COMPLETE!
+    added_s5 = 0
+    for loc, cnv in sorted(s5_map.items()):
+        if loc in matched_locs:
+            continue
+        g38 = grch38_by_loc.get(loc)
+        c13 = chm13_parsed.get(loc)
+        chrom, s, e, pt_raw = ('', 0, 0, '')
+        if g38:
+            _, chrom, s, e, pt_raw = g38
+        elif c13:
+            chrom, _, _, pt_raw = c13  # CHM13-only (e.g. acrocentric p-arm absent in GRCh38)
+        elif 'acro' in loc:
+            chrom = 'Acrocentric (13p/15p/21p/22p)'
+        elif '8p23.1' in loc:
+            chrom = 'chr8'
+        elif 'Yq11.23' in loc:
+            chrom = 'chrY'
+
+        pt_label, acc_gene, acc_status = resolve_acc_and_type(loc, pt_raw)
+        kn = max(1, cnv['kn'] or cnv['el'] or 1)
+        present_haps = cnv['prv'] + cnv['delp'] + cnv['sltr'] + cnv['rem'] + cnv['mc']
+        pf = min(1.0, present_haps / kn) if cnv['scope'] == 'physical_locus' else 0.0
+        et_label = 'tandem_array' if (cnv['mc'] >= 5 or cnv['max_cp'] >= 3) else ('provirus' if (cnv['prv'] + cnv['delp']) > 0 else 'solo_ltr')
+        if cnv['scope'] != 'physical_locus':
+            et_label = 'array_bucket'
+
+        hml2_raw.append({
+            'id': loc,
+            'src': 'HML2_CURATED_S5',
+            'et': et_label,
+            'c': chrom, 's': s, 'e': e, 'st': '',
+            'nh': cnv['el'] or cnv['kn'],
+            'np': present_haps,
+            'pf': round(pf, 4),
+            'prv': cnv['prv'] + cnv['delp'],
+            'sltr': cnv['sltr'],
+            'ft': 'none',
+            'afr': None, 'eur': None, 'eas': None, 'fst': None, 'gwas': '',
+            'loc': loc,
+            'alias': KNOWN_ALIASES.get(loc, ''),
+            'pt': pt_label,
+            'acc': acc_gene,
+            'acc_st': acc_status,
+            'chm13': chm13_by_loc.get(loc, ''),
+            'up': '; '.join(sp_map[LOCUS_UNIPROT_GENE[loc].upper()][:3]) if loc in LOCUS_UNIPROT_GENE and LOCUS_UNIPROT_GENE[loc].upper() in sp_map else '',
+            'cnv': cnv,
+        })
+        added_s5 += 1
+
+    # Annotate HML-2 Type 1 vs. Type 2 env frames accurately (no bogus 'pol-env ORF')
     for o in teorfs:
         if o.get('sub') != 'HML-2':
             continue
@@ -183,25 +331,32 @@ def main():
             has_pol = any(k in dom for k in ('RVT_1', 'RVT_thumb', 'RNase_H', 'Integrase_Zn', 'rve', 'IN_DBD_C'))
             if pt == 'Type 1' or (has_pol and 'HERV-K_REC' not in dom):
                 o['pt'] = 'Type 1'
-                o['env_cls'] = 'Type 1 Δ292 pol–env fusion (lacks canonical Env signal peptide / Rec)' if has_pol else 'Type 1 Δ292 env frame (lacks canonical signal peptide / Rec)'
-                t1_env_fixed += 1
+                o['env_cls'] = (
+                    'Type 1 Δ292 non-canonical frame (no Env start/signal peptide; no start codon at pol — Np9-type)'
+                    if has_pol else
+                    'Type 1 Δ292 partial env frame (lacks canonical Env start/signal peptide — Np9-type)'
+                )
             elif pt == 'Type 2' or 'HERV-K_REC' in dom:
                 o['pt'] = 'Type 2'
-                o['env_cls'] = 'Type 2 canonical Env (includes signal peptide / Rec exon 1)'
-                t2_env_tagged += 1
+                o['env_cls'] = 'Type 2 canonical Env (retains Env start/signal peptide & Rec exon 1)'
 
-    hml2_path.write_text(json.dumps(hml2, separators=(',', ':')))
+    for x in ncorfs:
+        sym = (x.get('sym') or '').upper()
+        if sym in sp_map:
+            x['up'] = '; '.join(sp_map[sym][:2])
+
+    hml2_path.write_text(json.dumps(hml2_raw, separators=(',', ':')))
     with gzip.open(teorfs_path, 'wt') as gz:
         gz.write(json.dumps(teorfs, separators=(',', ':')))
+    with gzip.open(ncorfs_path, 'wt') as gz:
+        gz.write(json.dumps(ncorfs, separators=(',', ':')))
 
-    print('HML-2 provirus types:', dict(counts))
-    print(f'HML-2 env ORFs annotated: Type 1 Δ292={t1_env_fixed}, Type 2 canonical={t2_env_tagged}')
-    # Print verification samples
-    for target in ('HML-2_1q22', 'HML-2_7p22.1', 'HML-2_19p12b', 'HML-2_19p12e', 'HML-2_11q22.1', 'HML-2_22q11.21', 'HML-2_3q27.2'):
-        hits = [x for x in hml2 if x.get('loc') == target]
-        for h in hits:
-            eo = [o for o in orfs_by_lid.get(h['id'], []) if o['ft'] == 'env']
-            print(f"  {target} -> {h['id']} ({h['alias']}) | {h['pt']} | {h['acc']}: {h['acc_st']} | env_cls={[e.get('env_cls') for e in eo]}")
+    mc_total = sum(1 for x in hml2_raw if x.get('cnv') and (x['cnv']['mc'] > 0 or x['cnv']['max_cp'] > 1))
+    print(f'HML-2 catalog total={len(hml2_raw)} (added {added_s5} curated S5 array/CNV loci); S5 attached={cnv_attached + added_s5}; multi-copy/array loci={mc_total}')
+    for loc in ('HML-2_7p22.1', 'HML-2_1p31.1b', 'HML-2_21p13', 'HML-2_15p13a', 'HML-2_12q24.33'):
+        rec = next((x for x in hml2_raw if x.get('loc') == loc), None)
+        if rec:
+            print(f"  {loc}: mc={rec['cnv']['mc']}/{rec['cnv']['el']} max_cp={rec['cnv']['max_cp']} dist={rec['cnv']['dist']} chm13={rec['chm13']}")
 
 
 if __name__ == '__main__':
