@@ -82,6 +82,17 @@ function cleanClassLabel(cls) {
     Other_Retrotransposon: 'Retrotransposon',
     LTR_Retrotransposon_Metaviridae: 'Metaviridae',
     Other_LTR_Retroelement: 'LTR element',
+    LINE1_INTACT_POLY: 'Intact LINE-1 polymorphism',
+    LINE1_ORF_RESTORED: 'Restored LINE-1 ORF',
+    HERV_PROVIRUS_STRUCTURAL: 'Provirus / solo-LTR polymorphism',
+    HERV_ORF_RESTORED: 'Restored HERV ORF',
+    HERV_ORF_POLYMORPHIC_LOSS: 'Polymorphic HERV ORF loss',
+    POLYMORPHIC_SOLO_LTR: 'Polymorphic solo-LTR',
+    METAVIRIDAE_CODING_POLY: 'Polymorphic Metaviridae ORF',
+    NOVEL_HPRC_ORF: 'Non-reference',
+    EXTENDED_HPRC_ORF: 'Extended non-ref',
+    FUSED_HPRC_ORF: 'Fused non-ref',
+    RESTORED_HPRC_ORF: 'Restored non-ref',
     processed_transcript: 'Processed transcript',
     processed_pseudogene: 'Processed pseudogene',
     unprocessed_pseudogene: 'Unprocessed pseudogene',
@@ -97,6 +108,18 @@ function cleanClassLabel(cls) {
     FiberSeq_FIRE: 'Chromatin accessibility (FIRE)',
   };
   return map[cls] || String(cls || 'Dark locus').replace(/_/g, ' ');
+}
+
+const TCGA_NAME = {
+  SKCM: 'Melanoma', LAML: 'AML', HNSC: 'Head & Neck', ESCA: 'Esophageal',
+  COAD: 'Colon', STAD: 'Stomach', LUAD: 'Lung (adeno)', LUSC: 'Lung (squamous)',
+  UVM: 'Uveal melanoma', LIHC: 'Liver', OV: 'Ovarian', BRCA: 'Breast',
+  THYM: 'Thymoma', DLBC: 'Lymphoma', UCS: 'Uterine', UCEC: 'Endometrial',
+  GBM: 'Glioblastoma', LGG: 'Glioma', BLCA: 'Bladder', PAAD: 'Pancreatic',
+};
+function cleanCancerText(s) {
+  if (!s) return '';
+  return s.replace(/\(p90=[^)]+\)/g, '').replace(/\b([A-Z]{2,4}):(\d+(?:\.\d+)?)%/g, (_, c, p) => `${TCGA_NAME[c] || c} (${Math.round(Number(p))}%)`).replace(/;\s*/g, ', ').trim();
 }
 
 function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2) {
@@ -153,12 +176,14 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     }
 
     const quiet = x.gtex !== null && x.gtex <= 0.5;
-    const note = x.cancer || (quiet ? 'Quiet in healthy organs' : (x.tis ? `Expressed in ${x.tis}` : 'GENCODE Ribo-seq'));
+    const note = cleanCancerText(x.cancer) || (quiet ? 'Quiet in healthy organs' : (x.tis ? `Expressed in ${x.tis}` : 'GENCODE Ribo-seq'));
+    const cLbl = cleanClassLabel(x.cls);
+    const typeLabel = cLbl.toLowerCase().includes('orf') ? cLbl : `${cLbl} ORF`;
 
     unified.push({
       uid: `orf:${x.id}`, cat: 'ncorf',
       name: x.sym, subId: x.id, chrom: x.c, start: x.s || 0, end: x.e || 0,
-      typeLabel: `${cleanClassLabel(x.cls)} ORF`, typeSub: `${x.aa} aa`,
+      typeLabel, typeSub: `${x.aa} aa`,
       varTier, varLabel, how, note,
       untagged: isNonref, hasGwas: false, isQuiet: quiet,
       search: `${x.sym} ${x.id} ${x.ensg} ${x.c} ${x.cls} ${x.cancer} ${x.edits}`.toLowerCase(),
