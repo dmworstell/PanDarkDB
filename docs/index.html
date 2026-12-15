@@ -6,8 +6,8 @@
   <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.5" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=3.6" />
 </head>
 <body>
   <header class="site-header">
@@ -60,7 +60,7 @@
         <div id="lookup-single-box">
           <div class="search-row">
             <div class="search-wrap">
-              <input id="single-q" type="text" autocomplete="off" placeholder="HML-2 1q22, AluYa5, SVA_F, BANCR, hsa-mir-548, CTCF, dELS, CRC, rs12030596, or chr1:155625000-155636000..." oninput="updateSuggest()" />
+              <input id="single-q" type="text" autocomplete="off" placeholder="Gene, HERV, TE, cytoband, rsID, or chr:start-end" oninput="updateSuggest()" />
               <div id="search-suggest" class="suggest-menu" style="display:none;"></div>
             </div>
             <button class="btn btn-primary" onclick="hideSuggest();runLookup()">Check variation</button>
@@ -75,7 +75,7 @@
               <input id="batch-file" type="file" accept=".bed,.narrowPeak,.broadPeak,.vcf,.txt,.tsv,.csv,.list" style="display:none;" onchange="handleBatchFile(this.files[0])" />
             </label>
           </div>
-          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line: BED intervals, HERV/TE names, Alu/SVA IDs, miRNAs, lncRNAs, gene symbols, Ensembl IDs, TF names, or GWAS rsIDs..."></textarea>
+          <textarea id="batch-q" class="batch-box" placeholder="One item per line: BED intervals, locus names, genes, or rsIDs"></textarea>
           <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-primary" onclick="runLookup()">Check all items</button>
             <span id="batch-note" class="note-line"></span>
@@ -177,7 +177,7 @@
 
       <div class="toolbar">
         <div class="toolbar-row" style="grid-template-columns:1fr auto;">
-          <input id="b-q" type="text" placeholder="Filter by cytoband, HERV, AluYa5, SVA_F, TF name (CTCF, TP53, STAT1), enhancer (dELS, PLS), miRNA, lncRNA, cancer, or rsID..." oninput="bPage=1;renderBrowse()" />
+          <input id="b-q" type="text" placeholder="Filter by name, cytoband, TF, enhancer, or region" oninput="bPage=1;renderBrowse()" />
           <button class="btn btn-sm" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;">Reset filters</button>
         </div>
 
@@ -192,6 +192,7 @@
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="other_te" checked onchange="bPage=1;renderBrowse()" /> Other TEs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="mirna" checked onchange="bPage=1;renderBrowse()" /> miRNAs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="lncrna" checked onchange="bPage=1;renderBrowse()" /> lncRNAs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="pseudogene" checked onchange="bPage=1;renderBrowse()" /> Pseudogenes</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="ncorf" checked onchange="bPage=1;renderBrowse()" /> Non-canonical ORFs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Other ncRNAs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="bPage=1;renderBrowse()" /> Epigenome</label>
@@ -328,7 +329,7 @@
 
       <div class="toolbar">
         <div class="toolbar-row" style="grid-template-columns:1.5fr 1fr 1fr auto auto;">
-          <input id="d-q" type="text" placeholder="Search sample ID or population, e.g. HG002, NA19240, YRI, CEU..." oninput="dPage=1;renderDonors()" />
+          <input id="d-q" type="text" placeholder="Sample ID or population" oninput="dPage=1;renderDonors()" />
           <select id="d-sp" onchange="dPage=1;renderDonors()">
             <option value="">All superpopulations</option>
             <option value="AFR">AFR — African</option>
@@ -407,12 +408,21 @@
               </td>
             </tr>
             <tr>
-              <td><strong>miRNAs &amp; lncRNAs overlapping TE exons</strong></td>
-              <td class="note-line">Human miRNAs and GENCODE v46 lncRNAs with exonic TE families, exonic TE %, polymorphic TE hits, cCREs &amp; TFBS</td>
+              <td><strong>miRNAs, lncRNAs &amp; pseudogenes overlapping TE exons</strong></td>
+              <td class="note-line">Human miRNAs, GENCODE v46 lncRNAs, and transcribed/processed/unprocessed pseudogenes with exonic TEs, cCREs &amp; TFBS</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('rna_te','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('rna_te','csv')">CSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('rna_te','bed')">BED6</button>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Transcribed &amp; TE-exon pseudogenes</strong></td>
+              <td class="note-line">GENCODE v46 transcribed processed, transcribed unprocessed, and TE-exon pseudogenes with cCREs, TFBS &amp; polymorphic TEs</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" onclick="exportSlice('pseudogene','tsv')">TSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('pseudogene','csv')">CSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('pseudogene','bed')">BED6</button>
               </td>
             </tr>
             <tr>
@@ -523,7 +533,7 @@
               <thead><tr><th>Dataset</th><th>File</th></tr></thead>
               <tbody>
                 <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,793)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
-                <tr><td>miRNAs (1,918) &amp; TE-exon lncRNAs (17,277)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> · <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a></td></tr>
+                <tr><td>miRNAs, lncRNAs &amp; pseudogenes</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> · <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> · <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
                 <tr><td>HML-2 catalog incl. frameshifts &amp; CNV (349)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
                 <tr><td>Non-canonical &amp; Ribo-seq ORFs + AA/exons (7,391)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
                 <tr><td>All Pfam-verified TE ORFs (16,013)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
@@ -575,6 +585,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=3.5"></script>
+  <script src="js/app.js?v=3.6"></script>
 </body>
 </html>

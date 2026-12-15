@@ -105,7 +105,7 @@ function setLookupMode(mode) {
 
 async function fetchJsonMaybeGz(path) {
   const sep = path.includes('?') ? '&' : '?';
-  const res = await fetch(`${path}${sep}v=3.4`);
+  const res = await fetch(`${path}${sep}v=3.6`);
   if (!res.ok) throw new Error(`HTTP ${res.status} loading ${path}`);
   const buf = await res.arrayBuffer();
   const u8 = new Uint8Array(buf);
@@ -208,6 +208,7 @@ function formatRoutesSummary(rt, pt) {
   if (rt.gag_pro) p.push(`Gag-Pro ${rt.gag_pro}/${rt.n}`);
   if (rt.gag_pro_pol) p.push(`Gag-Pro-Pol ${rt.gag_pro_pol}/${rt.n}`);
   if (pt === 'Type 1' && rt.gag_pro_pol_env) p.push(`Gag-Pro-Pol-Env ${rt.gag_pro_pol_env}/${rt.n}`);
+  if (pt === 'Type 1' && rt.t1_env) p.push(`Type 1 Env (theoretical) ${rt.t1_env}/${rt.n}`);
   if (pt === 'Type 2' && rt.env) p.push(`Env ${rt.env}/${rt.n}`);
   if (pt === 'Type 2' && rt.rec) p.push(`Rec ${rt.rec}/${rt.n}`);
   if (pt === 'Type 1' && rt.np9) p.push(`Np9 ${rt.np9}/${rt.n}`);
@@ -238,7 +239,11 @@ function cleanClassLabel(cls) {
     processed_transcript: 'Processed transcript',
     processed_pseudogene: 'Processed pseudogene',
     unprocessed_pseudogene: 'Unprocessed pseudogene',
-    transcribed_processed_pseudogene: 'Transcribed pseudogene',
+    transcribed_processed_pseudogene: 'Transcribed processed pseudogene',
+    transcribed_unprocessed_pseudogene: 'Transcribed unprocessed pseudogene',
+    transcribed_unitary_pseudogene: 'Transcribed unitary pseudogene',
+    translated_processed_pseudogene: 'Translated pseudogene',
+    unitary_pseudogene: 'Unitary pseudogene',
     lincRNA: 'lncRNA',
     lncRNA: 'lncRNA',
     antisense: 'Antisense RNA',
@@ -346,7 +351,7 @@ function formatOrfLabel(o, parentPt) {
   return { title: o.ft, note: '' };
 }
 
-function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas) {
+function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos) {
   const traitsByLoc = {};
   const topTraitByLoc = {};
   traits.forEach(t => {
@@ -590,6 +595,46 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     });
   });
 
+  // 3b. GENCODE v46 Transcribed & TE-Exon Pseudogenes (processed, unprocessed, unitary)
+  const pgEnsgSet = new Set();
+  (pseudos || []).forEach(g => {
+    pgEnsgSet.add(g.ensg);
+    const band = findBand(g.c, g.s);
+    const hasTe = (g.te_nx || 0) > 0;
+    const hasPoly = Boolean(g.poly_te);
+    const varTier = hasPoly ? 'variable' : 'noncoding';
+    const varLabel = hasPoly ? 'Polymorphic TE exon' : (g.tr ? 'Transcribed pseudogene' : (hasTe ? 'TE-exon pseudogene' : 'Pseudogene'));
+    const btClean = cleanClassLabel(g.bt);
+    const how = hasPoly
+      ? `Poly TE in exon: ${trimText(g.poly_te, 44)}` + (hasTe ? ` · ${g.te_nx}/${g.nx} exons TE · ${g.te_pct}%` : '')
+      : (hasTe ? `${g.te_nx}/${g.nx} exons overlap TEs · ${g.te_pct}% exonic bp · ${trimText(g.te_sub, 32)}` : `${g.nx} exon${g.nx === 1 ? '' : 's'} · ${(g.exbp / 1000).toFixed(1)} kb · ${btClean.toLowerCase()}`);
+    const ccre = g.ccre || '';
+    const tfbs = g.tfbs || '';
+    const ntf = g.ntf || 0;
+    const tumorTxt = g.top ? `Tumor: ${cleanCancerText(g.top.split(';')[0])}` : '';
+    const note = regContextText(ccre, tfbs, ntf, tumorTxt || (hasTe ? g.te_cls : btClean));
+    const quiet = g.gtex != null && g.gtex <= 0.5;
+
+    unified.push({
+      uid: `pg:${g.ensg}`, cat: 'pseudogene', band,
+      name: g.sym, subId: `${g.ensg} · ${g.nx} exon${g.nx === 1 ? '' : 's'}`,
+      chrom: g.c, start: g.s, end: g.e, strand: g.st || '',
+      refGenome: 'GRCh38', chm13: '', uniprot: '', ensg: g.ensg, tx: '',
+      origin: `GENCODE v46 ${btClean.toLowerCase()} intersected with RepeatMasker, HPRC/HGSVC3 & ENCODE`,
+      typeLabel: btClean, typeSub: hasTe ? `${g.te_pct}% exonic TE · ${trimText(g.te_cls, 22)}` : (g.tr ? 'Transcribed' : 'Reference'), hml2Type: '', accOrf: '',
+      varTier, varLabel, how, note,
+      ccre, tfbs, ntf, hasCcre: Boolean(ccre), hasTfbs: ntf > 0,
+      teExonInfo: hasTe ? `${g.te_nx}/${g.nx} exons (${g.te_pct}%): ${g.te_sub}` : '', hasTeExon: hasTe || hasPoly,
+      polyTeInfo: g.poly_te || '', hasPolyTe: hasPoly,
+      routesStr: '',
+      globalFreq: null, afr: null, amr: null, eas: null, eur: null, sas: null,
+      tagSnp: '', tagR2: null, hasCnv: false, isArray: false, cnv: null,
+      untagged: false, hasGwas: false, isQuiet: quiet, isActiveL1: false,
+      search: `${g.sym} ${g.ensg} pseudogene ${g.bt} ${btClean} ${g.tr ? 'transcribed pseudogene' : ''} ${band} ${g.c} ${g.te_sub || ''} ${g.te_cls || ''} ${hasTe ? 'te exon te-exon' : ''} ${g.poly_te || ''} ${g.top || ''} ${expandCancerSearch((g.bc || '') + ' ' + (g.top || ''))} ${ccreSearchTerms(ccre)} ${tfbs}`.toLowerCase(),
+      raw: g, kind: 'pseudogene',
+    });
+  });
+
   // 4. Non-canonical & Non-reference ORFs (7,391)
   ncorfs.forEach(x => {
     const isNonref = x.track.startsWith('Aim (a)');
@@ -640,10 +685,10 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     });
   });
 
-  // 5. Other Non-coding Dark Transcripts not already in GENCODE v46 lncRNAs (pseudogenes, etc.)
+  // 5. Other Non-coding Dark Transcripts not already in GENCODE v46 lncRNAs or pseudogenes
   noncoding.forEach(x => {
     const eid = (x.ensg || '').split('.')[0];
-    if (lncEnsgSet.has(eid)) return;
+    if (lncEnsgSet.has(eid) || pgEnsgSet.has(eid)) return;
     const quiet = (x.gtex ?? 99) <= 0.5;
     unified.push({
       uid: `ncg:${x.ensg}`, cat: 'noncoding',
@@ -850,7 +895,7 @@ async function init() {
   updateSortHeaders('donors');
 
   try {
-    const [cytobands, ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas] = await Promise.all([
+    const [cytobands, ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos] = await Promise.all([
       fetchJsonMaybeGz('data/cytobands_hg38.json'),
       fetchJsonMaybeGz('data/ncorfs.json.gz'),
       fetchJsonMaybeGz('data/noncoding_1992.json.gz'),
@@ -867,11 +912,12 @@ async function init() {
       fetchJsonMaybeGz('data/mei_alu_sva.json.gz'),
       fetchJsonMaybeGz('data/mirnas_1918.json.gz'),
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz'),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
     indexCytobands(cytobands);
-    buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas);
+    buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
 
     document.getElementById('load-note').textContent = 'Ready · HPRC + HGSVC3 + ENCODE cCRE / TFBS';
     buildSummaryViews();
@@ -951,7 +997,7 @@ function renderContextCellHtml(r) {
   if (r.ntf > 0) {
     chips.push(`<span class="reg-chip">${r.ntf} TF${r.ntf === 1 ? '' : 's'}</span>`);
   }
-  if (r.kind === 'lncrna' && r.raw.te_nx > 0) {
+  if ((r.kind === 'lncrna' || r.kind === 'pseudogene') && r.raw.te_nx > 0) {
     chips.push(`<span class="reg-chip">${r.raw.te_pct}% TE exon</span>`);
   } else if (r.kind === 'mirna' && r.raw.te_pct > 0) {
     chips.push(`<span class="reg-chip">${r.raw.te_pct}% TE</span>`);
@@ -1004,6 +1050,8 @@ function buildSuggestIndex() {
       items.push({ label: r.name, meta: `miRNA · ${r.band || r.chrom}${r.raw.te_sub ? ' · ' + r.raw.te_sub.split(',')[0] : ''}`, key: `${r.name} ${r.name.replace(/^hsa-/,'')}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
     } else if (r.kind === 'lncrna' && !/^(ENSG|AC0|AC1|AL0|AL1|AL3|AL5|AP0)/.test(r.name)) {
       items.push({ label: r.name, meta: `lncRNA · ${r.raw.te_pct || 0}% TE exon · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+    } else if (r.kind === 'pseudogene' && (r.raw.tr || !/^(ENSG|AC0|AC1|AL0|AL1|AL3|AL5|AP0)/.test(r.name))) {
+      items.push({ label: r.name, meta: `${r.typeLabel} · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
     } else if (r.kind === 'ncorf' && r.raw.cancer) {
       items.push({ label: r.name, meta: `${r.typeLabel} · ${r.raw.aa} aa · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg || ''}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
     }
@@ -1357,7 +1405,7 @@ function runLookup() {
   const bbEl = document.getElementById('batch-breakdown');
   if (bbEl) {
     if (queries.length > 1 && matched.length > 0) {
-      const catNames = { herv: 'HERVs', alu: 'Alu', sva: 'SVA', line1: 'LINE-1', sololtr: 'Solo-LTR', lncrna: 'lncRNA', mirna: 'miRNA', ncorf: 'ncORF', other_te: 'Other TE' };
+      const catNames = { herv: 'HERVs', alu: 'Alu', sva: 'SVA', line1: 'LINE-1', sololtr: 'Solo-LTR', lncrna: 'lncRNA', mirna: 'miRNA', pseudogene: 'Pseudogene', ncorf: 'ncORF', other_te: 'Other TE' };
       const counts = {};
       matched.forEach(m => { counts[m.cat] = (counts[m.cat] || 0) + 1; });
       const pills = Object.entries(counts)
@@ -1503,7 +1551,7 @@ function buildSummaryViews() {
         if (r.cat === 'alu' || r.cat === 'sva') t.aluSva++;
         else if (r.cat === 'herv' || r.cat === 'sololtr') t.hervLtr++;
         else if (r.cat === 'line1') t.line1++;
-        else if (r.cat === 'mirna' || r.cat === 'lncrna') t.rna++;
+        else if (r.cat === 'mirna' || r.cat === 'lncrna' || r.cat === 'pseudogene') t.rna++;
         if (r.hasCcre) t.ccre++;
       });
     }
@@ -1766,7 +1814,8 @@ function exportSlice(kind, fmt) {
   const teCats = new Set(['herv', 'line1', 'alu', 'sva', 'sololtr', 'other_te']);
   if (kind === 'alu_sva') arr = DB.unified.filter(x => x.cat === 'alu' || x.cat === 'sva');
   else if (kind === 'reg_te') arr = DB.unified.filter(x => teCats.has(x.cat) && (x.hasCcre || x.hasTfbs));
-  else if (kind === 'rna_te') arr = DB.unified.filter(x => (x.cat === 'mirna' || x.cat === 'lncrna') && x.hasTeExon);
+  else if (kind === 'rna_te') arr = DB.unified.filter(x => (x.cat === 'mirna' || x.cat === 'lncrna' || x.cat === 'pseudogene') && x.hasTeExon);
+  else if (kind === 'pseudogene') arr = DB.unified.filter(x => x.cat === 'pseudogene');
   else if (kind === 'poly') arr = DB.unified.filter(x => x.cat !== 'teorf' && ['variable', 'divergent', 'nonref'].includes(x.varTier));
   else if (kind === 'herv') arr = DB.unified.filter(x => x.kind === 'hml2');
   else if (kind === 'cnv') arr = DB.unified.filter(x => x.hasCnv);
@@ -2022,18 +2071,20 @@ function renderFrameshiftRoutesTable(rt, pt) {
     ['Gag-Pro-Pol', '−1/−1 frameshift', rt.gag_pro_pol],
   ];
   if (pt === 'Type 1') {
-    rows.push(['Gag-Pro-Pol-Env', 'Frameshift + Δ292 Env frame', rt.gag_pro_pol_env]);
-    rows.push(['Np9', 'Spliced accessory', rt.np9]);
+    rows.push(['Gag-Pro-Pol-Env', 'Frameshift + Δ292 Env frame', rt.gag_pro_pol_env || 0]);
+    rows.push(['Type 1 Env (theoretical)', 'Δ292 Env reading frame · lacks signal peptide', rt.t1_env || 0]);
+    rows.push(['Np9', 'Spliced accessory', rt.np9 || 0]);
   } else if (pt === 'Type 2') {
-    rows.push(['Env', 'Spliced canonical Env', rt.env]);
-    rows.push(['Rec', 'Spliced accessory', rt.rec]);
+    rows.push(['Env', 'Spliced canonical Env', rt.env || 0]);
+    rows.push(['Rec', 'Spliced accessory', rt.rec || 0]);
   } else {
     if (rt.env) rows.push(['Env', 'Spliced Env', rt.env]);
+    if (rt.t1_env) rows.push(['Type 1 Env (theoretical)', 'Δ292 Env reading frame', rt.t1_env]);
     if (rt.rec) rows.push(['Rec', 'Spliced accessory', rt.rec]);
     if (rt.np9) rows.push(['Np9', 'Spliced accessory', rt.np9]);
   }
   const foot = pt === 'Type 1'
-    ? 'Pol has no AUG start codon and requires Gag-Pro-Pol frameshifting. Type 1 Δ292 removes the canonical Env start/signal peptide, so full-length Env translation requires the intact Gag-Pro-Pol-Env route.'
+    ? 'Pol has no AUG start codon and requires Gag-Pro-Pol frameshifting. Type 1 Δ292 deletes the canonical Env signal peptide and Rec exon 1, but retains a theoretical Type 1 Env reading frame (and Gag-Pro-Pol-Env when upstream frameshifts are intact).'
     : 'Pol has no AUG start codon and is translated via Gag-Pro-Pol ribosomal frameshifting. Type 2 retains the canonical Env start/signal peptide and Rec exon 1.';
   return `<div class="sheet-sec"><h4>Canonical translation &amp; frameshift routes · ${n} haplotypes</h4>
     <div class="table-surface"><table>
@@ -2058,87 +2109,198 @@ function renderHml2SchematicSvg(x, pt) {
   const rt = x.routes;
   if (!rt || !rt.n) return '';
   const n = rt.n;
-  const pct = c => Math.round((c / n) * 100);
-  const fillOf = p => p >= 75 ? '#1e3a5f' : (p >= 20 ? '#b45309' : (p > 0 ? '#78716c' : '#e7e5e0'));
-  const txtOf = p => p > 0 ? '#ffffff' : '#57534e';
+  const pct = c => Math.round(((c || 0) / n) * 100);
+  const fillOf = p => p >= 75 ? '#1b4f8a' : (p >= 20 ? '#b45d09' : (p > 0 ? '#5b6b7c' : '#e2e8f0'));
+  const txtOf = p => p > 0 ? '#ffffff' : '#4b5563';
   const pGag = pct(rt.gag), pPro = pct(rt.gag_pro), pPol = pct(rt.gag_pro_pol);
-  const pEnv = pt === 'Type 1' ? pct(rt.gag_pro_pol_env) : pct(rt.env);
-  const envLbl = pt === 'Type 1' ? `Δ292 Env ${pEnv}%` : `Env ${pEnv}%`;
+  const pEnv = pt === 'Type 1' ? pct(rt.t1_env) : pct(rt.env);
+  const pGppe = pct(rt.gag_pro_pol_env);
+  const envLbl = pt === 'Type 1' ? `T1 Env (theor.) ${pEnv}%` : `Env ${pEnv}%`;
   const accLbl = pt === 'Type 1' ? `Np9 ${pct(rt.np9)}%` : `Rec ${pct(rt.rec)}%`;
   return `<div class="svg-card">
-    <svg viewBox="0 0 540 84" width="100%" style="display:block;">
-      <text x="2" y="13" font-size="10" font-weight="600" fill="#57534e">${esc(pt || 'HML-2')} provirus architecture · intactness across ${n} haplotypes</text>
-      <rect x="2" y="24" width="44" height="26" rx="3" fill="#d6d3cc"/><text x="24" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c1917">5' LTR</text>
-      <rect x="50" y="24" width="96" height="26" rx="3" fill="${fillOf(pGag)}"/><text x="98" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
-      <rect x="150" y="24" width="66" height="26" rx="3" fill="${fillOf(pPro)}"/><text x="183" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPro)}">Pro ${pPro}%</text>
-      <rect x="220" y="24" width="140" height="26" rx="3" fill="${fillOf(pPol)}"/><text x="290" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPol)}">Gag-Pro-Pol ${pPol}%</text>
-      <rect x="364" y="24" width="126" height="26" rx="3" fill="${fillOf(pEnv)}"/><text x="427" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pEnv)}">${esc(envLbl)}</text>
-      <rect x="494" y="24" width="44" height="26" rx="3" fill="#d6d3cc"/><text x="516" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c1917">3' LTR</text>
-      ${pt === 'Type 1' ? `<rect x="364" y="22" width="12" height="30" rx="1" fill="#faf9f7" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="2,1"/><text x="370" y="64" text-anchor="middle" font-size="8.5" fill="#b91c1c">Δ292</text>` : ''}
-      <path d="M 380 54 Q 445 74 494 54" fill="none" stroke="#1e3a5f" stroke-width="1.4" stroke-dasharray="3,2"/>
-      <text x="445" y="79" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e3a5f">${esc(accLbl)} (spliced)</text>
-      <text x="148" y="64" text-anchor="middle" font-size="8.5" fill="#78716c">−1 fs</text>
-      <text x="218" y="64" text-anchor="middle" font-size="8.5" fill="#78716c">−1 fs</text>
+    <svg viewBox="0 0 540 90" width="100%" style="display:block;">
+      <text x="2" y="13" font-size="10" font-weight="600" fill="#4b5563">${esc(pt || 'HML-2')} provirus architecture · intactness across ${n} haplotypes</text>
+      <rect x="2" y="23" width="44" height="25" rx="1" fill="#d4dde7"/><text x="24" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1b2430">5' LTR</text>
+      <rect x="49" y="23" width="95" height="25" rx="1" fill="${fillOf(pGag)}"/><text x="96" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
+      <rect x="147" y="23" width="64" height="25" rx="1" fill="${fillOf(pPro)}"/><text x="179" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPro)}">Pro ${pPro}%</text>
+      <rect x="214" y="23" width="136" height="25" rx="1" fill="${fillOf(pPol)}"/><text x="282" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPol)}">Gag-Pro-Pol ${pPol}%</text>
+      <rect x="353" y="23" width="138" height="25" rx="1" fill="${fillOf(pEnv)}"/><text x="425" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${txtOf(pEnv)}">${esc(envLbl)}</text>
+      <rect x="494" y="23" width="44" height="25" rx="1" fill="#d4dde7"/><text x="516" y="39" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1b2430">3' LTR</text>
+      ${pt === 'Type 1' ? `<rect x="353" y="21" width="11" height="29" rx="1" fill="#ffffff" stroke="#b42318" stroke-width="1.2" stroke-dasharray="2,1"/><text x="358" y="61" text-anchor="middle" font-size="8.5" fill="#b42318">Δ292</text>` : ''}
+      ${pt === 'Type 1' && pGppe > 0 ? `<text x="265" y="79" text-anchor="middle" font-size="8.5" fill="#4b5563">Gag-Pro-Pol-Env route: ${pGppe}%</text>` : ''}
+      <path d="M 374 52 Q 438 72 494 52" fill="none" stroke="#1b4f8a" stroke-width="1.2" stroke-dasharray="3,2"/>
+      <text x="442" y="79" text-anchor="middle" font-size="9" font-weight="600" fill="#1b4f8a">${esc(accLbl)} (spliced)</text>
+      <text x="145" y="61" text-anchor="middle" font-size="8.5" fill="#667085">−1 fs</text>
+      <text x="212" y="61" text-anchor="middle" font-size="8.5" fill="#667085">−1 fs</text>
     </svg></div>`;
 }
 
 function renderRnaTeBarSvg(r) {
   const pct = r.raw?.te_pct || 0;
-  const lbl = r.kind === 'lncrna' ? `${r.raw.te_nx}/${r.raw.nx} exons overlap TEs · ${pct}% of spliced length` : `${pct}% of miRNA hairpin derived from TEs`;
+  const lbl = (r.kind === 'lncrna' || r.kind === 'pseudogene') ? `${r.raw.te_nx}/${r.raw.nx} exons overlap TEs · ${pct}% of spliced length` : `${pct}% of miRNA hairpin derived from TEs`;
   const wTe = Math.max(0, Math.min(100, pct)) * 5.2;
   return `<div class="svg-card">
-    <svg viewBox="0 0 540 50" width="100%" style="display:block;">
-      <text x="10" y="14" font-size="10" font-weight="600" fill="#57534e">${esc(lbl)}</text>
-      <rect x="10" y="22" width="520" height="16" rx="4" fill="#e7e5e0"/>
-      <rect x="10" y="22" width="${wTe.toFixed(1)}" height="16" rx="4" fill="${r.hasPolyTe ? '#b45309' : '#1e3a5f'}"/>
-      <text x="18" y="34" font-size="9.5" font-weight="600" fill="${pct >= 18 ? '#ffffff' : '#1c1917'}">${pct > 0 ? esc((r.raw.te_cls || 'TE') + ' · ' + pct + '%') : '0% TE overlap'}</text>
+    <svg viewBox="0 0 540 48" width="100%" style="display:block;">
+      <text x="10" y="13" font-size="10" font-weight="600" fill="#4b5563">${esc(lbl)}</text>
+      <rect x="10" y="21" width="520" height="15" rx="1" fill="#e2e8f0"/>
+      <rect x="10" y="21" width="${wTe.toFixed(1)}" height="15" rx="1" fill="${r.hasPolyTe ? '#a15500' : '#1b4f8a'}"/>
+      <text x="16" y="32" font-size="9.5" font-weight="600" fill="${pct >= 18 ? '#ffffff' : '#1b2430'}">${pct > 0 ? esc((r.raw.te_cls || 'TE') + ' · ' + pct + '%') : '0% TE overlap'}</text>
     </svg></div>`;
 }
 
-function renderLocalLocusTrackSvg(r, near) {
-  if (!r.chrom || !r.chrom.startsWith('chr') || !r.start || !near.length) return '';
-  const center = Math.round((r.start + (r.end || r.start)) / 2);
-  const half = 50000;
-  const xOf = pos => 24 + ((pos - (center - half)) / (2 * half)) * 492;
-  const items = near.slice(0, 8).map((n, i) => {
-    const cx = Math.max(26, Math.min(514, xOf((n.start + (n.end || n.start)) / 2)));
-    const y = i % 2 === 0 ? 22 : 52;
-    const fill = n.hasCcre ? '#ea580c' : (n.cat === 'lncrna' || n.cat === 'mirna' ? '#15803d' : '#78716c');
+// Interactive zoomable & pannable local genomic neighborhood track
+let LOCUS_VIEW = { uid: '', chrom: '', origCenter: 0, center: 0, half: 50000 };
+
+function fmtWindowBp(half) {
+  if (half >= 1000000) return `±${(half / 1000000).toFixed(1)} Mb`;
+  return `±${Math.round(half / 1000)} kb`;
+}
+
+function zoomLocusTrack(factor) {
+  if (!LOCUS_VIEW.uid) return;
+  LOCUS_VIEW.half = Math.max(2000, Math.min(1000000, Math.round(LOCUS_VIEW.half * factor)));
+  renderLocalLocusTrackInto();
+}
+
+function resetLocusTrack() {
+  if (!LOCUS_VIEW.uid) return;
+  LOCUS_VIEW.center = LOCUS_VIEW.origCenter;
+  LOCUS_VIEW.half = 50000;
+  renderLocalLocusTrackInto();
+}
+
+function renderLocalLocusTrackInto() {
+  const r = DB.byUid[LOCUS_VIEW.uid];
+  const host = document.getElementById('locus-track-svg-host');
+  const lbl = document.getElementById('locus-win-lbl');
+  const listEl = document.getElementById('locus-near-list');
+  if (!r || !host) return;
+
+  const { center, half } = LOCUS_VIEW;
+  const winStart = Math.max(0, center - half);
+  const winEnd = center + half;
+  const nearAll = DB.unified
+    .filter(x => x.uid !== r.uid && x.cat !== 'teorf' && x.chrom === r.chrom && x.start > 0 && x.end >= winStart && x.start <= winEnd)
+    .sort((a, b) => Math.abs((a.start + (a.end || a.start)) / 2 - center) - Math.abs((b.start + (b.end || b.start)) / 2 - center));
+
+  if (lbl) lbl.textContent = `${fmtWindowBp(half)} · ${nearAll.length} element${nearAll.length === 1 ? '' : 's'} in view`;
+
+  const xOf = pos => 24 + ((pos - winStart) / Math.max(1, winEnd - winStart)) * 492;
+  const qS = xOf(r.start);
+  const qE = xOf(Math.max(r.end || r.start + 1, r.start + 1));
+  const qW = Math.max(6, qE - qS);
+  const qX = Math.max(24, Math.min(510, qS));
+
+  // Grid ticks
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const x = 24 + f * 492;
+    const bp = winStart + f * (winEnd - winStart);
+    const txt = half < 15000 ? `${(bp / 1e6).toFixed(4)} Mb` : `${(bp / 1e6).toFixed(2)} Mb`;
+    const anc = f === 0 ? 'start' : (f === 1 ? 'end' : 'middle');
+    return `<line x1="${x.toFixed(1)}" y1="26" x2="${x.toFixed(1)}" y2="66" stroke="#edf1f5" stroke-width="1"/>
+      <line x1="${x.toFixed(1)}" y1="44" x2="${x.toFixed(1)}" y2="49" stroke="#9aa5b4" stroke-width="1"/>
+      <text x="${x.toFixed(1)}" y="84" text-anchor="${anc}" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#667085">${txt}</text>`;
+  }).join('');
+
+  // De-collide up to 14 labels across top/bottom lanes
+  const plotted = nearAll.slice(0, 14);
+  const usedTop = [];
+  const usedBot = [];
+  const items = plotted.map(n => {
+    const mid = (n.start + (n.end || n.start)) / 2;
+    const cx = Math.max(26, Math.min(514, xOf(mid)));
+    const fill = n.hasCcre ? '#dc6803' : (n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' ? '#1b7340' : '#667085');
+    const canTop = usedTop.every(ux => Math.abs(ux - cx) >= 64);
+    const canBot = usedBot.every(ux => Math.abs(ux - cx) >= 64);
+    let labelSvg = '';
+    if (canTop) {
+      usedTop.push(cx);
+      labelSvg = `<line x1="${cx.toFixed(1)}" y1="24" x2="${cx.toFixed(1)}" y2="44" stroke="${fill}" stroke-width="1"/>
+        <text x="${cx.toFixed(1)}" y="18" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#1b2430">${esc(trimText(n.name, 13))}</text>`;
+    } else if (canBot) {
+      usedBot.push(cx);
+      labelSvg = `<line x1="${cx.toFixed(1)}" y1="48" x2="${cx.toFixed(1)}" y2="63" stroke="${fill}" stroke-width="1"/>
+        <text x="${cx.toFixed(1)}" y="73" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#1b2430">${esc(trimText(n.name, 13))}</text>`;
+    }
     return `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
-      <line x1="${cx.toFixed(1)}" y1="${y}" x2="${cx.toFixed(1)}" y2="38" stroke="${fill}" stroke-width="1"/>
-      <circle cx="${cx.toFixed(1)}" cy="38" r="4" fill="${fill}"/>
-      <text x="${cx.toFixed(1)}" y="${y === 22 ? 15 : 65}" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#57534e">${esc(trimText(n.name, 14))}</text>
+      <title>${esc(n.name)} · ${esc(n.typeLabel)} · ${esc(n.varLabel)}</title>
+      ${labelSvg}
+      <rect x="${(cx - 3.5).toFixed(1)}" y="41" width="7" height="7" rx="1" fill="${fill}"/>
     </g>`;
   }).join('');
-  return `<div class="svg-card">
-    <svg viewBox="0 0 540 82" width="100%" style="display:block;">
-      <line x1="24" y1="38" x2="516" y2="38" stroke="#d6d3cc" stroke-width="2"/>
-      <text x="24" y="79" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#78716c">${esc(r.chrom)}:${((center - half) / 1e6).toFixed(2)} Mb</text>
-      <text x="270" y="79" text-anchor="middle" font-size="8.5" font-weight="600" font-family="IBM Plex Mono,monospace" fill="#1e3a5f">Queried locus</text>
-      <text x="516" y="79" text-anchor="end" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#78716c">${((center + half) / 1e6).toFixed(2)} Mb</text>
-      ${items}
-      <rect x="264" y="31" width="12" height="14" rx="2" fill="#1e3a5f"/>
-    </svg></div>`;
+
+  host.innerHTML = `<svg id="locus-track-svg" viewBox="0 0 540 92" width="100%" style="display:block;cursor:grab;user-select:none;">
+    ${ticks}
+    <line x1="24" y1="45" x2="516" y2="45" stroke="#c2cbd5" stroke-width="1.5"/>
+    ${items}
+    <rect x="${qX.toFixed(1)}" y="37" width="${Math.min(qW, 516 - qX).toFixed(1)}" height="15" rx="1" fill="#1b4f8a"><title>${esc(r.name)} (current locus)</title></rect>
+  </svg>`;
+
+  if (listEl) {
+    const shown = nearAll.slice(0, 8);
+    listEl.innerHTML = shown.length
+      ? shown.map(n => {
+          const kb = Math.round((n.start - r.start) / 1000);
+          const distLbl = kb === 0 ? 'overlapping' : `${kb > 0 ? '+' : ''}${kb} kb`;
+          return `<button class="near-item" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
+            <span><strong class="mono">${esc(n.name)}</strong> <span class="note-line">· ${esc(n.typeLabel)} · ${esc(n.varLabel)}</span></span>
+            <span class="mono note-line" style="white-space:nowrap;">${distLbl}</span>
+          </button>`;
+        }).join('')
+      : `<div class="note-line">No other elements in ${fmtWindowBp(half)}. Scroll out to widen the window.</div>`;
+  }
+}
+
+function initLocusTrackControls() {
+  const card = document.getElementById('locus-track-card');
+  if (!card || card._bound) return;
+  card._bound = true;
+  card.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 0.72 : 1.38;
+    zoomLocusTrack(factor);
+  }, { passive: false });
+
+  let dragStartX = null;
+  let dragStartCenter = 0;
+  card.addEventListener('mousedown', e => {
+    if (e.target.closest('button, g')) return;
+    dragStartX = e.clientX;
+    dragStartCenter = LOCUS_VIEW.center;
+  });
+  window.addEventListener('mousemove', e => {
+    if (dragStartX === null) return;
+    const rect = card.getBoundingClientRect();
+    const dxFrac = (e.clientX - dragStartX) / Math.max(200, rect.width);
+    LOCUS_VIEW.center = Math.max(0, Math.round(dragStartCenter - dxFrac * (2 * LOCUS_VIEW.half)));
+    renderLocalLocusTrackInto();
+  });
+  window.addEventListener('mouseup', () => { dragStartX = null; });
 }
 
 function renderNearbyHtml(r) {
   if (!r.chrom || !r.chrom.startsWith('chr') || !r.start) return '';
-  const win = 50000;
-  const near = DB.unified
-    .filter(x => x.uid !== r.uid && x.cat !== 'teorf' && x.chrom === r.chrom && x.start > 0 && Math.abs(x.start - r.start) <= win)
-    .sort((a, b) => Math.abs(a.start - r.start) - Math.abs(b.start - r.start))
-    .slice(0, 6);
-  if (!near.length) return '';
-  return `<div class="sheet-sec"><h4>Local genomic neighborhood &plusmn;50 kb</h4>
-    ${renderLocalLocusTrackSvg(r, near)}
-    <div class="near-list">${near.map(n => {
-      const kb = Math.round((n.start - r.start) / 1000);
-      const distLbl = kb === 0 ? 'overlapping' : `${kb > 0 ? '+' : ''}${kb} kb`;
-      return `<button class="near-item" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
-        <span><strong class="mono">${esc(n.name)}</strong> <span class="note-line">· ${esc(n.typeLabel)} · ${esc(n.varLabel)}</span></span>
-        <span class="mono note-line" style="white-space:nowrap;">${distLbl}</span>
-      </button>`;
-    }).join('')}</div></div>`;
+  const center = Math.round((r.start + (r.end || r.start)) / 2);
+  LOCUS_VIEW = { uid: r.uid, chrom: r.chrom, origCenter: center, center, half: 50000 };
+  return `<div class="sheet-sec">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+      <h4 style="margin:0;border:none;padding:0;">Local genomic neighborhood · ${esc(r.chrom)}</h4>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <span id="locus-win-lbl" class="note-line mono">±50 kb</span>
+        <button class="btn btn-sm" style="padding:1px 7px;" onclick="zoomLocusTrack(0.5)" title="Zoom in">+</button>
+        <button class="btn btn-sm" style="padding:1px 7px;" onclick="zoomLocusTrack(2)" title="Zoom out">&minus;</button>
+        <button class="btn btn-sm" style="padding:1px 7px;" onclick="resetLocusTrack()" title="Reset window">Reset</button>
+      </div>
+    </div>
+    <div id="locus-track-card" class="svg-card" title="Scroll wheel to zoom · drag to pan">
+      <div id="locus-track-svg-host"></div>
+      <div class="note-line" style="font-size:11px;margin-top:4px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>Navy = current · Orange = ENCODE cCRE · Green = lncRNA/miRNA · Gray = TE</span>
+        <span>Scroll to zoom · drag to pan</span>
+      </div>
+    </div>
+    <div id="locus-near-list" class="near-list"></div>
+  </div>`;
 }
 
 function openRecordSheet(r) {
@@ -2180,9 +2342,10 @@ function openRecordSheet(r) {
     body += `<div class="sheet-sec"><h4>Hairpin DNA sequence</h4>
       <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 hairpin DNA (.fna)</button>
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
-  } else if (r.kind === 'lncrna') {
+  } else if (r.kind === 'lncrna' || r.kind === 'pseudogene') {
     body += `<dl class="kv">
       <dt>Origin / Source</dt><dd>${esc(r.origin)}</dd>
+      <dt>Biotype</dt><dd>${esc(r.typeLabel)}</dd>
       <dt>Ensembl ID</dt><dd class="mono">${esc(x.ensg)}</dd>
       <dt>GRCh38 coords</dt><dd class="mono">${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()} ${esc(x.st || '.')}${r.band ? ' · ' + esc(r.band) : ''}</dd>
       <dt>Exon structure</dt><dd>${x.nx} merged exon${x.nx === 1 ? '' : 's'} · ${x.exbp.toLocaleString()} exonic bp</dd>
@@ -2403,6 +2566,10 @@ function openRecordSheet(r) {
   body += `<div style="display:flex;gap:8px;flex-wrap:wrap;">${linkRow.join('')}</div>`;
 
   openSheet(r.name, `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''} · ${r.subId}`, body);
+  if (r.chrom && r.chrom.startsWith('chr') && r.start > 0) {
+    renderLocalLocusTrackInto();
+    initLocusTrackControls();
+  }
 }
 
 function exportCurrentSheetRecord() {

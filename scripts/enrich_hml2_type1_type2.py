@@ -181,6 +181,7 @@ def main():
                 if g_ok and p_ok: cat_routes[loc]['gag_pro'] += 1
                 if g_ok and p_ok and po_ok: cat_routes[loc]['gag_pro_pol'] += 1
                 if pt == 'type1' and g_ok and p_ok and po_ok and e_ok: cat_routes[loc]['gag_pro_pol_env'] += 1
+                if pt == 'type1' and e_ok: cat_routes[loc]['t1_env'] += 1
                 if pt == 'type2' and e_ok: cat_routes[loc]['env'] += 1
                 if row.get('rec') in ok_states: cat_routes[loc]['rec'] += 1
                 if row.get('np9') in ok_states: cat_routes[loc]['np9'] += 1
@@ -203,6 +204,7 @@ def main():
             routes_map[loc] = {
                 'n': n, 'gag': g, 'gag_pro': gp, 'gag_pro_pol': gpp,
                 'gag_pro_pol_env': gppe,
+                't1_env': env_c if pt == 'type1' else 0,
                 'env': env_c if pt == 'type2' else 0,
                 'rec': acc_c if pt == 'type2' else 0,
                 'np9': acc_c if pt == 'type1' else 0,
@@ -211,7 +213,7 @@ def main():
         if loc not in routes_map and cr['n'] > 0:
             routes_map[loc] = {
                 'n': cr['n'], 'gag': cr['gag'], 'gag_pro': cr['gag_pro'], 'gag_pro_pol': cr['gag_pro_pol'],
-                'gag_pro_pol_env': cr['gag_pro_pol_env'], 'env': cr['env'], 'rec': cr['rec'], 'np9': cr['np9'],
+                'gag_pro_pol_env': cr['gag_pro_pol_env'], 't1_env': cr['t1_env'], 'env': cr['env'], 'rec': cr['rec'], 'np9': cr['np9'],
             }
 
     orfs_by_lid = defaultdict(list)
