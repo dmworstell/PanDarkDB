@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.6" />
-  <link rel="stylesheet" href="css/style.css?v=4.7" />
+  <link rel="stylesheet" href="css/style.css?v=4.8" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -173,6 +173,8 @@
               <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-feat-all" onchange="toggleFacetGroup('.b-feat-box', this.checked)" /> All</label>
             </summary>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="provirus" onchange="onFacetChange()" /> Proviruses / coding TEs</span><span class="facet-cnt" id="cnt-feat-provirus"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="fire" onchange="onFacetChange()" /> Fiber-seq FIRE open (HPRC)</span><span class="facet-cnt" id="cnt-feat-fire"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hsca" onchange="onFacetChange()" /> Haplotype-selective FIRE (HSCA)</span><span class="facet-cnt" id="cnt-feat-hsca"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="ccre" onchange="onFacetChange()" /> Enhancer / Promoter</span><span class="facet-cnt" id="cnt-feat-ccre"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="onFacetChange()" /> TF binding site</span><span class="facet-cnt" id="cnt-feat-tfbs"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="onFacetChange()" /> Overlaps TE exon</span><span class="facet-cnt" id="cnt-feat-te_exon"></span></label>
@@ -204,13 +206,14 @@
               <div>
                 <h1 id="portal-title">Human Dark-Genome Pangenome Catalog</h1>
                 <div class="ctx-meta">
-                  <span id="load-note">Pre-alpha build &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 + HGSVC3 + ENCODE v3 &middot; Coffin Lab, Tufts</span>
+                  <span id="load-note">Pre-alpha build &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 + Fiber-seq FIRE + HGSVC3 + ENCODE v3 &middot; Coffin Lab, Tufts</span>
                   <span class="sep-dot">&middot;</span>
                   <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button></span>
                   <details class="inline-menu" id="examples-menu">
                     <summary>More examples &#9662;</summary>
                     <div class="inline-menu-pop">
                       <button type="button" onclick="loadExampleSet('hml2_1q22');closeInlineMenus()">HML-2 1q22 (single locus)</button>
+                      <button type="button" onclick="loadExampleSet('fiberseq_open');closeInlineMenus()">HPRC Fiber-seq FIRE open HERVs</button>
                       <button type="button" onclick="loadExampleSet('arrays');closeInlineMenus()">HML-2 tandem arrays (CNV)</button>
                       <button type="button" onclick="loadExampleSet('alu_sva_reg');closeInlineMenus()">Alu / SVA enhancers</button>
                       <button type="button" onclick="loadExampleSet('rna_te');closeInlineMenus()">TE-exon lncRNAs &amp; miRNAs</button>
@@ -238,6 +241,7 @@
                     <option value="var:1">Default / variability</option>
                     <option value="partial:-1">Partially intact proviruses first</option>
                     <option value="intact:-1">Most intact ORFs first</option>
+                    <option value="fire:-1">Highest Fiber-seq FIRE chromatin</option>
                     <option value="freq:-1">Highest population frequency</option>
                     <option value="fst:-1">Most ancestry-divergent (Fst)</option>
                     <option value="chr:1">Genomic order (chr1 &rarr; Y)</option>
@@ -300,6 +304,7 @@
               <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic</button>
               <button class="chip-btn" data-lf="ccre" onclick="setLookupSubFilter('ccre')">Enhancer / Promoter</button>
               <button class="chip-btn" data-lf="tfbs" onclick="setLookupSubFilter('tfbs')">TF binding site</button>
+              <button class="chip-btn" data-lf="fire" onclick="setLookupSubFilter('fire')">Fiber-seq FIRE</button>
               <button class="chip-btn" data-lf="te_exon" onclick="setLookupSubFilter('te_exon')">Overlaps TE exon</button>
               <button class="chip-btn" data-lf="cnv" onclick="setLookupSubFilter('cnv')">Tandem array / CNV</button>
               <button class="chip-btn" data-lf="nonref" onclick="setLookupSubFilter('nonref')">Absent vs. GRCh38</button>
@@ -640,6 +645,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.7"></script>
+  <script src="js/app.js?v=4.8"></script>
 </body>
 </html>

@@ -36,8 +36,27 @@ const SORT_STATE = {
 
 // Sort indicators are rendered via CSS triangles on .sort-ico (.sort-asc / .sort-desc)
 
+const FIBER_HUB_URL = 'https://fiberseq.github.io/UCSC-Fiber-seq-hub/hub.txt';
+const FIBER_LINEAGES = [
+  ['H1', 'H1 hESC', 'Embryonic stem cell', 'fireCompendium_H1_PM00010_peaks'],
+  ['GM12878', 'GM12878 LCL', 'Lymphoblastoid B-cell', 'fireCompendium_GM12878_PM00001_peaks'],
+  ['HepG2', 'HepG2 Liver', 'Hepatocellular / liver', 'fireCompendium_HepG2_PM00005_peaks'],
+  ['HCT116', 'HCT116 Colon', 'Colorectal carcinoma', 'fireCompendium_HCT116_PS01314_peaks'],
+  ['Panc1', 'Panc1 Pancreas', 'Pancreatic ductal', 'fireCompendium_Panc1_PM00006_peaks'],
+  ['A549', 'A549 Lung', 'Lung adenocarcinoma', 'fireCompendium_A549_PS01302_peaks'],
+  ['MCF-7', 'MCF-7 Breast', 'Breast adenocarcinoma', 'fireCompendium_MCF_7_PS01305_peaks'],
+  ['K562', 'K562 Myeloid', 'Erythroleukemia', 'fireCompendium_K562_PM00004_peaks'],
+  ['Jurkat', 'Jurkat T-cell', 'T-lymphocyte', 'fireCompendium_Jurkat_PM00009_peaks'],
+];
+const FIBER_LINEAGE_CACHE = new Map();
+const RNA_TE_RMSK_CACHE = new Map();
+
 const EXAMPLE_SETS = {
   hml2_1q22: { mode: 'single', text: 'HML-2 1q22' },
+  fiberseq_open: {
+    mode: 'batch',
+    text: 'HML-2_3q12.3\nHML-2_22q11.23\nHML-2_8p23.1c\nHML-2_14q11.2\nHML-2_4p16.3b\nHML-2_1q22\nHML-2_1p31.1a',
+  },
   arrays: {
     mode: 'batch',
     text: 'HML-2_7p22.1\nHML-2_1p31.1b\nHML-2_21p13\nHML-2_15p13a\nHML-2_12q24.33\nHML-2_13p13',
@@ -1269,6 +1288,16 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     r.structTier = structTier;
     r.hasInternal = structTier === 'internal';
 
+    // Attach precomputed HPRC Release 2 Fiber-seq FIRE chromatin & PacBio 5mC data
+    const fObj = (DB.fireByUid && DB.fireByUid[r.uid]) || null;
+    r.fire = fObj;
+    r.hasFire = Boolean(fObj && ((fObj.nh || 0) > 0 || (fObj.h2 && fObj.h2[7] > 0)));
+    r.hasHsca = Boolean(fObj && (fObj.hsca || 0) > 0);
+    r.hasMc5 = Boolean(fObj && fObj.mc5);
+    r.fireScore = fObj
+      ? ((fObj.nh || 0) * 100 + (fObj.pa || 0) + (fObj.h2 ? fObj.h2[2] * 2 : 0) + (fObj.hsca || 0) * 40)
+      : -1;
+
     // Track exact intact viral/TE ORFs (>=1% of haplotypes) for left-rail ORF filtering & composition breakdown
     const intactOrfs = new Set();
     const mapOrfKey = (ft, isL1Rec) => {
@@ -1334,6 +1363,9 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     if (isProvirus) r.search += ' provirus';
     if (r.hasInternal) r.search += ' internal has_internal internal_region provirus';
     if (r.structTier === 'solo_ltr') r.search += ' solo_ltr solo-ltr';
+    if (r.hasFire) r.search += ' fire fiberseq fiber-seq open_chromatin chromatin';
+    if (r.hasHsca) r.search += ' hsca haplotype_selective allele_specific';
+    if (r.hasMc5) r.search += ' 5mc methylation';
     if (intactOrfs.size) r.search += ' ' + [...intactOrfs].map(k => `intact_${k}`).join(' ');
     DB.byUid[r.uid] = r;
   });
@@ -1351,7 +1383,7 @@ async function init() {
   updateSortHeaders('donors');
 
   try {
-    const [cytobands, ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv] = await Promise.all([
+    const [cytobands, ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire] = await Promise.all([
       fetchJsonMaybeGz('data/cytobands_hg38.json'),
       fetchJsonMaybeGz('data/ncorfs.json.gz'),
       fetchJsonMaybeGz('data/noncoding_1992.json.gz'),
@@ -1370,14 +1402,18 @@ async function init() {
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/pseudogenes_te.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.6.2'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?v=4.8').catch(() => ({ _meta: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
     DB.hapDiv = hapDiv;
+    DB.fireMeta = fiberFire?._meta || {};
+    DB.fireByUid = fiberFire?.loci || {};
     indexCytobands(cytobands);
     buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
 
-    document.getElementById('load-note').textContent = `Pre-alpha build · GRCh38 / T2T-CHM13 · ${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC Rel. 2–3 + HGSVC3 + ENCODE v3 · Coffin Lab, Tufts (2026)`;
+    const nFire = DB.fireMeta.loci_with_fire_peaks || 0;
+    document.getElementById('load-note').textContent = `Pre-alpha build · GRCh38 / T2T-CHM13 · ${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC Rel. 2–3 + Fiber-seq FIRE${nFire ? ' (' + nFire.toLocaleString() + ' open)' : ''} + HGSVC3 + ENCODE v3 · Coffin Lab, Tufts (2026)`;
     populateFacetCounts();
     syncAllMasterCheckboxes();
     buildSummaryViews();
@@ -1450,6 +1486,10 @@ function renderAncSpark(r) {
 
 function renderContextCellHtml(r) {
   const topBits = [];
+  if (r.fire && (r.fire.nh > 0 || (r.fire.h2 && r.fire.h2[2] > 0))) {
+    const fPct = r.fire.nh > 0 ? Math.round(r.fire.pa) : r.fire.h2[2].toFixed(0);
+    topBits.push(`<span class="ccre-item" title="HPRC Rel. 2 Fiber-seq FIRE single-molecule open chromatin"><span class="ccre-dot ccre-fire"></span>FIRE ${fPct}%</span>`);
+  }
   if (r.ccre) {
     r.ccre.split(',').slice(0, 2).forEach(t => {
       const tok = t.trim();
@@ -1457,6 +1497,12 @@ function renderContextCellHtml(r) {
     });
   }
   const subBits = [];
+  if (r.fire && r.fire.nh > 0) {
+    const hTot = DB.fireMeta?.total_haps || '';
+    subBits.push(`${r.fire.nh}${hTot ? '/' + hTot : ''} FIRE haps${r.fire.hsca ? ' · HSCA (' + r.fire.hsca + ')' : ''}`);
+  } else if (r.fire && r.fire.h2) {
+    subBits.push(`${r.fire.h2[7].toFixed(0)}% haps ≥10% open (${r.fire.h2[0]} donors)`);
+  }
   if (r.ntf > 0) {
     const tfPreview = (r.tfbs || '').split(',').slice(0, 3).join(', ');
     subBits.push(`${r.ntf} TF${r.ntf === 1 ? '' : 's'}${tfPreview ? ' · ' + tfPreview : ''}`);
@@ -1952,6 +1998,7 @@ function applyLookupSubFilter() {
   else if (lookupSubFilter === 'poly') arr = arr.filter(x => ['variable', 'divergent', 'nonref'].includes(x.varTier));
   else if (lookupSubFilter === 'ccre') arr = arr.filter(x => x.hasCcre);
   else if (lookupSubFilter === 'tfbs') arr = arr.filter(x => x.hasTfbs);
+  else if (lookupSubFilter === 'fire') arr = arr.filter(x => x.hasFire);
   else if (lookupSubFilter === 'te_exon') arr = arr.filter(x => x.hasTeExon);
   else if (lookupSubFilter === 'cnv') arr = arr.filter(x => x.hasCnv);
   else if (lookupSubFilter === 'nonref') arr = arr.filter(x => x.varTier === 'nonref');
@@ -2154,6 +2201,8 @@ function sortRecords(arr, st) {
       cmp = ((a.partialScore ?? -1) - (b.partialScore ?? -1)) || ((a.codingScore ?? -1) - (b.codingScore ?? -1)) || b.name.localeCompare(a.name);
     } else if (col === 'intact') {
       cmp = ((a.codingScore ?? -1) - (b.codingScore ?? -1)) || ((a.isProvirus ? 1 : 0) - (b.isProvirus ? 1 : 0)) || b.name.localeCompare(a.name);
+    } else if (col === 'fire') {
+      cmp = ((a.fireScore ?? -1) - (b.fireScore ?? -1)) || ((a.ntf || 0) - (b.ntf || 0)) || b.name.localeCompare(a.name);
     } else if (col === 'freq') {
       cmp = ((a.globalFreq ?? -1) - (b.globalFreq ?? -1)) || b.name.localeCompare(a.name);
     } else if (col === 'fst') {
@@ -2421,7 +2470,7 @@ function computeFacetCounts(arr) {
   const structs = { internal: 0, solo_ltr: 0, empty_site: 0, non_ltr: 0, non_te: 0 };
   const codes = { full: 0, partial: 0, disrupted: 0, noncoding: 0 };
   const orfs = { gag: 0, pro: 0, pol: 0, env: 0, acc: 0, orf1p: 0, orf2p: 0 };
-  const feats = { provirus: 0, ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
+  const feats = { provirus: 0, fire: 0, hsca: 0, ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
   arr.forEach(r => {
     cats[r.cat] = (cats[r.cat] || 0) + 1;
     if (r.cat === 'teorf') return;
@@ -2432,6 +2481,8 @@ function computeFacetCounts(arr) {
       r.intactOrfs.forEach(k => { if (orfs[k] != null) orfs[k]++; });
     }
     if (r.isProvirus) feats.provirus++;
+    if (r.hasFire) feats.fire++;
+    if (r.hasHsca) feats.hsca++;
     if (r.hasCcre) feats.ccre++;
     if (r.hasTfbs) feats.tfbs++;
     if (r.hasTeExon) feats.te_exon++;
@@ -2646,6 +2697,8 @@ function renderBrowse() {
     if (featSet.size) {
       let ok = false;
       if (featSet.has('provirus') && r.isProvirus) ok = true;
+      if (featSet.has('fire') && r.hasFire) ok = true;
+      if (featSet.has('hsca') && r.hasHsca) ok = true;
       if (featSet.has('ccre') && r.hasCcre) ok = true;
       if (featSet.has('tfbs') && r.hasTfbs) ok = true;
       if (featSet.has('te_exon') && r.hasTeExon) ok = true;
@@ -2708,7 +2761,7 @@ function buildUnifiedExportRows(arr) {
     'element_type', 'hml2_subtype', 'canonical_frameshift_routes', 'variability_class', 'how_it_varies',
     'global_freq_pct', 'afr_pct', 'amr_pct', 'eas_pct', 'eur_pct', 'sas_pct',
     'highest_ancestry', 'lowest_ancestry', 'max_ancestry_diff_or_fst',
-    'encode_ccre', 'encode_tfbs_top', 'encode_tfbs_count', 'te_exon_overlap', 'polymorphic_te_overlap',
+    'encode_ccre', 'encode_tfbs_top', 'encode_tfbs_count', 'fiberseq_fire_haps', 'fiberseq_pooled_act_pct', 'fiberseq_hsca_donors', 'pacbio_5mc_flank_delta_pct', 'te_exon_overlap', 'polymorphic_te_overlap',
     'multicopy_haps', 'max_copies_per_hap', 'array_cn_distribution', 'structural_spectrum',
     'short_read_tag_snp', 'tag_r2', 'ensembl_id', 'transcript_id', 'uniprot_ref',
     'origin_provenance', 'gwas_or_context', 'ucsc_hg38_url',
@@ -2724,7 +2777,7 @@ function buildUnifiedExportRows(arr) {
       r.typeLabel, r.hml2Type || '', r.routesStr || '', r.varLabel, r.how,
       fmtPct(r.globalFreq), fmtPct(r.afr), fmtPct(r.amr), fmtPct(r.eas), fmtPct(r.eur), fmtPct(r.sas),
       ext.hi, ext.lo, r.divScore ? r.divScore.toFixed(3) : '',
-      r.ccre || '', r.tfbs || '', r.ntf || '', r.teExonInfo || '', r.polyTeInfo || '',
+      r.ccre || '', r.tfbs || '', r.ntf || '', r.fire?.nh ?? '', r.fire?.pa ?? (r.fire?.h2 ? r.fire.h2[2] : ''), r.fire?.hsca ?? '', r.fire?.mc5 ? r.fire.mc5[0] : '', r.teExonInfo || '', r.polyTeInfo || '',
       cnv ? cnv.mc : '', cnv ? cnv.max_cp : '', distStr, cnv ? cnv.obs : '',
       r.tagSnp || '', r.tagR2 != null ? Number(r.tagR2).toFixed(2) : '',
       r.ensg || '', r.tx || '', r.uniprot || '', r.origin || '', r.note || '', ucsc,
@@ -3343,6 +3396,119 @@ function renderRegBlock(r) {
       ${r.teExonInfo ? `<dt>${r.kind === 'mirna' || r.kind === 'lncrna' ? 'TE-exon overlap' : 'Overlapped RNA'}</dt><dd>${esc(r.teExonInfo)}</dd>` : ''}
       ${r.polyTeInfo ? `<dt>Polymorphic TE</dt><dd><strong>${esc(r.polyTeInfo)}</strong></dd>` : ''}
     </dl></div>`;
+}
+
+function renderFiberSeqBlock(r) {
+  if (!r || r.kind === 'epigenome') return '';
+  const hasCoords = Boolean(r.chrom && r.chrom.startsWith('chr') && r.start > 0);
+  const f = r.fire || null;
+  if (!f && !hasCoords) return '';
+
+  const totDon = DB.fireMeta?.total_donors || '';
+  const totHap = DB.fireMeta?.total_haps || '';
+  const span = Math.max(1, (r.end || r.start) - r.start);
+  const isMinus = r.strand === '-';
+
+  const rows = [];
+  if (f && f.nh > 0) {
+    const hapStr = `${f.nh}${totHap ? ' / ' + totHap : ''} HPRC haplotypes (${f.nd}${totDon ? '/' + totDon : ''} donors)`;
+    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><strong>${f.pa.toFixed(1)}% pooled accessible fibers</strong> &middot; called in ${esc(hapStr)}<span class="sub">Median ${f.ma.toFixed(1)}% &middot; Max ${f.xa.toFixed(1)}% &middot; ${f.npk} consensus FIRE element${f.npk === 1 ? '' : 's'} (peak rule: &ge;20% open, &ge;4 FIRE reads, primary LCL runs)</span></dd>`);
+  } else {
+    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><span class="note-line">0 called FIRE peaks (&ge;20% fibers open) in HPRC Rel. 2 LCLs${totDon ? ' (' + totDon + ' primary donors)' : ''}</span></dd>`);
+  }
+
+  if (f && f.h2) {
+    const [nd, nh, pooled, med, q1, q3, mx, pctAct, fcov, tcov] = f.h2;
+    rows.push(`<dt>All-fiber HML-2</dt><dd><strong>${pooled.toFixed(1)}% pooled actuation</strong> (${fcov.toLocaleString()}/${tcov.toLocaleString()} fibers across ${nd} HPRC donors, ${nh} haps)<span class="sub">Median ${med.toFixed(1)}% (IQR ${q1.toFixed(1)}&ndash;${q3.toFixed(1)}%, max ${mx.toFixed(1)}%) &middot; ${pctAct.toFixed(1)}% of haplotypes &ge;10% accessible</span></dd>`);
+  }
+
+  if (f && f.hsca > 0) {
+    const hBits = [];
+    if (f.hg) hBits.push(`${f.hg} genetically haplotype-specific`);
+    if (f.he) hBits.push(`${f.he} epigenetically selective`);
+    const hDetail = hBits.length ? ` (${hBits.join(', ')})` : (f.hv ? ' · cis-het variant present' : '');
+    rows.push(`<dt>Haplotype-selective</dt><dd><strong>${f.hsca} HPRC donor${f.hsca === 1 ? '' : 's'} with allele-specific FIRE (HSCA)</strong> &middot; max |H1&minus;H2| = ${f.hd.toFixed(1)}%${esc(hDetail)}</dd>`);
+  }
+  if (f && f.fq != null) {
+    rows.push(`<dt>Polymorphic FIRE-QTL</dt><dd class="mono">BH q = ${esc(String(f.fq))}${f.fq < 0.05 ? ' <strong style="color:var(--accent);">(significant)</strong>' : ''}</dd>`);
+  }
+  if (f && f.mc5) {
+    const [md, mp] = f.mc5;
+    const dir = md < 0 ? 'hypomethylation' : 'hypermethylation';
+    rows.push(`<dt>PacBio 5mC (flank)</dt><dd><strong>${md > 0 ? '+' : ''}${md.toFixed(2)}% CpG ${dir}</strong> in heterozygotes${mp ? ` (p = ${esc(mp)})` : ''}</dd>`);
+  }
+
+  let peakHtml = '';
+  if (f && Array.isArray(f.pks) && f.pks.length) {
+    const pkRows = f.pks.map(([ps, pe, nh, pa, nhsca]) => {
+      const mid = (ps + pe) / 2;
+      let rel = (mid - r.start) / span;
+      if (isMinus) rel = 1 - rel;
+      const where = rel <= 0.18 ? "5' end / LTR" : (rel >= 0.82 ? "3' end / LTR" : 'Internal');
+      return `<tr>
+        <td class="mono">${esc(r.chrom)}:${ps.toLocaleString()}&ndash;${pe.toLocaleString()}</td>
+        <td>${esc(where)}</td>
+        <td class="mono"><strong>${pa.toFixed(1)}%</strong> (${nh}${totHap ? '/' + totHap : ''} haps)</td>
+        <td class="mono">${nhsca ? nhsca + ' HSCA' : '&mdash;'}</td>
+      </tr>`;
+    }).join('');
+    peakHtml = `<div class="table-surface" style="margin-top:8px;"><table>
+      <thead><tr><th>Consensus FIRE Peak (hg38)</th><th>Position</th><th>Actuation &amp; Carriers</th><th>HSCA</th></tr></thead>
+      <tbody>${pkRows}</tbody>
+    </table></div>`;
+  }
+
+  const lineageBox = hasCoords
+    ? `<div style="margin-top:10px;">
+        <div class="note-line" style="font-weight:600;color:var(--ink);">Multi-cell-line Fiber-seq FIRE compendium (live from UCSC Fiber-seq Hub)</div>
+        <div id="fiberseq-lineage-box" class="fiber-lineage-grid"><span class="note-line">Checking 9 human lineages (hESC, LCL, liver, colon, pancreas, lung, breast, myeloid, T-cell)...</span></div>
+      </div>`
+    : '';
+
+  return `<div class="sheet-sec"><h4>Fiber-seq single-molecule chromatin (HPRC Rel. 2 FIRE)</h4>
+    <dl class="kv">${rows.join('')}</dl>${peakHtml}${lineageBox}</div>`;
+}
+
+async function fetchLiveFiberSeqLineages(r) {
+  const box = document.getElementById('fiberseq-lineage-box');
+  if (!box || !r || !r.chrom || !r.chrom.startsWith('chr') || !r.start) return;
+  const s = Math.max(0, r.start);
+  const e = Math.max(s + 200, r.end || s + 200);
+  const cacheKey = `${r.chrom}:${s}-${e}`;
+  let resMap = FIBER_LINEAGE_CACHE.get(cacheKey);
+  if (!resMap) {
+    try {
+      const trkList = FIBER_LINEAGES.map(x => x[3]).join(',');
+      const url = `https://api.genome.ucsc.edu/getData/track?hubUrl=${encodeURIComponent(FIBER_HUB_URL)};genome=hg38;track=${trkList};chrom=${r.chrom};start=${s};end=${e}`;
+      const json = await fetch(url).then(res => res.ok ? res.json() : null).catch(() => null);
+      resMap = {};
+      if (json) {
+        FIBER_LINEAGES.forEach(([id, , , trk]) => {
+          resMap[id] = Array.isArray(json[trk]) ? json[trk] : [];
+        });
+        if (FIBER_LINEAGE_CACHE.size > 60) FIBER_LINEAGE_CACHE.delete(FIBER_LINEAGE_CACHE.keys().next().value);
+        FIBER_LINEAGE_CACHE.set(cacheKey, resMap);
+      }
+    } catch (_) {
+      resMap = null;
+    }
+  }
+  if (currentSheetUid !== r.uid) return;
+  const target = document.getElementById('fiberseq-lineage-box');
+  if (!target) return;
+  if (!resMap) {
+    target.innerHTML = `<span class="note-line">Live UCSC Fiber-seq Hub temporarily unreachable &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${s}-${e}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">Open in UCSC Fiber-seq Hub</a></span>`;
+    return;
+  }
+  const nOpen = FIBER_LINEAGES.filter(([id]) => (resMap[id]?.length || 0) > 0).length;
+  target.innerHTML = FIBER_LINEAGES.map(([id, lbl, desc]) => {
+    const pks = resMap[id] || [];
+    const n = pks.length;
+    const tip = n
+      ? `${lbl} (${desc}): ${n} Fiber-seq FIRE peak${n === 1 ? '' : 's'} · ${pks.slice(0, 3).map(p => `${r.chrom}:${p.chromStart.toLocaleString()}-${p.chromEnd.toLocaleString()}`).join(', ')}`
+      : `${lbl} (${desc}): 0 called FIRE peaks in locus window`;
+    return `<span class="fiber-cell ${n ? 'is-open' : ''}" title="${esc(tip)}"><span class="fc-dot"></span>${esc(lbl)} <span class="fc-cnt">${n ? n + ' pk' : '0'}</span></span>`;
+  }).join('') + `<div class="note-line" style="width:100%;margin-top:4px;font-size:11.5px;">Open in <strong>${nOpen} / ${FIBER_LINEAGES.length}</strong> compendium lineages (hover any cell type for hg38 peak coords) &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${Math.max(1, s - 500)}-${e + 500}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">View single-molecule fibers in UCSC</a></div>`;
 }
 
 function renderFrameshiftRoutesTable(rt, pt) {
@@ -4533,15 +4699,24 @@ async function zoomLtrTfbs(which) {
     try {
       const base = 'https://api.genome.ucsc.edu/getData/track?genome=hg38';
       const q = `;chrom=${chrom};start=${ls};end=${le}`;
-      const [rCcre, rChip, rJasp] = await Promise.all([
+      const fireTracks = 'fireCompendium_H1_PM00010_peaks,fireCompendium_GM12878_PM00001_peaks,fireCompendium_HepG2_PM00005_peaks,fireCompendium_HCT116_PS01314_peaks,fireCompendium_K562_PM00004_peaks';
+      const [rCcre, rChip, rJasp, rFire] = await Promise.all([
         fetch(`${base};track=encodeCcreCombined${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
         fetch(`${base};track=encRegTfbsClustered${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
         fetch(`${base};track=jaspar2024${q};maxItemsOutput=6000`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+        fetch(`https://api.genome.ucsc.edu/getData/track?hubUrl=${encodeURIComponent(FIBER_HUB_URL)};genome=hg38;track=${fireTracks}${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
       ]);
+      const firePeaks = [];
+      [['H1', 'fireCompendium_H1_PM00010_peaks'], ['GM12878', 'fireCompendium_GM12878_PM00001_peaks'], ['HepG2', 'fireCompendium_HepG2_PM00005_peaks'], ['HCT116', 'fireCompendium_HCT116_PS01314_peaks'], ['K562', 'fireCompendium_K562_PM00004_peaks']].forEach(([cl, tk]) => {
+        (Array.isArray(rFire[tk]) ? rFire[tk] : []).forEach(p => {
+          firePeaks.push({ cell: cl, chromStart: p.chromStart, chromEnd: p.chromEnd });
+        });
+      });
       data = {
         ccres: Array.isArray(rCcre.encodeCcreCombined) ? rCcre.encodeCcreCombined : [],
         chips: Array.isArray(rChip.encRegTfbsClustered) ? rChip.encRegTfbsClustered : [],
         jasp: Array.isArray(rJasp.jaspar2024) ? rJasp.jaspar2024 : [],
+        firePeaks,
       };
       LTR_ZOOM_CACHE.set(cacheKey, data);
     } catch (err) {
@@ -4594,7 +4769,17 @@ async function zoomLtrTfbs(which) {
     return { lanes: lanes.length, out };
   };
 
+  // Combine live lineage FIRE peaks + precomputed HPRC Rel. 2 cohort FIRE peaks overlapping [ls, le]
+  const ltrFireItems = [...(data.firePeaks || [])];
+  if (r.fire && Array.isArray(r.fire.pks)) {
+    r.fire.pks.forEach(([ps, pe, nh, pa]) => {
+      if (pe >= ls && ps <= le) {
+        ltrFireItems.unshift({ cell: `HPRC ${Math.round(pa)}% (${nh}h)`, chromStart: ps, chromEnd: pe, isCohort: true });
+      }
+    });
+  }
   const ccrePack = packBars(data.ccres, c => toLtrRel(c.chromStart, c.chromEnd), c => `${c.encodeLabel || c.ucscLabel || 'cCRE'} (${c.name || ''})`, 2);
+  const firePack = packBars(ltrFireItems, p => toLtrRel(p.chromStart, p.chromEnd), p => p.cell, 3);
   const chipPack = packBars(data.chips, t => toLtrRel(t.chromStart, t.chromEnd), t => t.name || 'TF', 4);
   const jaspPack = packBars(jaspPlot, m => toLtrRel(m.chromStart, m.chromEnd), m => m.cleanName, 4);
 
@@ -4623,6 +4808,24 @@ async function zoomLtrTfbs(which) {
     y += Math.max(1, ccrePack.lanes) * 16 + 6;
   } else {
     svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">No ENCODE v3 cCRE overlapping this LTR span</text>`);
+    y += 18;
+  }
+
+  // Fiber-seq FIRE single-molecule open chromatin track
+  svgParts.push(`<text x="16" y="${y}" font-size="8.5" font-weight="700" fill="#0f766e">Fiber-seq FIRE single-molecule open chromatin (${ltrFireItems.length})</text>`);
+  y += 5;
+  if (firePack.out.length) {
+    firePack.out.forEach(({ it, li, x1, x2, lbl }) => {
+      const ry = y + li * 16;
+      const col = it.isCohort ? '#0f766e' : '#0d9488';
+      svgParts.push(`<g><title>Fiber-seq FIRE (${esc(it.cell)}) · ${esc(chrom)}:${it.chromStart.toLocaleString()}-${it.chromEnd.toLocaleString()}</title>
+        <rect x="${x1.toFixed(1)}" y="${ry + 1}" width="${Math.max(5, x2 - x1).toFixed(1)}" height="9" rx="1" fill="${col}"/>
+        <text x="${Math.min(455, x1).toFixed(1)}" y="${ry + 15}" font-size="7.3" font-family="Menlo,Consolas,monospace" font-weight="${it.isCohort ? '700' : '400'}" fill="#0f5f58">${esc(lbl)}</text>
+      </g>`);
+    });
+    y += Math.max(1, firePack.lanes) * 16 + 7;
+  } else {
+    svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">No called Fiber-seq FIRE peak in HPRC LCL / H1 / HepG2 / HCT116 / K562 across this LTR span</text>`);
     y += 18;
   }
 
@@ -4922,46 +5125,322 @@ function renderHml2NonProvSchematicSvg(r) {
 function renderRnaTeBarSvg(r) {
   const x = r.raw || {};
   const pct = x.te_pct || 0;
-  const wTe = Math.max(0, Math.min(100, pct)) * 5.2;
+  const hasCoords = Boolean(r.chrom && r.chrom.startsWith('chr') && r.start > 0 && r.end > r.start);
 
   if (r.kind === 'mirna') {
     const bp = x.bp || (x.e && x.s ? x.e - x.s : 85);
     const st = x.st === '-' ? '3\' ← 5\'' : '5\' → 3\'';
     return `<div class="sheet-sec"><h4>pre-miRNA hairpin &amp; TE-origin architecture</h4>
-      <div class="svg-flat"><svg viewBox="0 0 540 86" width="100%" style="display:block;">
+      <div class="svg-flat" id="rna-te-arch-host"><svg viewBox="0 0 540 76" width="100%" style="display:block;">
         <text x="2" y="12" font-size="10" font-weight="600" fill="#4d4d4d">${esc(x.sym || r.name)} · ${bp} bp pre-miRNA hairpin (${st}) · ${pct}% TE-derived</text>
         <rect x="2" y="21" width="60" height="18" rx="1" fill="#e6e6e6"/><text x="32" y="33" text-anchor="middle" font-size="8.2" fill="#1a1a1a">5' flank</text>
         <rect x="65" y="21" width="150" height="18" rx="1" fill="#2c5f8a"/><text x="140" y="33" text-anchor="middle" font-size="8.8" font-weight="600" fill="#ffffff">5p mature arm</text>
         <rect x="218" y="21" width="104" height="18" rx="9" fill="#d9e2ec"/><text x="270" y="33" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1a1a1a">Terminal loop</text>
         <rect x="325" y="21" width="150" height="18" rx="1" fill="#0b57a4"/><text x="400" y="33" text-anchor="middle" font-size="8.8" font-weight="600" fill="#ffffff">3p mature arm</text>
         <rect x="478" y="21" width="60" height="18" rx="1" fill="#e6e6e6"/><text x="508" y="33" text-anchor="middle" font-size="8.2" fill="#1a1a1a">3' flank</text>
-        <text x="2" y="54" font-size="8.8" fill="#525252">RepeatMasker TE overlap (${pct}% of hairpin${x.te_sub ? ' · ' + esc(trimText(x.te_sub, 42)) : ''})</text>
-        <rect x="2" y="60" width="536" height="14" rx="1" fill="#e8e8e8"/>
-        <rect x="2" y="60" width="${(wTe * 536 / 520).toFixed(1)}" height="14" rx="1" fill="${r.hasPolyTe ? '#945200' : '#2c5f8a'}"/>
-        <text x="8" y="70" font-size="8.5" font-weight="600" fill="${pct >= 18 ? '#ffffff' : '#1a1a1a'}">${pct > 0 ? esc((x.te_cls || 'TE') + ' · ' + pct + '%') : '0% TE overlap'}</text>
+        <text x="2" y="54" font-size="8.5" fill="#6b6b6b">${hasCoords ? 'Loading exact RepeatMasker TE spans across hairpin from UCSC hg38...' : esc(x.te_sub || 'No TE overlap')}</text>
       </svg></div></div>`;
   }
 
-  // Multi-exon transcript schematic for lncRNAs and pseudogenes using real x.ex coordinates!
+  // Multi-exon transcript schematic for lncRNAs and pseudogenes — upgraded live with exact individual RepeatMasker TEs & inter-element space!
   const span = Math.max(1, x.bp || ((x.e || 0) - (x.s || 0)) || 1000);
   const relEx = Array.isArray(x.ex) && x.ex.length ? x.ex : [[0, span]];
   const stLbl = x.st === '-' ? '3\' ← 5\' (minus strand)' : '5\' → 3\' (plus strand)';
   const exBars = relEx.map(([off, elen]) => {
     const x1 = 10 + (off / span) * 520;
     const w = Math.max(3, (elen / span) * 520);
-    return `<rect x="${x1.toFixed(1)}" y="22" width="${Math.min(530 - x1, w).toFixed(1)}" height="14" rx="1" fill="#2c5f8a"/>`;
+    return `<rect x="${x1.toFixed(1)}" y="22" width="${Math.min(530 - x1, w).toFixed(1)}" height="14" rx="1" fill="#1e3a5f"/>`;
   }).join('');
-  const teLbl = x.te_nx > 0 ? `${x.te_nx}/${x.nx} exons overlap TEs · ${pct}% of spliced length (${x.te_cls || 'TE'})` : `0/${x.nx} exons overlap RepeatMasker TEs`;
-  return `<div class="sheet-sec"><h4>Exon–intron transcript &amp; TE-exon architecture</h4>
-    <div class="svg-flat"><svg viewBox="0 0 540 84" width="100%" style="display:block;">
+  return `<div class="sheet-sec"><h4>Exon–intron transcript &amp; individual TE architecture</h4>
+    <div class="svg-flat" id="rna-te-arch-host"><svg viewBox="0 0 540 58" width="100%" style="display:block;">
       <text x="10" y="13" font-size="9.8" font-weight="600" fill="#4d4d4d">${esc(r.name)} · ${x.nx} exon${x.nx === 1 ? '' : 's'} (${(x.exbp || 0).toLocaleString()} spliced bp / ${(span / 1000).toFixed(1)} kb span) · ${stLbl}</text>
       <line x1="10" y1="29" x2="530" y2="29" stroke="#94a3b8" stroke-width="1.5"/>
       ${exBars}
-      <text x="10" y="52" font-size="9" fill="#525252">${esc(teLbl)}</text>
-      <rect x="10" y="58" width="520" height="14" rx="1" fill="#e8e8e8"/>
-      <rect x="10" y="58" width="${wTe.toFixed(1)}" height="14" rx="1" fill="${r.hasPolyTe ? '#945200' : '#2c5f8a'}"/>
-      <text x="16" y="68.5" font-size="8.8" font-weight="600" fill="${pct >= 18 ? '#ffffff' : '#1a1a1a'}">${pct > 0 ? esc((x.te_cls || 'TE') + ' · ' + pct + '%') : '0% TE overlap'}</text>
+      <text x="10" y="50" font-size="8.6" fill="#6b6b6b">${hasCoords ? 'Loading individual RepeatMasker elements across exons, introns & inter-element spaces from UCSC hg38...' : `${x.te_nx || 0}/${x.nx} exons overlap TEs (${pct}%)`}</text>
     </svg></div></div>`;
+}
+
+const TE_BUCKET_STYLE = {
+  herv: { label: 'ERV / LTR', color: '#9a5b13' },
+  alu:  { label: 'Alu SINE', color: '#6b5b95' },
+  line: { label: 'LINE', color: '#2f6d7a' },
+  sine: { label: 'MIR / SINE', color: '#8f6088' },
+  sva:  { label: 'SVA / DNA', color: '#b5543c' },
+};
+
+function mergeBpIntervals(ivs) {
+  if (!ivs.length) return 0;
+  const s = [...ivs].sort((a, b) => a[0] - b[0]);
+  let tot = 0, cs = s[0][0], ce = s[0][1];
+  for (let i = 1; i < s.length; i++) {
+    if (s[i][0] <= ce) ce = Math.max(ce, s[i][1]);
+    else { tot += Math.max(0, ce - cs); cs = s[i][0]; ce = s[i][1]; }
+  }
+  return tot + Math.max(0, ce - cs);
+}
+
+async function loadRnaTeArchitecture(r) {
+  const host = document.getElementById('rna-te-arch-host');
+  if (!host || !r || !r.chrom || !r.chrom.startsWith('chr') || !r.start || r.end <= r.start) return;
+  const x = r.raw || {};
+  const gStart = r.start;
+  const gEnd = r.end;
+  const gSpan = Math.max(1, gEnd - gStart);
+  const pad = r.kind === 'mirna' ? 120 : 0;
+  const qStart = Math.max(0, gStart - pad);
+  const qEnd = gEnd + pad;
+  const cacheKey = `${r.chrom}:${qStart}-${qEnd}`;
+
+  let rmsk = RNA_TE_RMSK_CACHE.get(cacheKey);
+  if (!rmsk) {
+    const neigh = getCachedUcscData(r.chrom, qStart, qEnd);
+    if (neigh && neigh.rmsk) {
+      rmsk = neigh.rmsk.filter(t => t.end > qStart && t.start < qEnd);
+    } else {
+      try {
+        const url = `https://api.genome.ucsc.edu/getData/track?genome=hg38;track=rmsk;chrom=${r.chrom};start=${qStart};end=${qEnd};maxItemsOutput=1500`;
+        const json = await fetch(url).then(res => res.ok ? res.json() : {}).catch(() => ({}));
+        rmsk = parseUcscRmsk(json.rmsk || []);
+        if (RNA_TE_RMSK_CACHE.size > 40) RNA_TE_RMSK_CACHE.delete(RNA_TE_RMSK_CACHE.keys().next().value);
+        RNA_TE_RMSK_CACHE.set(cacheKey, rmsk);
+      } catch (_) {
+        rmsk = [];
+      }
+    }
+  }
+  if (currentSheetUid !== r.uid) return;
+  const target = document.getElementById('rna-te-arch-host');
+  if (!target) return;
+
+  const teList = rmsk.filter(t => t.end > gStart && t.start < gEnd).sort((a, b) => a.start - b.start);
+  const legendItems = Object.entries(TE_BUCKET_STYLE)
+    .filter(([k]) => teList.some(t => t.bucket === k))
+    .map(([, st]) => `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;display:inline-block;background:${st.color};border-radius:1px;"></span>${esc(st.label)}</span>`);
+  legendItems.push(`<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;display:inline-block;background:#edf0f4;border:1px solid #cbd5e1;border-radius:1px;"></span>Inter-element / non-TE space</span>`);
+  const legendHtml = `<div class="note-line" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:11.5px;">${legendItems.join('')}</div>`;
+
+  // Case A: pre-miRNA hairpin with exact overlapping RepeatMasker element bars + non-TE space
+  if (r.kind === 'mirna') {
+    const bp = x.bp || gSpan;
+    const st = x.st === '-' ? '3\' ← 5\'' : '5\' → 3\'';
+    const xOf = pos => 10 + ((Math.max(gStart, Math.min(gEnd, pos)) - gStart) / gSpan) * 520;
+    const teCovBp = mergeBpIntervals(teList.map(t => [Math.max(gStart, t.start), Math.min(gEnd, t.end)]));
+    const nonTeBp = Math.max(0, gSpan - teCovBp);
+    let lastEnd = -99;
+    const teBars = teList.map(t => {
+      const x1 = xOf(t.start), x2 = Math.max(x1 + 3, xOf(t.end));
+      const col = TE_BUCKET_STYLE[t.bucket]?.color || '#52606d';
+      const ovBp = Math.max(0, Math.min(gEnd, t.end) - Math.max(gStart, t.start));
+      const lbl = `${t.name} (${ovBp} bp)`;
+      const lw = lbl.length * 4.5 + 4;
+      const lx = Math.max(10, Math.min(530 - lw, x1));
+      const show = lx >= lastEnd + 5;
+      if (show) lastEnd = lx + lw;
+      return `<g><title>${esc(t.name)} · ${esc(t.cls)}/${esc(t.fam)} · overlaps ${ovBp} bp of hairpin (${t.chrom}:${t.start.toLocaleString()}-${t.end.toLocaleString()} ${t.strand})</title>
+        <rect x="${x1.toFixed(1)}" y="54" width="${Math.max(3, x2 - x1).toFixed(1)}" height="13" rx="1" fill="${col}"/>
+        ${show ? `<text x="${lx.toFixed(1)}" y="77" font-size="7.5" font-family="Menlo,Consolas,monospace" fill="#374151">${esc(lbl)}</text>` : ''}
+      </g>`;
+    }).join('');
+    target.innerHTML = `<svg viewBox="0 0 540 86" width="100%" style="display:block;">
+      <text x="10" y="12" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(x.sym || r.name)} · ${bp} bp pre-miRNA hairpin (${st}) · ${teList.length} TE${teList.length === 1 ? '' : 's'} (${teCovBp} bp) · ${nonTeBp} bp non-TE</text>
+      <rect x="10" y="20" width="190" height="16" rx="1" fill="#2c5f8a"/><text x="105" y="31" text-anchor="middle" font-size="8.4" font-weight="600" fill="#ffffff">5p mature arm</text>
+      <rect x="204" y="20" width="132" height="16" rx="8" fill="#d9e2ec"/><text x="270" y="31" text-anchor="middle" font-size="8.2" font-weight="600" fill="#1a1a1a">Terminal loop</text>
+      <rect x="340" y="20" width="190" height="16" rx="1" fill="#0b57a4"/><text x="435" y="31" text-anchor="middle" font-size="8.4" font-weight="600" fill="#ffffff">3p mature arm</text>
+      <text x="10" y="49" font-size="8.2" font-weight="600" fill="#525252">Exact RepeatMasker elements across hairpin (gray = non-TE space)</text>
+      <rect x="10" y="54" width="520" height="13" rx="1" fill="#edf0f4" stroke="#cbd5e1" stroke-width="0.8"/>
+      ${teBars || `<text x="270" y="63.5" text-anchor="middle" font-size="8" fill="#6b6b6b">0 RepeatMasker TEs overlapping hairpin</text>`}
+    </svg>${legendHtml}`;
+    return;
+  }
+
+  // Case B: Multi-exon lncRNA / pseudogene / noncoding RNA
+  const rawExons = (Array.isArray(r.exons) && r.exons.length)
+    ? [...r.exons].sort((a, b) => a[0] - b[0])
+    : [[gStart, gEnd]];
+  const isMinus = r.strand === '-';
+  // Transcriptional 5'->3' exon numbering
+  const exMeta = rawExons.map((iv, gi) => ({
+    s: iv[0],
+    e: iv[1],
+    bp: Math.max(1, iv[1] - iv[0] + 1),
+    txIdx: isMinus ? (rawExons.length - gi) : (gi + 1),
+  }));
+  const txOrderExons = isMinus ? [...exMeta].reverse() : [...exMeta];
+  const splicedTotalBp = txOrderExons.reduce((acc, ex) => acc + ex.bp, 0);
+
+  // Classify every TE in genomic span as exon-overlapping vs intronic
+  const exTeSet = new Set();
+  const perExonTe = txOrderExons.map(ex => {
+    const exEndExcl = ex.e + 1;
+    const hits = [];
+    teList.forEach((t, ti) => {
+      const os = Math.max(ex.s, t.start);
+      const oe = Math.min(exEndExcl, t.end);
+      if (oe > os) {
+        exTeSet.add(ti);
+        hits.push({ t, os, oe, ovBp: oe - os });
+      }
+    });
+    const teCov = Math.min(ex.bp, mergeBpIntervals(hits.map(h => [h.os, h.oe])));
+    return { ex, hits, teCov, nonTe: Math.max(0, ex.bp - teCov) };
+  });
+
+  const genTeCovBp = mergeBpIntervals(teList.map(t => [Math.max(gStart, t.start), Math.min(gEnd, t.end)]));
+  const genInterBp = Math.max(0, gSpan - genTeCovBp);
+  const splicedTeBp = perExonTe.reduce((acc, row) => acc + row.teCov, 0);
+  const splicedNonTeBp = Math.max(0, splicedTotalBp - splicedTeBp);
+
+  // Panel 1: Genomic exon-intron + individual RepeatMasker TEs (exact genomic scale showing inter-element space)
+  const gxOf = pos => 10 + ((Math.max(gStart, Math.min(gEnd, pos)) - gStart) / gSpan) * 520;
+  const stLbl = isMinus ? '3\' ← 5\' (minus strand)' : '5\' → 3\' (plus strand)';
+  let lastExLblEnd = -99;
+  const exSvg = exMeta.map(ex => {
+    const x1 = gxOf(ex.s);
+    const x2 = Math.max(x1 + 3, gxOf(ex.e));
+    const w = Math.min(530 - x1, x2 - x1);
+    const lbl = `Ex${ex.txIdx}`;
+    const lw = lbl.length * 4.8 + 4;
+    const lx = Math.max(10, Math.min(530 - lw, x1 + w / 2 - lw / 2));
+    const showLbl = exMeta.length <= 16 && lx >= lastExLblEnd + 4;
+    if (showLbl) lastExLblEnd = lx + lw;
+    return `<g><title>Exon ${ex.txIdx}/${exMeta.length} · ${esc(r.chrom)}:${ex.s.toLocaleString()}-${ex.e.toLocaleString()} (${ex.bp.toLocaleString()} bp)</title>
+      <rect x="${x1.toFixed(1)}" y="24" width="${w.toFixed(1)}" height="12" rx="1" fill="#1e3a5f"/>
+      ${showLbl ? `<text x="${(lx + lw / 2).toFixed(1)}" y="21.5" text-anchor="middle" font-size="7.2" font-weight="600" fill="#1e3a5f">${lbl}</text>` : ''}
+    </g>`;
+  }).join('');
+
+  // Individual genomic TE bars (exon-overlapping TEs highlighted + labeled first on collisions)
+  const genTeRects = teList.map((t, ti) => {
+    const x1 = gxOf(t.start);
+    const x2 = Math.max(x1 + 1.6, gxOf(t.end));
+    const w = Math.min(530 - x1, x2 - x1);
+    const col = TE_BUCKET_STYLE[t.bucket]?.color || '#52606d';
+    const isEx = exTeSet.has(ti);
+    const bpLen = Math.max(1, t.end - t.start);
+    return { t, ti, x1, x2, w, col, isEx, bpLen };
+  });
+  let genBarsSvg = '';
+  let lastGenLblEnd = -99;
+  // Place labels cleanly without horizontal collisions (prioritizing exon-overlapping TEs if crowded)
+  const labelPicked = new Set();
+  const occupied = [];
+  const tryPlaceGenLbl = (item) => {
+    const lblTxt = trimText(item.t.name, 11);
+    const lw = lblTxt.length * 4.5 + 4;
+    const lx = Math.max(10, Math.min(530 - lw, item.x1));
+    if (occupied.some(([a, b]) => !(lx + lw + 5 < a || lx > b + 5))) return null;
+    occupied.push([lx, lx + lw]);
+    labelPicked.add(item.ti);
+    return { lx, lblTxt };
+  };
+  const genLblMap = new Map();
+  genTeRects.filter(it => it.isEx).forEach(it => { const r0 = tryPlaceGenLbl(it); if (r0) genLblMap.set(it.ti, r0); });
+  genTeRects.filter(it => !it.isEx && it.w >= 8).sort((a, b) => b.w - a.w).forEach(it => { const r0 = tryPlaceGenLbl(it); if (r0) genLblMap.set(it.ti, r0); });
+
+  genTeRects.forEach(it => {
+    const lp = genLblMap.get(it.ti);
+    const whereTag = it.isEx ? 'Overlaps exon' : 'Intronic';
+    genBarsSvg += `<g><title>${esc(it.t.name)} (${esc(it.t.cls)}/${esc(it.t.fam)}) · ${whereTag} · ${esc(it.t.chrom)}:${it.t.start.toLocaleString()}-${it.t.end.toLocaleString()} (${it.t.strand}) · ${it.bpLen.toLocaleString()} bp</title>
+      ${it.isEx ? `<line x1="${(it.x1 + it.w / 2).toFixed(1)}" y1="36" x2="${(it.x1 + it.w / 2).toFixed(1)}" y2="43" stroke="${it.col}" stroke-width="0.9" opacity="0.7"/>` : ''}
+      <rect x="${it.x1.toFixed(1)}" y="43" width="${it.w.toFixed(1)}" height="10" rx="0.5" fill="${it.col}" opacity="${it.isEx ? '1' : '0.78'}"/>
+      ${lp ? `<text x="${lp.lx.toFixed(1)}" y="62.5" font-size="7" font-family="Menlo,Consolas,monospace" font-weight="${it.isEx ? '700' : '400'}" fill="${it.isEx ? '#1a1a1a' : '#52606d'}">${esc(lp.lblTxt)}</text>` : ''}
+    </g>`;
+  });
+
+  // Panel 2: Spliced mature transcript (5' -> 3' concatenated exons) showing exact individual TEs + inter-element non-TE spaces!
+  const sxOf = bpPos => 10 + (Math.max(0, Math.min(splicedTotalBp, bpPos)) / Math.max(1, splicedTotalBp)) * 520;
+  let splicedExSvg = '';
+  let splicedTeSvg = '';
+  let splicedLblSvg = '';
+  let curBp = 0;
+  const splOccupied = [];
+  const exGapDivs = [];
+
+  perExonTe.forEach(({ ex, hits }) => {
+    const exStartBp = curBp;
+    const exEndBp = curBp + ex.bp;
+    const exX1 = sxOf(exStartBp);
+    const exX2 = sxOf(exEndBp);
+    const exW = Math.max(2, exX2 - exX1);
+    if (exStartBp > 0) exGapDivs.push(exX1);
+    if (exW >= 24) {
+      splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="96" text-anchor="middle" font-size="7.4" font-weight="600" fill="#1e3a5f">Ex${ex.txIdx} (${ex.bp.toLocaleString()} bp)</text>`;
+    } else if (exW >= 12) {
+      splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="96" text-anchor="middle" font-size="7" font-weight="600" fill="#1e3a5f">E${ex.txIdx}</text>`;
+    }
+
+    // Project every individual TE inside this exon onto spliced 5'->3' coordinates
+    hits.forEach(({ t, os, oe, ovBp }) => {
+      const relS = isMinus ? (ex.e - oe) : (os - ex.s);
+      const relE = isMinus ? (ex.e - os) : (oe - ex.s);
+      const tx1 = sxOf(exStartBp + relS);
+      const tx2 = Math.max(tx1 + 2.2, sxOf(exStartBp + relE));
+      const tw = Math.min(530 - tx1, tx2 - tx1);
+      const col = TE_BUCKET_STYLE[t.bucket]?.color || '#52606d';
+      splicedTeSvg += `<g><title>Exon ${ex.txIdx}: ${esc(t.name)} (${esc(t.cls)}/${esc(t.fam)}) · ${ovBp.toLocaleString()} bp (${((ovBp / ex.bp) * 100).toFixed(0)}% of Exon ${ex.txIdx}) · ${esc(t.chrom)}:${os.toLocaleString()}-${oe.toLocaleString()}</title>
+        <rect x="${tx1.toFixed(1)}" y="100" width="${tw.toFixed(1)}" height="15" rx="0.5" fill="${col}"/>
+      </g>`;
+      const lblTxt = tw >= 68 ? `${trimText(t.name, 11)} (${ovBp}bp)` : trimText(t.name, 11);
+      const lw = lblTxt.length * 4.5 + 4;
+      const lx = Math.max(10, Math.min(530 - lw, tx1 + Math.max(0, (tw - lw) / 2)));
+      if (!splOccupied.some(([a, b]) => !(lx + lw + 5 < a || lx > b + 5))) {
+        splOccupied.push([lx, lx + lw]);
+        splicedLblSvg += `<text x="${lx.toFixed(1)}" y="125" font-size="7.2" font-family="Menlo,Consolas,monospace" font-weight="600" fill="#1a1a1a">${esc(lblTxt)}</text>`;
+      }
+    });
+    curBp = exEndBp;
+  });
+
+  const divLinesSvg = exGapDivs.map(dx =>
+    `<line x1="${dx.toFixed(1)}" y1="98" x2="${dx.toFixed(1)}" y2="117" stroke="#1e3a5f" stroke-width="1.2" stroke-dasharray="2,1"/>`
+  ).join('');
+
+  // Compact per-exon & intron breakdown table (shows ACTUAL named TEs + inter-element space!)
+  const tblRows = perExonTe.slice(0, 12).map(({ ex, hits, teCov, nonTe }) => {
+    const teDesc = hits.length
+      ? hits.map(({ t, ovBp }) => `<span class="mono" style="color:${TE_BUCKET_STYLE[t.bucket]?.color || '#374151'};font-weight:600;">${esc(t.name)}</span> <span class="note-line">(${esc(TE_BUCKET_STYLE[t.bucket]?.label || t.fam)}, ${ovBp.toLocaleString()} bp)</span>`).join(' &middot; ')
+      : '<span class="note-line">None (100% unique sequence)</span>';
+    return `<tr>
+      <td class="mono"><strong>Exon ${ex.txIdx}</strong><span class="sub">${ex.bp.toLocaleString()} bp</span></td>
+      <td>${teDesc}</td>
+      <td class="mono">${nonTe.toLocaleString()} bp<span class="sub">${((nonTe / ex.bp) * 100).toFixed(0)}% non-TE</span></td>
+    </tr>`;
+  }).join('');
+
+  // Intronic TE class summary
+  const intronicTes = teList.filter((_, ti) => !exTeSet.has(ti));
+  const intronBpTot = Math.max(0, gSpan - splicedTotalBp);
+  const intronTeCovBp = Math.max(0, genTeCovBp - splicedTeBp);
+  const intronInterBp = Math.max(0, intronBpTot - intronTeCovBp);
+  const intrByClass = {};
+  intronicTes.forEach(t => {
+    const lbl = TE_BUCKET_STYLE[t.bucket]?.label || t.cls;
+    intrByClass[lbl] = (intrByClass[lbl] || 0) + 1;
+  });
+  const intrSummary = intronBpTot > 0
+    ? `<div class="note-line" style="margin-top:6px;font-size:12px;"><strong>Introns (${(intronBpTot / 1000).toFixed(1)} kb):</strong> ${intronicTes.length ? Object.entries(intrByClass).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(' · ') : '0 RepeatMasker TEs'} &middot; <strong>${(intronInterBp / 1000).toFixed(1)} kb</strong> non-TE inter-element space (${intronBpTot ? ((intronInterBp / intronBpTot) * 100).toFixed(0) : 0}%)</div>`
+    : '';
+
+  const splicedPctTe = splicedTotalBp ? ((splicedTeBp / splicedTotalBp) * 100).toFixed(0) : 0;
+  target.innerHTML = `<svg viewBox="0 0 540 132" width="100%" style="display:block;">
+    <text x="10" y="12" font-size="9.2" font-weight="600" fill="#4d4d4d">Genomic span (${(gSpan / 1000).toFixed(1)} kb · ${exMeta.length} exon${exMeta.length === 1 ? '' : 's'} · ${stLbl}) — ${teList.length} TEs · ${(genInterBp / 1000).toFixed(1)} kb inter-element space</text>
+    <line x1="10" y1="30" x2="530" y2="30" stroke="#94a3b8" stroke-width="1.4"/>
+    ${exSvg}
+    <rect x="10" y="43" width="520" height="10" rx="0.5" fill="#edf0f4" stroke="#d6dce4" stroke-width="0.7"/>
+    ${genBarsSvg || `<text x="270" y="51" text-anchor="middle" font-size="7.5" fill="#6b6b6b">No RepeatMasker TEs in genomic span</text>`}
+    <line x1="10" y1="70" x2="530" y2="70" stroke="#e5e9ef" stroke-width="0.9"/>
+    <text x="10" y="83" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced mature RNA (${splicedTotalBp.toLocaleString()} bp, 5' &rarr; 3') — ${splicedTeBp.toLocaleString()} bp TE (${splicedPctTe}%) &middot; ${splicedNonTeBp.toLocaleString()} bp non-TE space</text>
+    ${splicedExSvg}
+    <rect x="10" y="100" width="520" height="15" rx="1" fill="#edf0f4" stroke="#cbd5e1" stroke-width="0.8"/>
+    ${splicedTeSvg || `<text x="270" y="110.5" text-anchor="middle" font-size="8" fill="#6b6b6b">0% exonic RepeatMasker TE overlap (100% unique sequence)</text>`}
+    ${divLinesSvg}
+    ${splicedLblSvg}
+  </svg>${legendHtml}
+  ${exMeta.length ? `<div class="table-surface" style="margin-top:8px;"><table>
+    <colgroup><col style="width:18%" /><col style="width:62%" /><col style="width:20%" /></colgroup>
+    <thead><tr><th>Exon (5'&rarr;3')</th><th>Overlapping RepeatMasker Elements</th><th>Non-TE Space</th></tr></thead>
+    <tbody>${tblRows}</tbody>
+  </table></div>${exMeta.length > 12 ? `<div class="note-line" style="margin-top:4px;">Showing first 12 of ${exMeta.length} exons</div>` : ''}` : ''}${intrSummary}`;
 }
 
 function renderNcOrfSchematicSvg(r) {
@@ -5103,6 +5582,7 @@ function renderEpigenomeSchematicSvg(r) {
 let LOCUS_VIEW = { uid: '', chrom: '', origCenter: 0, center: 0, half: 50000 };
 const LOCUS_TRACKS = {
   genes: true,
+  fire: true,
   pandark: true,
   herv: true,
   line: true,
@@ -5245,7 +5725,7 @@ function scheduleUcscNeighborhoodFetch(immediate = false) {
 async function fetchUcscNeighborhoodTracks() {
   const { uid, chrom, center, half } = LOCUS_VIEW;
   if (!uid || !chrom || !chrom.startsWith('chr')) return;
-  const needUcsc = LOCUS_TRACKS.genes || LOCUS_TRACKS.herv || LOCUS_TRACKS.line || LOCUS_TRACKS.alu || LOCUS_TRACKS.sine || LOCUS_TRACKS.sva;
+  const needUcsc = LOCUS_TRACKS.genes || LOCUS_TRACKS.fire || LOCUS_TRACKS.herv || LOCUS_TRACKS.line || LOCUS_TRACKS.alu || LOCUS_TRACKS.sine || LOCUS_TRACKS.sva;
   if (!needUcsc || half > 150000) return;
 
   const winStart = Math.max(0, center - half);
@@ -5268,16 +5748,25 @@ async function fetchUcscNeighborhoodTracks() {
   try {
     const base = 'https://api.genome.ucsc.edu/getData/track?genome=hg38';
     const q = `;chrom=${chrom};start=${fs};end=${fe}`;
-    const [rGenes, rRmsk] = await Promise.all([
+    const fireTrks = 'fireCompendium_H1_PM00010_peaks,fireCompendium_GM12878_PM00001_peaks,fireCompendium_HepG2_PM00005_peaks,fireCompendium_HCT116_PS01314_peaks,fireCompendium_K562_PM00004_peaks';
+    const [rGenes, rRmsk, rFire] = await Promise.all([
       fetch(`${base};track=knownGene${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
       fetch(`${base};track=rmsk${q};maxItemsOutput=800`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+      fetch(`https://api.genome.ucsc.edu/getData/track?hubUrl=${encodeURIComponent(FIBER_HUB_URL)};genome=hg38;track=${fireTrks}${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
     ]);
+    const firePeaks = [];
+    [['H1', 'fireCompendium_H1_PM00010_peaks'], ['GM12878', 'fireCompendium_GM12878_PM00001_peaks'], ['HepG2', 'fireCompendium_HepG2_PM00005_peaks'], ['HCT116', 'fireCompendium_HCT116_PS01314_peaks'], ['K562', 'fireCompendium_K562_PM00004_peaks']].forEach(([cl, tk]) => {
+      (Array.isArray(rFire[tk]) ? rFire[tk] : []).forEach(p => {
+        firePeaks.push({ cell: cl, start: p.chromStart, end: p.chromEnd });
+      });
+    });
     const entry = {
       chrom,
       start: fs,
       end: fe,
       genes: parseUcscKnownGenes(rGenes.knownGene || []),
       rmsk: parseUcscRmsk(rRmsk.rmsk || []),
+      fire: firePeaks,
     };
     if (UCSC_NEIGH_CACHE.size > 24) UCSC_NEIGH_CACHE.delete(UCSC_NEIGH_CACHE.keys().next().value);
     UCSC_NEIGH_CACHE.set(cacheKey, entry);
@@ -5405,13 +5894,31 @@ function renderLocalLocusTrackInto() {
     : [];
   const ucscRmskVis = ucscRmskAll.filter(t => LOCUS_TRACKS[t.bucket]);
 
+  const ucscFireVis = (cached && LOCUS_TRACKS.fire && Array.isArray(cached.fire))
+    ? cached.fire.filter(p => p.end >= winStart && p.start <= winEnd)
+    : [];
+  // Also collect precomputed HPRC Rel. 2 cohort FIRE peaks inside current locus & nearby PanDarkDB loci
+  const cohortFireVis = [];
+  if (LOCUS_TRACKS.fire) {
+    [r, ...nearPan.slice(0, 14)].forEach(it => {
+      if (it?.fire?.pks) {
+        it.fire.pks.forEach(([ps, pe, nh, pa]) => {
+          if (pe >= winStart && ps <= winEnd) {
+            cohortFireVis.push({ cell: `HPRC ${Math.round(pa)}%`, start: ps, end: pe, isCohort: true, nh, pa });
+          }
+        });
+      }
+    });
+  }
+  const allFireVis = cohortFireVis.concat(ucscFireVis).sort((a, b) => a.start - b.start);
+
   if (statusEl) {
-    if (half > 150000) statusEl.textContent = 'Zoom in (≤±150 kb) to load full GENCODE genes & RepeatMasker TEs';
-    else if (!cached) statusEl.textContent = 'Loading GENCODE genes & RepeatMasker TEs...';
+    if (half > 150000) statusEl.textContent = 'Zoom in (≤±150 kb) to load full GENCODE genes, Fiber-seq FIRE & RepeatMasker TEs';
+    else if (!cached) statusEl.textContent = 'Loading GENCODE genes, Fiber-seq FIRE & RepeatMasker TEs...';
     else statusEl.textContent = '';
   }
 
-  const totalVis = nearPan.length + ucscGenes.length + ucscRmskVis.length;
+  const totalVis = nearPan.length + ucscGenes.length + ucscRmskVis.length + allFireVis.length;
   if (lbl) lbl.textContent = `${fmtWindowBp(half)} · ${totalVis} feature${totalVis === 1 ? '' : 's'}`;
 
   let curY = 24;
@@ -5461,6 +5968,32 @@ function renderLocalLocusTrackInto() {
       </g>`;
     });
     curY += Math.max(1, gLanes.length) * 21 + 4;
+  }
+
+  // 2b. Fiber-seq FIRE open chromatin peaks (HPRC Rel. 2 cohort + live H1 / GM12878 / HepG2 / HCT116 / K562)
+  if (LOCUS_TRACKS.fire && allFireVis.length) {
+    bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
+    bodySvg += `<text x="20" y="${curY + 5}" font-size="7.5" font-weight="700" fill="#0f766e">Fiber-seq FIRE Open Chromatin (${allFireVis.length} peak${allFireVis.length === 1 ? '' : 's'} · HPRC + H1/LCL/HepG2/HCT116/K562)</text>`;
+    const barY = curY + 9;
+    let lastFireLblEnd = -99;
+    allFireVis.forEach(p => {
+      const x1 = Math.max(20, Math.min(518, xOf(Math.max(winStart, p.start))));
+      const x2 = Math.max(x1 + 2.4, Math.min(520, xOf(Math.min(winEnd, p.end))));
+      const lblTxt = trimText(p.cell, 10);
+      const lblW = lblTxt.length * 4.6 + 4;
+      const lx = Math.max(20, Math.min(520 - lblW, x1));
+      const showLbl = lx >= lastFireLblEnd + 6;
+      if (showLbl) lastFireLblEnd = lx + lblW;
+      const col = p.isCohort ? '#0f766e' : '#0d9488';
+      const tip = p.isCohort
+        ? `HPRC Rel. 2 Fiber-seq FIRE cohort peak · ${p.pa}% pooled (${p.nh} haps) · ${trackChrom}:${p.start.toLocaleString()}-${p.end.toLocaleString()}`
+        : `Fiber-seq FIRE (${p.cell}) · ${trackChrom}:${p.start.toLocaleString()}-${p.end.toLocaleString()}`;
+      bodySvg += `<g><title>${esc(tip)}</title>
+        <rect x="${x1.toFixed(1)}" y="${barY}" width="${(x2 - x1).toFixed(1)}" height="7.5" rx="0.5" fill="${col}" opacity="${p.isCohort ? '0.95' : '0.82'}"/>
+        ${showLbl ? `<text x="${lx.toFixed(1)}" y="${barY + 15.5}" font-size="6.9" font-family="Menlo,Consolas,monospace" font-weight="${p.isCohort ? '700' : '400'}" fill="#0f5f58">${esc(lblTxt)}</text>` : ''}
+      </g>`;
+    });
+    curY += 27;
   }
 
   // 3. PanDarkDB catalog neighbors (polymorphic TEs, lncRNAs, pseudogenes, miRNAs, ncORFs)
@@ -5634,6 +6167,7 @@ function renderNearbyHtml(r) {
   LOCUS_VIEW = { uid: r.uid, chrom, origCenter: center, center, half: initHalf, origHalf: initHalf };
   const toggleSpecs = [
     ['genes',   'Genes (GENCODE)', '#1e3a5f'],
+    ['fire',    'Fiber-seq FIRE',  '#0f766e'],
     ['pandark', 'PanDarkDB',       '#1b7340'],
     ['herv',    'HERVs / LTRs',    '#9a5b13'],
     ['line',    'LINEs',           '#2f6d7a'],
@@ -5713,6 +6247,9 @@ function renderPanRefsHtml(r) {
   }
   if (r.hasCcre || r.hasTfbs) {
     add('ENCODE Project Consortium, Nature 2020 (ENCODE v3 cCREs / TFBS)', 'https://pubmed.ncbi.nlm.nih.gov/32728249/');
+  }
+  if (r.fire || (r.chrom && r.chrom.startsWith('chr') && r.start > 0)) {
+    add('Vollger, Stergachis et al. (HPRC Rel. 2 Fiber-seq FIRE chromatin atlas)', 'https://fiberseq.github.io/UCSC-Fiber-seq-hub/hub.txt');
   }
   if (r.hasGwas || r.kind === 'epigenome') {
     add('Taylor et al., Nature 2024 (MAGE eQTL / sQTL)', 'https://pubmed.ncbi.nlm.nih.gov/39020179/');
@@ -6042,6 +6579,7 @@ function openRecordSheet(r, pushUrl = true) {
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
   }
 
+  body += renderFiberSeqBlock(r);
   body += renderNearbyHtml(r);
   body += renderPanRefsHtml(r);
 
@@ -6049,7 +6587,9 @@ function openRecordSheet(r, pushUrl = true) {
   const isPinned = compareMap.has(r.uid);
   linkRow.push(`<button class="act-link ${isPinned ? 'active' : ''}" onclick="togglePin('${esc(r.uid)}');openRecordSheet(DB.byUid['${esc(r.uid)}'])">${isPinned ? '✓ Pinned to compare' : '+ Pin to compare'}</button>`);
   if (r.chrom && r.chrom.startsWith('chr') && r.start > 0) {
-    linkRow.push(`<a class="act-link" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${r.chrom}:${Math.max(1, r.start - 500)}-${Math.max(r.end, r.start + 500) + 500}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a>`);
+    const posStr = `${r.chrom}:${Math.max(1, r.start - 500)}-${Math.max(r.end, r.start + 500) + 500}`;
+    linkRow.push(`<a class="act-link" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${posStr}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a>`);
+    linkRow.push(`<a class="act-link" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${posStr}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">UCSC + Fiber-seq Hub ${bi('box-arrow-up-right', 11)}</a>`);
   }
   if (r.chm13) {
     linkRow.push(`<a class="act-link" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hs1&position=${encodeURIComponent(r.chm13.replace(/,/g, ''))}" target="_blank" rel="noopener">UCSC T2T-CHM13 ${bi('box-arrow-up-right', 11)}</a>`);
@@ -6063,6 +6603,8 @@ function openRecordSheet(r, pushUrl = true) {
   openSheet(r.name, `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''} · ${r.subId}`, body);
   if (pushUrl) syncUrlState(true);
   if (LOCUS_STRAT_STATE) updateLocusStratifier();
+  if (document.getElementById('fiberseq-lineage-box')) fetchLiveFiberSeqLineages(r);
+  if (document.getElementById('rna-te-arch-host')) loadRnaTeArchitecture(r);
   if (LOCUS_VIEW.uid === r.uid && document.getElementById('locus-track-svg-host')) {
     renderLocalLocusTrackInto();
     initLocusTrackControls();
