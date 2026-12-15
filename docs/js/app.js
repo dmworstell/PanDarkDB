@@ -239,8 +239,9 @@ function renderFstChart() {
   const items = [
     ['GOLD_TAG (r² ≥ 0.80)', tt.GOLD_TAG || 0, '#047857'],
     ['UNTAGGED (Long-Read Only)', tt.UNTAGGED || 0, '#b91c1c'],
-    ['ANCESTRY_SPECIFIC', tt.ANCESTRY_SPECIFIC || 0, '#b45309'],
-    ['SUGGESTIVE', tt.SUGGESTIVE || 0, '#475569'],
+    ['ANCESTRY_SPECIFIC', tt.ANCESTRY_SPECIFIC_TAG || 0, '#b45309'],
+    ['SUGGESTIVE', tt.SUGGESTIVE_TAG || 0, '#475569'],
+    ['Unassessed / NA', tt.NA || 0, '#94a3b8'],
   ];
   document.getElementById('tag-tier-bars').innerHTML = `
     <div style="font-size:12px;font-weight:600;color:var(--navy);margin-bottom:6px;">1KGP 30× Short-Read Tag-SNP Imputability (n = ${tot.toLocaleString()})</div>

@@ -25,7 +25,7 @@
         <button class="nav-tab" data-tab="fasta">FASTA Builder</button>
         <button class="nav-tab" data-tab="downloads">Downloads &amp; API</button>
       </nav>
-      <a class="sister-pill" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">Open Sister Server: DarkEpi &rarr;</a>
+      <a class="sister-pill" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi Server &rarr;</a>
     </div>
   </header>
 
@@ -169,8 +169,8 @@
             <option value="NonLTR_Retrotransposon_LINE1">LINE-1 (5,237)</option>
             <option value="HERV_Retroviridae">HERV / Retroviridae (4,250)</option>
             <option value="Other_Retrotransposon">Other Retrotransposons (448)</option>
-            <option value="Metaviridae">Domesticated Metaviridae (42)</option>
-            <option value="Other_LTR">Other LTR (11)</option>
+            <option value="LTR_Retrotransposon_Metaviridae">Domesticated Metaviridae (42)</option>
+            <option value="Other_LTR_Retroelement">Other LTR (11)</option>
           </select>
           <select id="loci-chr" onchange="lociPage=1;renderLoci()">
             <option value="">All Chroms</option>
@@ -205,8 +205,8 @@
             <option value="">All 1KGP LD Tiers</option>
             <option value="GOLD_TAG">GOLD_TAG (r² &ge; 0.80)</option>
             <option value="UNTAGGED">UNTAGGED (Long-Read Only!)</option>
-            <option value="ANCESTRY_SPECIFIC">ANCESTRY_SPECIFIC</option>
-            <option value="SUGGESTIVE">SUGGESTIVE</option>
+            <option value="ANCESTRY_SPECIFIC_TAG">ANCESTRY_SPECIFIC_TAG (204)</option>
+            <option value="SUGGESTIVE_TAG">SUGGESTIVE_TAG (105)</option>
           </select>
           <label>Min F<sub>ST</sub> <input id="tr-fst" type="number" step="0.05" min="0" max="1" value="0" style="width:65px;" oninput="traitsPage=1;renderTraits()" /></label>
           <label><input id="tr-gwas" type="checkbox" onchange="traitsPage=1;renderTraits()" /> GWAS/QTL Linked</label>
@@ -263,7 +263,7 @@
           <label><input id="fb-b" type="checkbox" checked onchange="updateFastaPreview()" /> Aim (b) Pan-Human Conserved Ribo-seq ORFs</label>
           <label><input id="fb-alt" type="checkbox" checked onchange="updateFastaPreview()" /> Polymorphic Non-GRCh38 Variants</label>
           <label><input id="fb-k113" type="checkbox" checked onchange="updateFastaPreview()" /> Non-Ref HERV-K113</label>
-          <label>Min Length (aa) <input id="fb-minaa" type="number" value="20" min="8" max="500" style="width:65px;" oninput="updateFastaPreview()" /></label>
+          <label>Min Length (aa) <input id="fb-minaa" type="number" value="15" min="8" max="500" style="width:65px;" oninput="updateFastaPreview()" /></label>
           <input id="fb-gene" type="text" placeholder="Optional gene filter..." oninput="updateFastaPreview()" />
         </div>
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
