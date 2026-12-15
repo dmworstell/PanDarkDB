@@ -298,7 +298,7 @@ def main():
                         g = pseudos[idx]
                         pg_poly[idx].add(lbl)
                         tag_kind = "transcribed pseudogene" if g["tr"] else "pseudogene"
-                        found.append(f"{g['sym']} ({tag_kind})")
+                        found.append(g["sym"] if "pseudogene" in g["sym"].lower() else f"{g['sym']} ({tag_kind})")
             if found:
                 hits_n += 1
                 append_rna(obj, found)
@@ -322,7 +322,7 @@ def main():
                     seen_i.add(idx)
                     g = pseudos[idx]
                     tag_kind = "transcribed pseudogene" if g["tr"] else "pseudogene"
-                    found.append(f"{g['sym']} ({tag_kind})")
+                    found.append(g["sym"] if "pseudogene" in g["sym"].lower() else f"{g['sym']} ({tag_kind})")
                     pg_poly[idx].add(f"HML-2 ({h.get('loc') or h['id']})")
         if found:
             append_rna(h, found)

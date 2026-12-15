@@ -34,9 +34,7 @@ const SORT_STATE = {
   donors:   { col: 'herv_orf', dir: -1 },
 };
 
-const DIAMOND_BOTH = '<svg width="8" height="11" viewBox="0 0 8 11" style="vertical-align:-1px"><path d="M4 0L7.5 4.2H0.5Z" fill="currentColor" opacity="0.45"/><path d="M4 11L0.5 6.8H7.5Z" fill="currentColor" opacity="0.45"/></svg>';
-const DIAMOND_ASC  = '<svg width="8" height="11" viewBox="0 0 8 11" style="vertical-align:-1px"><path d="M4 0L7.5 4.2H0.5Z" fill="currentColor"/><path d="M4 11L0.5 6.8H7.5Z" fill="currentColor" opacity="0.22"/></svg>';
-const DIAMOND_DESC = '<svg width="8" height="11" viewBox="0 0 8 11" style="vertical-align:-1px"><path d="M4 0L7.5 4.2H0.5Z" fill="currentColor" opacity="0.22"/><path d="M4 11L0.5 6.8H7.5Z" fill="currentColor"/></svg>';
+// Sort indicators are rendered via CSS triangles on .sort-ico (.sort-asc / .sort-desc)
 
 const EXAMPLE_SETS = {
   hml2_1q22: { mode: 'single', text: 'HML-2 1q22' },
@@ -1465,10 +1463,10 @@ function updateSortHeaders(tableKey) {
   if (!thead) return;
   const st = SORT_STATE[tableKey];
   thead.querySelectorAll('th.sortable').forEach(th => {
-    const ico = th.querySelector('.sort-ico');
     const active = th.dataset.sort === st.col;
     th.classList.toggle('sorted', active);
-    if (ico) ico.innerHTML = active ? (st.dir === 1 ? DIAMOND_ASC : DIAMOND_DESC) : DIAMOND_BOTH;
+    th.classList.toggle('sort-asc', active && st.dir === 1);
+    th.classList.toggle('sort-desc', active && st.dir === -1);
   });
 }
 
@@ -2017,7 +2015,7 @@ async function fetchGenotypingFlanks() {
       <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button class="btn btn-sm" onclick="navigator.clipboard?.writeText(lastFetchedDna.primer3)">Copy Primer3 template</button>
         <button class="btn btn-sm" onclick="dl(lastFetchedDna.filename, lastFetchedDna.seq + '\\n', 'text/plain')">Download flanks (.fna)</button>
-        <a class="btn btn-sm" href="https://www.primer3plus.com/" target="_blank" rel="noopener">Primer3Plus &nearr;</a>
+        <a class="btn btn-sm" href="https://www.primer3plus.com/" target="_blank" rel="noopener">Primer3Plus</a>
         <span class="note-line">400 bp upstream + 400 bp downstream · Primer3 target bracketed</span>
       </div>`;
   } catch (err) {
@@ -2199,7 +2197,7 @@ function renderLocalLocusTrackInto() {
     const anc = f === 0 ? 'start' : (f === 1 ? 'end' : 'middle');
     return `<line x1="${x.toFixed(1)}" y1="26" x2="${x.toFixed(1)}" y2="66" stroke="#edf1f5" stroke-width="1"/>
       <line x1="${x.toFixed(1)}" y1="44" x2="${x.toFixed(1)}" y2="49" stroke="#9aa5b4" stroke-width="1"/>
-      <text x="${x.toFixed(1)}" y="84" text-anchor="${anc}" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#667085">${txt}</text>`;
+      <text x="${x.toFixed(1)}" y="84" text-anchor="${anc}" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#667085">${txt}</text>`;
   }).join('');
 
   // De-collide up to 14 labels across top/bottom lanes
@@ -2210,17 +2208,18 @@ function renderLocalLocusTrackInto() {
     const mid = (n.start + (n.end || n.start)) / 2;
     const cx = Math.max(26, Math.min(514, xOf(mid)));
     const fill = n.hasCcre ? '#dc6803' : (n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' ? '#1b7340' : '#667085');
-    const canTop = usedTop.every(ux => Math.abs(ux - cx) >= 64);
-    const canBot = usedBot.every(ux => Math.abs(ux - cx) >= 64);
+    const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), 13);
+    const canTop = usedTop.every(ux => Math.abs(ux - cx) >= 94);
+    const canBot = usedBot.every(ux => Math.abs(ux - cx) >= 94);
     let labelSvg = '';
     if (canTop) {
       usedTop.push(cx);
       labelSvg = `<line x1="${cx.toFixed(1)}" y1="24" x2="${cx.toFixed(1)}" y2="44" stroke="${fill}" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="18" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#1b2430">${esc(trimText(n.name, 13))}</text>`;
+        <text x="${cx.toFixed(1)}" y="18" text-anchor="middle" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#1b2430">${esc(shortLbl)}</text>`;
     } else if (canBot) {
       usedBot.push(cx);
       labelSvg = `<line x1="${cx.toFixed(1)}" y1="48" x2="${cx.toFixed(1)}" y2="63" stroke="${fill}" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="73" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#1b2430">${esc(trimText(n.name, 13))}</text>`;
+        <text x="${cx.toFixed(1)}" y="73" text-anchor="middle" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#1b2430">${esc(shortLbl)}</text>`;
     }
     return `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
       <title>${esc(n.name)} · ${esc(n.typeLabel)} · ${esc(n.varLabel)}</title>
@@ -2385,7 +2384,7 @@ function openRecordSheet(r) {
           <button class="btn btn-sm" onclick="navigator.clipboard?.writeText('${esc(x.seq)}')">Copy AA</button>
           <button class="btn btn-sm" onclick="dl('${esc(x.sym)}_${esc(x.id)}.faa','${esc(faaHdr)}\\n${esc(x.seq)}\\n','text/plain')">Download AA (.faa)</button>
           ${x.s > 0 ? `<button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch ${x.exons && x.exons.length ? 'spliced CDS DNA' : 'GRCh38 DNA'}</button>` : ''}
-          <a class="btn btn-primary btn-sm" href="https://dmworstell.github.io/DarkEpi/#screen?seq=${encodeURIComponent(x.seq)}&name=${encodeURIComponent(x.sym)}" target="_blank" rel="noopener">Screen epitopes in DarkEpi &nearr;</a>
+          <a class="btn btn-primary btn-sm" href="https://dmworstell.github.io/DarkEpi/#screen?seq=${encodeURIComponent(x.seq)}&name=${encodeURIComponent(x.sym)}" target="_blank" rel="noopener">Screen epitopes in DarkEpi</a>
         </div>`;
     } else if (x.s > 0) {
       body += `<button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA sequence</button>`;
@@ -2556,13 +2555,13 @@ function openRecordSheet(r) {
   const isPinned = compareMap.has(r.uid);
   linkRow.push(`<button class="btn btn-sm ${isPinned ? 'btn-primary' : ''}" onclick="togglePin('${esc(r.uid)}');openRecordSheet(DB.byUid['${esc(r.uid)}'])">${isPinned ? 'Pinned to compare' : '+ Pin to compare'}</button>`);
   if (r.chrom && r.chrom.startsWith('chr') && r.start > 0) {
-    linkRow.push(`<a class="btn btn-sm" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${r.chrom}:${Math.max(1, r.start - 500)}-${Math.max(r.end, r.start + 500) + 500}" target="_blank" rel="noopener">UCSC hg38 &nearr;</a>`);
+    linkRow.push(`<a class="btn btn-sm" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${r.chrom}:${Math.max(1, r.start - 500)}-${Math.max(r.end, r.start + 500) + 500}" target="_blank" rel="noopener">UCSC hg38</a>`);
   }
   if (r.chm13) {
-    linkRow.push(`<a class="btn btn-sm" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hs1&position=${encodeURIComponent(r.chm13.replace(/,/g, ''))}" target="_blank" rel="noopener">UCSC T2T-CHM13 &nearr;</a>`);
+    linkRow.push(`<a class="btn btn-sm" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hs1&position=${encodeURIComponent(r.chm13.replace(/,/g, ''))}" target="_blank" rel="noopener">UCSC T2T-CHM13</a>`);
   }
   const epSearch = r.kind === 'hml2' && r.raw.alias ? r.raw.alias.split(',')[0].trim() : r.name.split(' ')[0];
-  linkRow.push(`<a class="btn btn-sm" href="https://dmworstell.github.io/DarkEpi/#find?q=${encodeURIComponent(epSearch)}" target="_blank" rel="noopener">Check epitopes in DarkEpi &nearr;</a>`);
+  linkRow.push(`<a class="btn btn-sm" href="https://dmworstell.github.io/DarkEpi/#find?q=${encodeURIComponent(epSearch)}" target="_blank" rel="noopener">Check epitopes in DarkEpi</a>`);
   body += `<div style="display:flex;gap:8px;flex-wrap:wrap;">${linkRow.join('')}</div>`;
 
   openSheet(r.name, `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''} · ${r.subId}`, body);
