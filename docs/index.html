@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.6" />
-  <link rel="stylesheet" href="css/style.css?v=4.6" />
+  <link rel="stylesheet" href="css/style.css?v=4.7" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -127,6 +127,18 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="onFacetChange()" /> Other ncRNAs</span><span class="facet-cnt" id="cnt-cat-noncoding"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="onFacetChange()" /> Epigenome</span><span class="facet-cnt" id="cnt-cat-epigenome"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="teorf" onchange="onFacetChange()" /> Per-ORF TE records</span><span class="facet-cnt" id="cnt-cat-teorf"></span></label>
+          </details>
+
+          <details class="facet-group" open>
+            <summary>
+              <span class="facet-title">HERV / TE structure</span>
+              <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-struct-all" checked onchange="toggleFacetGroup('.b-struct-box', this.checked)" /> All</label>
+            </summary>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="internal" checked onchange="onFacetChange()" /> Internal region (HERV)</span><span class="facet-right"><button type="button" class="facet-only" onclick="event.preventDefault();event.stopPropagation();selectOnlyStruct('internal')" title="Show only HERVs with internal sequence (exclude solo-LTRs)">Only</button><span class="facet-cnt" id="cnt-struct-internal"></span></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="solo_ltr" checked onchange="onFacetChange()" /> Solo-LTR only</span><span class="facet-cnt" id="cnt-struct-solo_ltr"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="empty_site" checked onchange="onFacetChange()" /> Pre-integration / empty</span><span class="facet-cnt" id="cnt-struct-empty_site"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="non_ltr" checked onchange="onFacetChange()" /> Non-LTR TE (L1 / Alu / SVA)</span><span class="facet-cnt" id="cnt-struct-non_ltr"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="non_te" checked onchange="onFacetChange()" /> Non-TE (RNA / ncORF)</span><span class="facet-cnt" id="cnt-struct-non_te"></span></label>
           </details>
 
           <details class="facet-group" open>
@@ -283,7 +295,7 @@
             <div id="lookup-alert" class="confound-note" style="display:none;"></div>
             <div id="lookup-filter-bar" class="sub-strip" style="display:none;">
               <button class="chip-btn active" data-lf="all" onclick="setLookupSubFilter('all')">All matched</button>
-              <button class="chip-btn" data-lf="provirus" onclick="setLookupSubFilter('provirus')">Proviruses</button>
+              <button class="chip-btn" data-lf="internal" onclick="setLookupSubFilter('internal')">Internal region (HERVs)</button>
               <button class="chip-btn" data-lf="partial" onclick="setLookupSubFilter('partial')">Partially intact</button>
               <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic</button>
               <button class="chip-btn" data-lf="ccre" onclick="setLookupSubFilter('ccre')">Enhancer / Promoter</button>
@@ -628,6 +640,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.6.2"></script>
+  <script src="js/app.js?v=4.7"></script>
 </body>
 </html>
