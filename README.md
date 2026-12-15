@@ -5,7 +5,7 @@
 Live site: https://dmworstell.github.io/PanDarkDB/
 Sister epitope finder: https://dmworstell.github.io/DarkEpi/
 
-## What PanDarkDB Does (v2.0 · GRCh38)
+## What PanDarkDB Does (GRCh38 · Alpha Prototype)
 
 - **Lookup & Batch Check:** Search a single element or paste a list of HERVs, LINE-1s, solo-LTRs, non-canonical ORFs, dark-genome loci, or `chr:start-end` / BED intervals to immediately see whether each element varies across human populations, how it varies (structural polymorphism, ancestry divergence, ORF restoration/loss, regulatory/epigenome shift), and whether short-read SNPs tag it.
 - **Unified Element Catalog (Coding + Non-Coding):**
