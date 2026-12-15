@@ -5356,6 +5356,8 @@ async function loadRnaTeArchitecture(r) {
   const splOccupied = [];
   const exGapDivs = [];
 
+  // Project every individual TE inside each exon onto spliced 5'->3' coordinates
+  const splicedCandidates = [];
   perExonTe.forEach(({ ex, hits }) => {
     const exStartBp = curBp;
     const exEndBp = curBp + ex.bp;
@@ -5369,7 +5371,6 @@ async function loadRnaTeArchitecture(r) {
       splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="96" text-anchor="middle" font-size="7" font-weight="600" fill="#1e3a5f">E${ex.txIdx}</text>`;
     }
 
-    // Project every individual TE inside this exon onto spliced 5'->3' coordinates
     hits.forEach(({ t, os, oe, ovBp }) => {
       const relS = isMinus ? (ex.e - oe) : (os - ex.s);
       const relE = isMinus ? (ex.e - os) : (oe - ex.s);
@@ -5380,15 +5381,20 @@ async function loadRnaTeArchitecture(r) {
       splicedTeSvg += `<g><title>Exon ${ex.txIdx}: ${esc(t.name)} (${esc(t.cls)}/${esc(t.fam)}) · ${ovBp.toLocaleString()} bp (${((ovBp / ex.bp) * 100).toFixed(0)}% of Exon ${ex.txIdx}) · ${esc(t.chrom)}:${os.toLocaleString()}-${oe.toLocaleString()}</title>
         <rect x="${tx1.toFixed(1)}" y="100" width="${tw.toFixed(1)}" height="15" rx="0.5" fill="${col}"/>
       </g>`;
-      const lblTxt = tw >= 68 ? `${trimText(t.name, 11)} (${ovBp}bp)` : trimText(t.name, 11);
-      const lw = lblTxt.length * 4.5 + 4;
-      const lx = Math.max(10, Math.min(530 - lw, tx1 + Math.max(0, (tw - lw) / 2)));
-      if (!splOccupied.some(([a, b]) => !(lx + lw + 5 < a || lx > b + 5))) {
-        splOccupied.push([lx, lx + lw]);
-        splicedLblSvg += `<text x="${lx.toFixed(1)}" y="125" font-size="7.2" font-family="Menlo,Consolas,monospace" font-weight="600" fill="#1a1a1a">${esc(lblTxt)}</text>`;
-      }
+      splicedCandidates.push({ t, ovBp, tx1, tw });
     });
     curBp = exEndBp;
+  });
+
+  // Label widest spliced TE segments first so major cassettes (e.g. 284 bp AluSx, 296 bp AluY) aren't displaced by tiny edge slivers
+  splicedCandidates.sort((a, b) => b.tw - a.tw).forEach(({ t, ovBp, tx1, tw }) => {
+    const lblTxt = tw >= 68 ? `${trimText(t.name, 11)} (${ovBp}bp)` : trimText(t.name, 11);
+    const lw = lblTxt.length * 4.5 + 4;
+    const lx = Math.max(10, Math.min(530 - lw, tx1 + Math.max(0, (tw - lw) / 2)));
+    if (!splOccupied.some(([a, b]) => !(lx + lw + 5 < a || lx > b + 5))) {
+      splOccupied.push([lx, lx + lw]);
+      splicedLblSvg += `<text x="${lx.toFixed(1)}" y="125" font-size="7.2" font-family="Menlo,Consolas,monospace" font-weight="600" fill="#1a1a1a">${esc(lblTxt)}</text>`;
+    }
   });
 
   const divLinesSvg = exGapDivs.map(dx =>
@@ -5993,7 +5999,7 @@ function renderLocalLocusTrackInto() {
         ${showLbl ? `<text x="${lx.toFixed(1)}" y="${barY + 15.5}" font-size="6.9" font-family="Menlo,Consolas,monospace" font-weight="${p.isCohort ? '700' : '400'}" fill="#0f5f58">${esc(lblTxt)}</text>` : ''}
       </g>`;
     });
-    curY += 27;
+    curY += 32;
   }
 
   // 3. PanDarkDB catalog neighbors (polymorphic TEs, lncRNAs, pseudogenes, miRNAs, ncORFs)
@@ -6055,7 +6061,7 @@ function renderLocalLocusTrackInto() {
           ${showLbl ? `<text x="${lx.toFixed(1)}" y="${barY + 16}" font-size="7" font-family="Menlo,Consolas,monospace" fill="#4b5563">${esc(lblTxt)}</text>` : ''}
         </g>`;
       });
-      curY += 27;
+      curY += 31;
     });
   }
 
