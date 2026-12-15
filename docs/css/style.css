@@ -322,14 +322,23 @@ thead th:last-child, tbody td:last-child { padding-right: 18px; }
 th.sorted .sort-ico { color: var(--ink); }
 
 tbody tr { background: #ffffff; }
+tbody tr:nth-child(even) { background: #fafafa; }
 tbody td {
   padding: 9px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top;
 }
 tbody tr.row-click { cursor: pointer; }
-tbody tr.row-click:hover { background: #f6f8fb; }
+tbody tr.row-click:hover { background: #f0f5fa; }
 tbody tr.match-divider td {
-  background: #fafafa; color: var(--muted); font-size: 12.5px; font-weight: 700;
+  background: #f2f3f5; color: var(--muted); font-size: 12.5px; font-weight: 700;
   padding: 6px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+
+.sort-inline {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted);
+}
+.sort-inline select {
+  padding: 3px 6px; border: 1px solid var(--line); border-radius: 2px; background: #ffffff;
+  color: var(--ink); font-size: 12.5px; font-family: var(--font); cursor: pointer;
 }
 
 .cell-primary { font-weight: 600; color: var(--ink); }
@@ -503,6 +512,7 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
 .seg-alt { background: #8f6324; }
 .seg-stop { background: #a61c1c; }
 .seg-fs { background: #c45d14; }
+.seg-del { background: #7f1d1d; }
 .seg-miss { background: #c8c8c8; }
 .prob-legend { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12px; color: var(--muted); }
 .prob-swatch { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }

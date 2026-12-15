@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.3" />
-  <link rel="stylesheet" href="css/style.css?v=4.3" />
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.4" />
+  <link rel="stylesheet" href="css/style.css?v=4.4" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -113,7 +113,8 @@
               <span class="facet-title">Element class</span>
               <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-cat-all" checked onchange="toggleFacetGroup('.b-cat-box', this.checked)" /> All</label>
             </summary>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="onFacetChange()" /> HERVs (incl. HML-2)</span><span class="facet-cnt" id="cnt-cat-herv"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="hml2" checked onchange="onFacetChange()" /> HERV-K (HML-2)</span><span class="facet-cnt" id="cnt-cat-hml2"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="onFacetChange()" /> Other HERVs</span><span class="facet-cnt" id="cnt-cat-herv"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="onFacetChange()" /> LINE-1</span><span class="facet-cnt" id="cnt-cat-line1"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="alu" checked onchange="onFacetChange()" /> Alu SINE</span><span class="facet-cnt" id="cnt-cat-alu"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="sva" checked onchange="onFacetChange()" /> SVA retroposon</span><span class="facet-cnt" id="cnt-cat-sva"></span></label>
@@ -128,11 +129,23 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="teorf" onchange="onFacetChange()" /> Per-ORF TE records</span><span class="facet-cnt" id="cnt-cat-teorf"></span></label>
           </details>
 
+          <details class="facet-group" open>
+            <summary>
+              <span class="facet-title">Coding / ORF intactness</span>
+              <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-code-all" checked onchange="toggleFacetGroup('.b-code-box', this.checked)" /> All</label>
+            </summary>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="full" checked onchange="onFacetChange()" /> Fully intact (&ge;95%)</span><span class="facet-cnt" id="cnt-code-full"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="partial" checked onchange="onFacetChange()" /> Partially intact</span><span class="facet-cnt" id="cnt-code-partial"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="disrupted" checked onchange="onFacetChange()" /> Disrupted (0% ORF)</span><span class="facet-cnt" id="cnt-code-disrupted"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="noncoding" checked onchange="onFacetChange()" /> Non-coding / RNA</span><span class="facet-cnt" id="cnt-code-noncoding"></span></label>
+          </details>
+
           <details class="facet-group" id="facet-grp-reg">
             <summary>
               <span class="facet-title">Regulatory &amp; features <span id="reg-active-cnt" class="note-line" style="font-weight:400;"></span></span>
               <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-feat-all" onchange="toggleFacetGroup('.b-feat-box', this.checked)" /> All</label>
             </summary>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="provirus" onchange="onFacetChange()" /> Proviruses / coding TEs</span><span class="facet-cnt" id="cnt-feat-provirus"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="ccre" onchange="onFacetChange()" /> Enhancer / Promoter</span><span class="facet-cnt" id="cnt-feat-ccre"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="onFacetChange()" /> TF binding site</span><span class="facet-cnt" id="cnt-feat-tfbs"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="onFacetChange()" /> Overlaps TE exon</span><span class="facet-cnt" id="cnt-feat-te_exon"></span></label>
@@ -190,6 +203,19 @@
               <div class="view-tab-right">
                 <strong id="browse-count" style="color:var(--ink);"></strong>
                 <span class="sep-dot">&middot;</span>
+                <label class="sort-inline" for="browse-sort-preset">
+                  <span>Sort:</span>
+                  <select id="browse-sort-preset" onchange="applySortPreset(this.value)">
+                    <option value="var:1">Default / variability</option>
+                    <option value="partial:-1">Partially intact proviruses first</option>
+                    <option value="intact:-1">Most intact ORFs first</option>
+                    <option value="freq:-1">Highest population frequency</option>
+                    <option value="fst:-1">Most ancestry-divergent (Fst)</option>
+                    <option value="chr:1">Genomic order (chr1 &rarr; Y)</option>
+                    <option value="name:1">Alphabetical (A &rarr; Z)</option>
+                  </select>
+                </label>
+                <span class="sep-dot">&middot;</span>
                 <button type="button" class="act-link" id="btn-copy-view" onclick="copyCurrentViewLink()">Copy view</button>
                 <details class="inline-menu" id="cols-menu">
                   <summary>Columns &#9662;</summary>
@@ -240,6 +266,8 @@
             <div id="lookup-alert" class="confound-note" style="display:none;"></div>
             <div id="lookup-filter-bar" class="sub-strip" style="display:none;">
               <button class="chip-btn active" data-lf="all" onclick="setLookupSubFilter('all')">All matched</button>
+              <button class="chip-btn" data-lf="provirus" onclick="setLookupSubFilter('provirus')">Proviruses</button>
+              <button class="chip-btn" data-lf="partial" onclick="setLookupSubFilter('partial')">Partially intact</button>
               <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic</button>
               <button class="chip-btn" data-lf="ccre" onclick="setLookupSubFilter('ccre')">Enhancer / Promoter</button>
               <button class="chip-btn" data-lf="tfbs" onclick="setLookupSubFilter('tfbs')">TF binding site</button>
@@ -577,6 +605,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.3.1"></script>
+  <script src="js/app.js?v=4.4"></script>
 </body>
 </html>
