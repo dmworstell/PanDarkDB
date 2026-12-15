@@ -45,16 +45,37 @@ class PanDarkHandler(BaseHTTPRequestHandler):
 
         if u.path == "/api/ncorfs":
             track = qs.get("track", [""])[0]
+            orf_class = qs.get("orf_class", [""])[0]
             min_intact = float(qs.get("min_intact", ["0"])[0])
-            sql = "SELECT * FROM ncorfs WHERE intact_pct >= ?"
+            sql = "SELECT * FROM ncorfs WHERE COALESCE(intact_pct, 0) >= ?"
             params = [min_intact]
             if track:
                 sql += " AND track LIKE ?"
                 params.append(f"%{track}%")
+            if orf_class:
+                sql += " AND orf_class = ?"
+                params.append(orf_class)
             if q:
                 sql += " AND (sym LIKE ? OR id LIKE ? OR ensg LIKE ? OR edits LIKE ?)"
                 params.extend([f"%{q}%"] * 4)
             sql += " ORDER BY intact_pct DESC LIMIT ?"
+            params.append(limit)
+            return self._send_json({"results": query_db(sql, params)})
+
+        if u.path == "/api/te_orfs":
+            fam = qs.get("family", [""])[0]
+            poly = qs.get("poly", [""])[0]
+            sql = "SELECT * FROM te_orfs WHERE 1=1"
+            params = []
+            if fam:
+                sql += " AND family = ?"
+                params.append(fam)
+            if poly == "1":
+                sql += " AND is_poly = 1"
+            if q:
+                sql += " AND (locus_id LIKE ? OR subfamily LIKE ? OR feature LIKE ? OR domain LIKE ?)"
+                params.extend([f"%{q}%"] * 4)
+            sql += " ORDER BY global_fst DESC NULLS LAST LIMIT ?"
             params.append(limit)
             return self._send_json({"results": query_db(sql, params)})
 

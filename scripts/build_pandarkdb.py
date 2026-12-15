@@ -3,10 +3,12 @@
 Build PanDarkDB production data bundle (static GitHub Pages JSON/JSON.gz/FASTA + SQLite DB).
 Unifies:
   1. Pan-HERV & Human Retroelement Pangenome Reference v1.0 (377 donors / 754 HPRC R2+R3 haplotypes,
-     9,988 GRCh38 TE loci, 16,013 Pfam ATG-ORFs, 6,165 rescued ORFs, 2,489 polymorphic traits,
-     1,341 replication-competent LINE-1 loci, 217 purified solo-LTRs, 322 HML-2 loci, 441 GWAS/QTL, 76 epigenome leads)
-  2. Dark-Genome Non-Canonical ORFs (GENCODE Phase-I Ribo-seq, nuORFdb pan-cancer, HPRC Aim a1
-     non-reference restored/extended/fused ORFs, Aim a2 polymorphic Alu insertion ORFs, and post-RT dark matter)
+     9,988 GRCh38 TE loci, ALL 16,013 Pfam ATG-ORFs, 6,165 rescued ORFs, 2,489 polymorphic traits,
+     4,913 coding / 1,341 replication-competent LINE-1 loci, 217 purified solo-LTRs, 322 HML-2 loci,
+     441 GWAS/QTL links, 76 epigenome leads)
+  2. ALL 7,264 GENCODE Phase-I Ribo-seq ORFs genotyped across HPRC Release 2 (462 autosome /
+     346 chrX / 116 chrY phased haplotypes), plus 75 pan-cancer nuORFdb ORFs, 28 HPRC Aim (a)
+     non-reference restored/fused & polymorphic TE insertion ORFs, and 24 radiation-inducible ORFs.
 """
 import csv
 import gzip
@@ -63,6 +65,7 @@ print("1. Loading Pan-HERV & Retroelement v1.0 tables (377 donors / 754 haplotyp
 donors_raw = read_tsv(f"{PANHERV_T}/01_cohort_377_donors.tsv")
 loci_raw = read_tsv(f"{PANHERV_T}/02_master_locus_catalog_GRCh38.tsv")
 traits_raw = read_tsv(f"{PANHERV_T}/03_polymorphic_traits_popgen_754hap.tsv")
+te_orfs_raw = read_tsv(f"{PANHERV_T}/04_orf_intactness_by_locus_GRCh38.tsv")
 rescued_raw = read_tsv(f"{PANHERV_T}/05_ref_disrupted_rescued_orfs_GRCh38.tsv")
 l1_raw = read_tsv(f"{PANHERV_T}/06_line1_replication_competent_catalog.tsv")
 sololtr_raw = read_tsv(f"{PANHERV_T}/07_polymorphic_sololtr_217_purified_atlas.tsv")
@@ -111,6 +114,23 @@ for r in loci_raw:
         "gw": inum(r["any_gwas_gold"]), "qtl": inum(r["any_mage_qtl_gold"]),
     })
 write_gz_json(f"{OUT_DATA}/te_loci.json.gz", loci)
+
+# ALL 16,013 Pfam-verified TE ATG-ORFs (754 haplotypes)
+te_orfs = []
+for r in te_orfs_raw:
+    te_orfs.append({
+        "lid": r["locus_id"], "c": r["chrom"], "s": inum(r["start"]), "e": inum(r["end"]), "st": r["strand"],
+        "cls": r["element_class"], "fam": r["family"], "sub": r["subfamily"],
+        "gn": "" if r["gene_symbol"] == "NA" else r["gene_symbol"],
+        "ft": r["feature_name"], "dom": "" if r["top_domain_hits"] == "NA" else r["top_domain_hits"],
+        "ref_aa": inum(r["ref_core_max_aa"]), "mod_aa": inum(r["hap_modal_aa"]), "max_aa": inum(r["hap_max_aa"]),
+        "n_int": inum(r["n_haplotypes_intact"]), "freq": fnum(r["intact_freq_754"]),
+        "n_res": inum(r["n_true_restored_haps"]), "n_lost": inum(r["n_true_lost_haps"]),
+        "poly": 1 if r["is_polymorphic_coding"] in ("1", "True", "TRUE", "true") else 0,
+        "afr": fnum(r["AF_AFR"]), "amr": fnum(r["AF_AMR"]), "eas": fnum(r["AF_EAS"]),
+        "eur": fnum(r["AF_EUR"]), "sas": fnum(r["AF_SAS"]), "fst": fnum(r["global_Fst"]),
+    })
+write_gz_json(f"{OUT_DATA}/te_orfs_16013.json.gz", te_orfs)
 
 # Compact polymorphic traits (2,489 rows)
 traits = []
@@ -161,7 +181,7 @@ for r in rescued_raw:
     })
 write_gz_json(f"{OUT_DATA}/rescued_orfs.json.gz", rescued)
 
-# Replication-competent LINE-1 (keep all 4,913 compact) + Solo-LTR (217) + HML-2 (322) + GWAS/QTL (441) + Epigenome (76)
+# Replication-competent LINE-1 (4,913) + Solo-LTR (217) + HML-2 (322) + GWAS/QTL (441)
 l1_compact = []
 l1_rc_count = 0
 for r in l1_raw:
@@ -209,44 +229,24 @@ hml2_compact = [{
 } for r in hml2_raw]
 write_json(f"{OUT_DATA}/hml2_322.json", hml2_compact)
 
-print("2. Loading Dark-Genome ncORF & Aim (a) Non-Reference HPRC Release 2 tables...")
-# Load FASTA sequences so users can download & inspect exact amino-acid sequences!
-fasta_seqs = {}
-cur_h = None
-with open(f"{PANC}/pancancer_hprc_augmented_dark_orfs.fasta") as f:
-    for l in f:
-        l = l.strip()
-        if l.startswith(">"):
-            cur_h = l[1:].split()[0]
-            fasta_seqs[cur_h] = ""
-        elif cur_h:
-            fasta_seqs[cur_h] += l
-
-# Map gene+len -> seq fallback
-seq_by_sym_len = {}
-for h, sq in fasta_seqs.items():
-    parts = h.split("|")
-    if len(parts) >= 2:
-        seq_by_sym_len[(parts[1], len(sq))] = (h, sq)
-
+print("2. Loading ALL Dark-Genome Non-Canonical ORFs (ALL 7,264 GENCODE Ribo-seq + Aim a + nuORFdb + RT)...")
 ncorfs = []
+
 # 2A: Aim (a1) HPRC Non-Reference Restored / Extended / Fused ORFs (26 rows)
 for r in read_tsv(f"{PANC}/final_verified_aim_a1_hprc_orfs.tsv"):
     ncorfs.append({
         "id": f"A1|{r['sym']}|{r['hprc_orf_aa']}aa",
         "track": "Aim (a) HPRC Non-Ref ORF",
-        "source": r["category"],
-        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "st": "",
-        "aa": inum(r["hprc_orf_aa"]), "ref_aa": inum(r["grch38_orf_aa"]), "start_codon": "ATG",
+        "cls": r["category"],
+        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "s": 0, "e": 0, "st": "",
+        "aa": inum(r["hprc_orf_aa"]), "ref_aa": inum(r["grch38_orf_aa"]), "sc": "ATG",
         "intact": fnum(r["pct_global"]), "refprot": 0.0,
         "afr": fnum(r["pct_AFR"]), "amr": fnum(r["pct_AMR"]), "eas": fnum(r["pct_EAS"]),
         "eur": fnum(r["pct_EUR"]), "sas": fnum(r["pct_SAS"]),
         "gap": fnum(r["max_anc_delta"]),
         "sv": 1 if ("ins" in r["sample_edits"].lower() or len(r["sample_edits"]) > 25) else 0,
         "edits": r["sample_edits"], "cancer": r.get("top_cancers_exonic") or r["top_cancers"],
-        "gtex": fnum(r["gtex_som_med"]), "norm": fnum(r.get("exonic_norm_p90") or r["tcga_norm_p90"]),
-        "sb": inum(r.get("n_sb")), "top_sb": r.get("top_sb", ""),
-        "seq": r["hprc_orf_seq"],
+        "gtex": fnum(r["gtex_som_med"]), "tis": "", "seq": r["hprc_orf_seq"],
     })
 
 # 2B: Aim (a2) Polymorphic TE / Alu Insertion ORFs (2 rows)
@@ -254,73 +254,87 @@ for r in read_tsv(f"{PANC}/verified_clean_aim_a2_insertion_orfs.tsv"):
     ncorfs.append({
         "id": f"A2|{r['sym']}|{r['te_hint']}|{r['orf_aa_len']}aa",
         "track": "Aim (a) Polymorphic TE Insertion",
-        "source": f"{r['te_hint']} (+{r['ins_len_bp']}bp)",
-        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "st": r["orf_dir"],
-        "aa": inum(r["orf_aa_len"]), "ref_aa": 0, "start_codon": "ATG",
+        "cls": f"{r['te_hint']} (+{r['ins_len_bp']}bp)",
+        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "s": inum(r["pos"]), "e": inum(r["pos"]), "st": r["orf_dir"],
+        "aa": inum(r["orf_aa_len"]), "ref_aa": 0, "sc": "ATG",
         "intact": fnum(r["pct_global"]), "refprot": 0.0,
         "afr": fnum(r["pct_AFR"]), "amr": fnum(r["pct_AMR"]), "eas": fnum(r["pct_EAS"]),
         "eur": fnum(r["pct_EUR"]), "sas": fnum(r["pct_SAS"]),
         "gap": round(max(fnum(r["pct_AFR"],0),fnum(r["pct_AMR"],0),fnum(r["pct_EAS"],0),fnum(r["pct_EUR"],0),fnum(r["pct_SAS"],0)) - min(fnum(r["pct_AFR"],0),fnum(r["pct_AMR"],0),fnum(r["pct_EAS"],0),fnum(r["pct_EUR"],0),fnum(r["pct_SAS"],0)), 1),
         "sv": 1, "edits": f"{r['chrom']}:{r['pos']} +{r['ins_len_bp']}bp {r['te_hint']}",
         "cancer": f"{r['best_cancer']}:{r['best_pct_ge1']}%",
-        "gtex": fnum(r["gtex_som_med"]), "norm": fnum(r["tcga_norm_p90"]),
-        "sb": 3 if r["sym"] == "XXbac-BPG254F23.7" else 0, "top_sb": "HLFSLQHSI" if r["sym"] == "XXbac-BPG254F23.7" else "",
-        "seq": r["orf_seq"],
+        "gtex": fnum(r["gtex_som_med"]), "tis": "", "seq": r["orf_seq"],
     })
 
 # 2C: Aim (b) Pan-Cancer nuORFdb Ribo-seq ORFs (75 rows)
 for r in read_tsv(f"{PANC}/verified_pancancer_nuorfdb_hprc_v2.tsv"):
     ncorfs.append({
-        "id": r["orf_id"], "track": "Aim (b) nuORFdb Ribo-seq", "source": r["refinedType"],
-        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "st": r["strand"],
-        "aa": inum(r["aa_len"]), "ref_aa": inum(r["aa_len"]), "start_codon": r["start_codon"],
+        "id": r["orf_id"], "track": "Aim (b) nuORFdb Ribo-seq", "cls": r["refinedType"],
+        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "s": 0, "e": 0, "st": r["strand"],
+        "aa": inum(r["aa_len"]), "ref_aa": inum(r["aa_len"]), "sc": r["start_codon"],
         "intact": fnum(r["pct_intact"]), "refprot": fnum(r["pct_refprot"]),
         "afr": fnum(r["int_AFR"]), "amr": fnum(r["int_AMR"]), "eas": fnum(r["int_EAS"]),
         "eur": fnum(r["int_EUR"]), "sas": fnum(r["int_SAS"]),
         "gap": fnum(r["max_int_gap"]),
         "sv": 1 if inum(r["n_del"]) > 0 else 0,
         "edits": f"LoF: {r['top_lof'] or 'none'} | Mis: {r['top_mis'] or 'none'}",
-        "cancer": r["top_cancers"], "gtex": fnum(r["gtex_som_med"]), "norm": fnum(r["tcga_norm_p90"]),
-        "sb": 0, "top_sb": "", "seq": r["ref_prot"],
+        "cancer": r["top_cancers"], "gtex": fnum(r["gtex_som_med"]), "tis": "", "seq": r["ref_prot"],
     })
 
-# 2D: Aim (b) GENCODE Phase-I Ribo-seq GTEx-Quiet ORFs (263 rows)
-for r in read_tsv(f"{PANC}/all_gtex_quiet_riboseq_hprc_v2.tsv"):
-    aa = inum(r["aa_len"])
-    sq = seq_by_sym_len.get((r["sym"], aa), ("", ""))[1]
-    ncorfs.append({
-        "id": r["orf_id"], "track": "Aim (b) GENCODE Ribo-seq", "source": r["orf_type"],
-        "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"], "st": r["strand"],
-        "aa": aa, "ref_aa": aa, "start_codon": r["start_codon"],
-        "intact": fnum(r["pct_intact_462"]), "refprot": fnum(r["pct_refprot_462"]),
-        "afr": fnum(r["intact_AFR"]), "amr": fnum(r["intact_AMR"]), "eas": fnum(r["intact_EAS"]),
-        "eur": fnum(r["intact_EUR"]), "sas": fnum(r["intact_SAS"]),
-        "gap": fnum(r["max_intact_delta"]),
-        "sv": inum(r["sv_orf"]),
-        "edits": f"LoF: {r['top_lof'] or 'none'} | Mis: {r['top_missense'] or 'none'}",
-        "cancer": "", "gtex": fnum(r["gtex_som_med"]), "norm": None,
-        "sb": 0, "top_sb": "", "seq": sq,
-    })
-
-# 2E: GBM-RT Radiation-Induced Dark-Matter & ERVV-2 HPRC R2 ORFs (24 rows)
+# 2D: GBM-RT Radiation-Induced Dark-Matter & ERVV-2 HPRC R2 ORFs (24 rows)
 if os.path.exists(f"{DM6}/hprc_v2_orf_conservation.tsv"):
     for r in read_tsv(f"{DM6}/hprc_v2_orf_conservation.tsv"):
         ncorfs.append({
-            "id": r["orf_id"], "track": "RT-Inducible Dark Matter (GBM)", "source": r["source"],
-            "sym": r["gene"], "ensg": "", "c": r["chrom"], "st": r["strand"],
-            "aa": inum(r["aa_len"]), "ref_aa": inum(r["aa_len"]), "start_codon": "ATG",
+            "id": r["orf_id"], "track": "RT-Inducible Dark Matter (GBM)", "cls": r["source"],
+            "sym": r["gene"], "ensg": "", "c": r["chrom"], "s": 0, "e": 0, "st": r["strand"],
+            "aa": inum(r["aa_len"]), "ref_aa": inum(r["aa_len"]), "sc": "ATG",
             "intact": fnum(r["pct_intact_orf"]), "refprot": fnum(r["pct_ref_identical_prot"]),
             "afr": fnum(r["pct_intact_orf"]), "amr": fnum(r["pct_intact_orf"]),
             "eas": fnum(r["pct_intact_orf"]), "eur": fnum(r["pct_intact_orf"]), "sas": fnum(r["pct_intact_orf"]),
             "gap": 0.0, "sv": inum(r["sv_in_orf"]),
             "edits": f"Mis: {r.get('top_missense') or 'none'} | pN/pS={r.get('pN_pS','')}",
-            "cancer": "GBM+RT (fractionated)", "gtex": 0.0, "norm": 0.0,
-            "sb": 0, "top_sb": "", "seq": "",
+            "cancer": "GBM+RT (fractionated)", "gtex": 0.0, "tis": "RT-induced", "seq": "",
         })
 
-write_json(f"{OUT_DATA}/ncorfs.json", ncorfs)
+# 2E: ALL 7,264 GENCODE Phase-I Ribo-seq ORFs genotyped across HPRC Release 2!
+all_genc_path = f"{PANC}/all_7264_gencode_riboseq_hprc_v2.tsv"
+genc_count = 0
+genc_type_counts = Counter()
+if os.path.exists(all_genc_path):
+    for r in read_tsv(all_genc_path):
+        genc_count += 1
+        genc_type_counts[r["orf_type"]] += 1
+        lof_s = r["top_lof"] or "none"
+        mis_s = r["top_missense"] or "none"
+        edits = f"LoF: {lof_s} | Mis: {mis_s}"
+        if r.get("stoploss_ext"):
+            edits += f" | StopLoss: {r['stoploss_ext']}"
+        gm = fnum(r["gtex_som_med"])
+        ncorfs.append({
+            "id": r["orf_id"], "track": "Aim (b) GENCODE Ribo-seq", "cls": r["orf_type"],
+            "sym": r["sym"], "ensg": r["ensg"], "c": r["chrom"],
+            "s": inum(r["start"]), "e": inum(r["end"]), "st": r["strand"],
+            "aa": inum(r["aa_len"]), "ref_aa": inum(r["aa_len"]), "sc": r["start_codon"],
+            "intact": fnum(r["pct_intact"]), "refprot": fnum(r["pct_refprot"]),
+            "afr": fnum(r["intact_AFR"]), "amr": fnum(r["intact_AMR"]), "eas": fnum(r["intact_EAS"]),
+            "eur": fnum(r["intact_EUR"]), "sas": fnum(r["intact_SAS"]),
+            "gap": fnum(r["max_intact_delta"]),
+            "sv": inum(r["sv_orf"]),
+            "edits": edits,
+            "cancer": "GTEx-quiet (≤0.5 TPM)" if (gm is not None and gm <= 0.5) else (r["gtex_som_tis"] if r["gtex_som_tis"] != "NOT_IN_GTEX" else ""),
+            "gtex": None if gm == -1.0 else gm,
+            "tis": "" if r["gtex_som_tis"] == "NOT_IN_GTEX" else r["gtex_som_tis"],
+            "seq": r["ref_prot"],
+        })
+else:
+    raise FileNotFoundError(f"Missing {all_genc_path} — run genotype_all_7264_gencode_hprc.py first!")
 
-# Copy curated 85-sequence HPRC-augmented proteomics FASTA + manifest for one-click download & FASTA builder!
+write_gz_json(f"{OUT_DATA}/ncorfs.json.gz", ncorfs)
+# Remove legacy uncompressed ncorfs.json if present so repo stays tidy
+if os.path.exists(f"{OUT_DATA}/ncorfs.json"):
+    os.remove(f"{OUT_DATA}/ncorfs.json")
+
+# Copy curated 85-sequence HPRC-augmented proteomics FASTA + manifest
 shutil.copyfile(f"{PANC}/pancancer_hprc_augmented_dark_orfs.fasta", f"{OUT_DATA}/pandark_hprc_proteomics.fasta")
 fasta_records = []
 with open(f"{PANC}/pancancer_hprc_augmented_dark_orfs.fasta") as f:
@@ -338,14 +352,12 @@ with open(f"{PANC}/pancancer_hprc_augmented_dark_orfs.fasta") as f:
         fasta_records.append({"id": cur_id, "desc": cur_desc, "seq": "".join(cur_seq)})
 write_json(f"{OUT_DATA}/fasta_catalog.json", fasta_records)
 
-# Compute F_ST histogram bins (0..0.9 step 0.05)
 fst_bins = [0] * 18
 for x in fst_vals:
-    bi = min(17, max(0, int(x / 0.05)))
-    fst_bins[bi] += 1
+    fst_bins[min(17, max(0, int(x / 0.05)))] += 1
 
 summary = {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "build_date": "2026-12-15",
     "cohorts": {
         "te_donors": len(donors), "te_haplotypes": len(donors) * 2,
@@ -354,7 +366,7 @@ summary = {
     },
     "counts": {
         "te_loci": len(loci),
-        "pfam_te_orfs": 16013,
+        "pfam_te_orfs": len(te_orfs),
         "rescued_te_orfs": len(rescued),
         "poly_traits": len(traits),
         "line1_coding": len(l1_compact),
@@ -364,9 +376,12 @@ summary = {
         "gwas_qtl_links": len(gwas_compact),
         "epigenome_leads": len(epi_raw),
         "ncorf_records": len(ncorfs),
+        "gencode_riboseq_orfs": genc_count,
         "aim_a_nonref": sum(1 for x in ncorfs if x["track"].startswith("Aim (a)")),
+        "total_orfs": len(ncorfs) + len(te_orfs),
         "fasta_sequences": len(fasta_records),
     },
+    "gencode_orf_types": dict(genc_type_counts),
     "te_classes": dict(class_counts),
     "top_families": dict(fam_counts.most_common(12)),
     "tag_tiers": dict(tag_tier_counts),
@@ -376,20 +391,20 @@ summary = {
 }
 write_json(f"{OUT_DATA}/summary.json", summary)
 
-print("3. Building local SQLite database for FastAPI REST API...")
+print("3. Building local SQLite database for REST API...")
 if os.path.exists(OUT_SQLITE):
     os.remove(OUT_SQLITE)
 conn = sqlite3.connect(OUT_SQLITE)
 cur = conn.cursor()
 cur.execute("""CREATE TABLE ncorfs (
-    id TEXT PRIMARY KEY, track TEXT, source TEXT, sym TEXT, ensg TEXT, chrom TEXT, strand TEXT,
-    aa_len INTEGER, ref_aa INTEGER, start_codon TEXT, intact_pct REAL, refprot_pct REAL,
-    afr REAL, amr REAL, eas REAL, eur REAL, sas REAL, max_gap REAL, sv INTEGER,
-    edits TEXT, cancer TEXT, gtex REAL, norm REAL, seq TEXT)""")
-cur.executemany("INSERT OR REPLACE INTO ncorfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
-    (x["id"], x["track"], x["source"], x["sym"], x["ensg"], x["c"], x["st"], x["aa"], x["ref_aa"],
-     x["start_codon"], x["intact"], x["refprot"], x["afr"], x["amr"], x["eas"], x["eur"], x["sas"],
-     x["gap"], x["sv"], x["edits"], x["cancer"], x["gtex"], x["norm"], x["seq"]) for x in ncorfs
+    id TEXT PRIMARY KEY, track TEXT, orf_class TEXT, sym TEXT, ensg TEXT, chrom TEXT,
+    start INTEGER, end INTEGER, strand TEXT, aa_len INTEGER, ref_aa INTEGER, start_codon TEXT,
+    intact_pct REAL, refprot_pct REAL, afr REAL, amr REAL, eas REAL, eur REAL, sas REAL,
+    max_gap REAL, sv INTEGER, edits TEXT, cancer TEXT, gtex REAL, seq TEXT)""")
+cur.executemany("INSERT OR REPLACE INTO ncorfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+    (x["id"], x["track"], x["cls"], x["sym"], x["ensg"], x["c"], x["s"], x["e"], x["st"], x["aa"], x["ref_aa"],
+     x["sc"], x["intact"], x["refprot"], x["afr"], x["amr"], x["eas"], x["eur"], x["sas"],
+     x["gap"], x["sv"], x["edits"], x["cancer"], x["gtex"], x["seq"]) for x in ncorfs
 ])
 cur.execute("""CREATE TABLE te_loci (
     locus_id TEXT PRIMARY KEY, chrom TEXT, start INTEGER, end INTEGER, strand TEXT,
@@ -400,6 +415,17 @@ cur.execute("""CREATE TABLE te_loci (
 cur.executemany("INSERT OR REPLACE INTO te_loci VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
     (x["id"], x["c"], x["s"], x["e"], x["st"], x["cls"], x["fam"], x["sub"], x["gn"], x["rs"],
      x["nh"], x["pf"], x["prv"], x["sltr"], x["nf"], x["ft"], x["af"], x["fst"], x["r2"], x["gw"], x["qtl"]) for x in loci
+])
+cur.execute("""CREATE TABLE te_orfs (
+    locus_id TEXT, chrom TEXT, start INTEGER, end INTEGER, strand TEXT,
+    element_class TEXT, family TEXT, subfamily TEXT, gene_symbol TEXT, feature TEXT, domain TEXT,
+    ref_aa INTEGER, modal_aa INTEGER, max_aa INTEGER, n_intact INTEGER, intact_freq REAL,
+    n_restored INTEGER, n_lost INTEGER, is_poly INTEGER,
+    af_afr REAL, af_amr REAL, af_eas REAL, af_eur REAL, af_sas REAL, global_fst REAL)""")
+cur.executemany("INSERT INTO te_orfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+    (x["lid"], x["c"], x["s"], x["e"], x["st"], x["cls"], x["fam"], x["sub"], x["gn"], x["ft"], x["dom"],
+     x["ref_aa"], x["mod_aa"], x["max_aa"], x["n_int"], x["freq"], x["n_res"], x["n_lost"], x["poly"],
+     x["afr"], x["amr"], x["eas"], x["eur"], x["sas"], x["fst"]) for x in te_orfs
 ])
 cur.execute("""CREATE TABLE poly_traits (
     trait_id TEXT PRIMARY KEY, locus_id TEXT, category TEXT, chrom TEXT, start INTEGER, end INTEGER,
@@ -414,9 +440,11 @@ cur.executemany("INSERT OR REPLACE INTO poly_traits VALUES (?,?,?,?,?,?,?,?,?,?,
 ])
 cur.execute("CREATE INDEX idx_te_chrom ON te_loci(chrom, start)")
 cur.execute("CREATE INDEX idx_te_fam ON te_loci(family)")
+cur.execute("CREATE INDEX idx_teorf_lid ON te_orfs(locus_id)")
 cur.execute("CREATE INDEX idx_tr_fst ON poly_traits(global_fst)")
 cur.execute("CREATE INDEX idx_nc_sym ON ncorfs(sym)")
+cur.execute("CREATE INDEX idx_nc_cls ON ncorfs(orf_class)")
 conn.commit()
 conn.close()
 print(f"Built {OUT_SQLITE} ({os.path.getsize(OUT_SQLITE)/1e6:.2f} MB)!")
-print("PanDarkDB DATA BUILD COMPLETE.")
+print(f"PanDarkDB v1.1 DATA BUILD COMPLETE: {len(ncorfs)} dark ORFs + {len(te_orfs)} TE ORFs = {len(ncorfs)+len(te_orfs)} total ORFs!")
