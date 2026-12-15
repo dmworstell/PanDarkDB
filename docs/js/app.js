@@ -43,7 +43,7 @@ const EXAMPLE_SETS = {
   },
   gwas: {
     mode: 'batch',
-    text: 'rs12030596\nrs1952527\nrs10903129\nrs11191548',
+    text: 'rs12030596\nrs1952527\nrs821400\nrs11264734',
   },
   cancer: {
     mode: 'batch',
