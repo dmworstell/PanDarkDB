@@ -2839,14 +2839,16 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
       : (pO2 < 95 ? `${100 - pO2}% disrupted · Unconventional termination–reinitiation` : 'Unconventional termination–reinitiation (~1–5% ORF2p/ORF1p stoichiometry)');
 
     return `<div class="sheet-sec"><h4>LINE-1 architecture &amp; structural status</h4>
-      <div class="svg-flat"><svg viewBox="0 0 540 76" width="100%" style="display:block;">
-        <text x="2" y="13" font-size="10" font-weight="600" fill="#4d4d4d">${esc(subStr)}${is5Trunc ? ' · 5\'-truncated non-LTR retrotransposon' : ' · non-LTR retrotransposon'} (${bp > 50 ? bp.toLocaleString() + ' bp in GRCh38' : 'non-reference insertion'})</text>
+      <div class="svg-flat"><svg viewBox="0 0 540 90" width="100%" style="display:block;">
+        <text x="2" y="12" font-size="10" font-weight="600" fill="#4d4d4d">${esc(subStr)}${is5Trunc ? ' · 5\'-truncated non-LTR retrotransposon' : ' · non-LTR retrotransposon'} (${bp > 50 ? bp.toLocaleString() + ' bp in GRCh38' : 'non-reference insertion'})</text>
+        <g transform="translate(0,14)">
         ${utrEl}
         ${o1El}
         ${o2Break}
         <rect x="215" y="24" width="268" height="25" rx="1" fill="${fillOf(pO2)}"/><text x="349" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pO2)}">ORF2p (EN · RT · Cys) ${pO2}%</text>
         <rect x="486" y="24" width="52" height="25" rx="1" fill="#e0e0e0"/><text x="512" y="40" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">3' Poly(A)</text>
         <text x="349" y="64" text-anchor="middle" font-size="8.5" fill="${pO2 === 0 ? '#a61c1c' : '#6b6b6b'}">${esc(o2Sub)}</text>
+        </g>
       </svg></div>
       <div class="table-surface"><table>
         <thead><tr><th>Translation Route</th><th>Mechanism / Structural Status</th><th>Intact Haplotypes</th></tr></thead>
@@ -3379,8 +3381,9 @@ function renderHml2SchematicSvg(x, pt) {
     return `<line x1="${cx}" y1="20" x2="${cx}" y2="24" stroke="#a61c1c" stroke-width="1.5"/><text x="${cx}" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#a61c1c">${esc(tag)}</text>`;
   };
   return `<div class="svg-flat">
-    <svg viewBox="0 0 540 100" width="100%" style="display:block;">
-      <text x="2" y="10" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(pt || 'HML-2')} provirus architecture · intactness &amp; modal disruptions (${n} haplotypes)</text>
+    <svg viewBox="0 0 540 112" width="100%" style="display:block;">
+      <text x="2" y="11" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(pt || 'HML-2')} provirus architecture · intactness &amp; modal disruptions (${n} haplotypes)</text>
+      <g transform="translate(0,12)">
       ${mutTag('gag', 96)}
       ${mutTag('pro', 179)}
       ${mutTag('pol', 282)}
@@ -3397,6 +3400,7 @@ function renderHml2SchematicSvg(x, pt) {
       <text x="442" y="84" text-anchor="middle" font-size="9" font-weight="600" fill="#0b57a4">${esc(accLbl)} (spliced)</text>
       <text x="145" y="64" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
       <text x="212" y="64" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
+      </g>
     </svg></div>`;
 }
 
