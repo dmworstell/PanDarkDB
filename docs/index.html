@@ -4,329 +4,315 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
-  <link rel="stylesheet" href="css/style.css?v=3.7" />
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css?v=4.0" />
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="bi-arrow-counterclockwise" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2z"/>
+  <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466"/></symbol>
+  <symbol id="bi-box-arrow-up-right" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/>
+  <path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0z"/></symbol>
+  <symbol id="bi-caret-down-fill" viewBox="0 0 16 16" fill="currentColor"><path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/></symbol>
+  <symbol id="bi-caret-up-fill" viewBox="0 0 16 16" fill="currentColor"><path d="m7.247 4.86-4.796 5.481c-.566.647-.106 1.659.753 1.659h9.592a1 1 0 0 0 .753-1.659l-4.796-5.48a1 1 0 0 0-1.506 0z"/></symbol>
+  <symbol id="bi-check-circle-fill" viewBox="0 0 16 16" fill="currentColor"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/></symbol>
+  <symbol id="bi-check2" viewBox="0 0 16 16" fill="currentColor"><path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0"/></symbol>
+  <symbol id="bi-chevron-expand" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M3.646 9.146a.5.5 0 0 1 .708 0L8 12.793l3.646-3.647a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 0-.708m0-2.292a.5.5 0 0 0 .708 0L8 3.207l3.646 3.647a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 0 0 0 .708"/></symbol>
+  <symbol id="bi-clipboard" viewBox="0 0 16 16" fill="currentColor"><path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1z"/>
+  <path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0z"/></symbol>
+  <symbol id="bi-dash-lg" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M2 8a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11A.5.5 0 0 1 2 8"/></symbol>
+  <symbol id="bi-download" viewBox="0 0 16 16" fill="currentColor"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/>
+  <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"/></symbol>
+  <symbol id="bi-exclamation-triangle-fill" viewBox="0 0 16 16" fill="currentColor"><path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5m.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2"/></symbol>
+  <symbol id="bi-file-earmark-spreadsheet" viewBox="0 0 16 16" fill="currentColor"><path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V9H3V2a1 1 0 0 1 1-1h5.5zM3 12v-2h2v2zm0 1h2v2H4a1 1 0 0 1-1-1zm3 2v-2h3v2zm4 0v-2h3v1a1 1 0 0 1-1 1zm3-3h-3v-2h3zm-7 0v-2h3v2z"/></symbol>
+  <symbol id="bi-funnel" viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/></symbol>
+  <symbol id="bi-link-45deg" viewBox="0 0 16 16" fill="currentColor"><path d="M4.715 6.542 3.343 7.914a3 3 0 1 0 4.243 4.243l1.828-1.829A3 3 0 0 0 8.586 5.5L8 6.086a1 1 0 0 0-.154.199 2 2 0 0 1 .861 3.337L6.88 11.45a2 2 0 1 1-2.83-2.83l.793-.792a4 4 0 0 1-.128-1.287z"/>
+  <path d="M6.586 4.672A3 3 0 0 0 7.414 9.5l.775-.776a2 2 0 0 1-.896-3.346L9.12 3.55a2 2 0 1 1 2.83 2.83l-.793.792c.112.42.155.855.128 1.287l1.372-1.372a3 3 0 1 0-4.243-4.243z"/></symbol>
+  <symbol id="bi-pin-angle" viewBox="0 0 16 16" fill="currentColor"><path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1 0 .707c-.48.48-1.072.588-1.503.588-.177 0-.335-.018-.46-.039l-3.134 3.134a6 6 0 0 1 .16 1.013c.046.702-.032 1.687-.72 2.375a.5.5 0 0 1-.707 0l-2.829-2.828-3.182 3.182c-.195.195-1.219.902-1.414.707s.512-1.22.707-1.414l3.182-3.182-2.828-2.829a.5.5 0 0 1 0-.707c.688-.688 1.673-.767 2.375-.72a6 6 0 0 1 1.013.16l3.134-3.133a3 3 0 0 1-.04-.461c0-.43.108-1.022.589-1.503a.5.5 0 0 1 .353-.146m.122 2.112v-.002zm0-.002v.002a.5.5 0 0 1-.122.51L6.293 6.878a.5.5 0 0 1-.511.12H5.78l-.014-.004a5 5 0 0 0-.288-.076 5 5 0 0 0-.765-.116c-.422-.028-.836.008-1.175.15l5.51 5.509c.141-.34.177-.753.149-1.175a5 5 0 0 0-.192-1.054l-.004-.013v-.001a.5.5 0 0 1 .12-.512l3.536-3.535a.5.5 0 0 1 .532-.115l.096.022c.087.017.208.034.344.034q.172.002.343-.04L9.927 2.028q-.042.172-.04.343a1.8 1.8 0 0 0 .062.46z"/></symbol>
+  <symbol id="bi-plus-lg" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2"/></symbol>
+  <symbol id="bi-search" viewBox="0 0 16 16" fill="currentColor"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></symbol>
+  <symbol id="bi-upload" viewBox="0 0 16 16" fill="currentColor"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/>
+  <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/></symbol>
+  <symbol id="bi-x-circle-fill" viewBox="0 0 16 16" fill="currentColor"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M5.354 4.646a.5.5 0 1 0-.708.708L7.293 8l-2.647 2.646a.5.5 0 0 0 .708.708L8 8.707l2.646 2.647a.5.5 0 0 0 .708-.708L8.707 8l2.647-2.646a.5.5 0 0 0-.708-.708L8 7.293z"/></symbol>
+  <symbol id="bi-x-lg" viewBox="0 0 16 16" fill="currentColor"><path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8z"/></symbol>
+  <symbol id="bi-zoom-in" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M6.5 12a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11M13 6.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0"/>
+  <path d="M10.344 11.742q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1 6.5 6.5 0 0 1-1.398 1.4z"/>
+  <path fill-rule="evenodd" d="M6.5 3a.5.5 0 0 1 .5.5V6h2.5a.5.5 0 0 1 0 1H7v2.5a.5.5 0 0 1-1 0V7H3.5a.5.5 0 0 1 0-1H6V3.5a.5.5 0 0 1 .5-.5"/></symbol>
+  <symbol id="bi-zoom-out" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M6.5 12a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11M13 6.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0"/>
+  <path d="M10.344 11.742q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1 6.5 6.5 0 0 1-1.398 1.4z"/>
+  <path fill-rule="evenodd" d="M3 6.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5"/></symbol>
+</svg>
+
   <header class="site-header">
     <div class="header-inner">
-      <a class="wordmark" href="#lookup" onclick="event.preventDefault();goHome()">
-        <!-- Drop custom logo here: <img src="img/logo.svg" height="24" alt="" /> -->
-        <span>PanDarkDB</span>
+      <a class="wordmark" href="#browse" onclick="event.preventDefault();goHome()">
+        <img src="img/logo.svg" width="28" height="28" alt="" />
+        <span class="wordmark-text">
+          <span class="wordmark-title">PanDarkDB</span>
+          <span class="wordmark-sub">Human Pangenome Dark-Genome Atlas</span>
+        </span>
       </a>
+
+      <div class="hdr-search">
+        <svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-search"></use></svg>
+        <input id="single-q" type="text" autocomplete="off" placeholder="Gene, HERV, TE, cytoband, rsID, or chr:start-end" oninput="handleHeaderSearchInput()" onkeydown="if(event.key==='Enter'){hideSuggest();runHeaderSearch();}" />
+        <button class="hdr-search-btn" onclick="hideSuggest();runHeaderSearch()">Search</button>
+        <div id="search-suggest" class="suggest-menu" style="display:none;"></div>
+      </div>
+
       <nav class="nav" aria-label="Primary navigation">
-        <button class="nav-btn active" data-tab="lookup">Lookup &amp; Batch Check</button>
-        <button class="nav-btn" data-tab="browse">Browse Catalog</button>
+        <button class="nav-btn active" data-tab="browse">Catalog &amp; Lookup</button>
         <button class="nav-btn" data-tab="donors">HPRC Donors</button>
-        <button class="nav-btn" data-tab="data">Export Tables &amp; API</button>
+        <button class="nav-btn" data-tab="data">Export &amp; API</button>
         <span class="nav-sep"></span>
         <a class="nav-ext" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a>
       </nav>
     </div>
   </header>
 
-  <main class="main">
-    <!-- TAB 1: LOOKUP & BATCH CHECK -->
-    <section id="tab-lookup" class="tab-panel active">
-      <div class="page-head">
-        <h1>Check population variation in dark-genome elements</h1>
-        <p>
-          Look up HERVs, Alus, SVAs, LINE-1s, solo-LTRs, tandem arrays, miRNAs, lncRNAs, pseudogenes, non-canonical ORFs, enhancers, TF binding sites, GWAS rsIDs, or hg38 regions — or upload a BED, peak, VCF, or gene list — across HPRC and HGSVC3 long-read haplotypes.
-        </p>
-      </div>
+  <main>
+    <!-- TAB 1 (PRIMARY): UNIFIED UNBOXED PORTAL WITH LEFT FACET SIDEBAR -->
+    <section id="tab-browse" class="tab-panel active">
+      <div class="portal-layout">
+        <aside class="facet-rail" aria-label="Catalog filters">
+          <button id="btn-toggle-batch" class="rail-btn" onclick="toggleBatchDrawer()">
+            <svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-upload"></use></svg>
+            Upload BED / VCF / gene list
+          </button>
 
-      <div class="panel-box">
-        <div class="mode-bar">
-          <div class="seg-group">
-            <button class="seg-btn active" id="mode-single-btn" onclick="setLookupMode('single')">Quick search</button>
-            <button class="seg-btn" id="mode-batch-btn" onclick="setLookupMode('batch')">Upload BED / paste a list</button>
+          <div class="rail-row">
+            <span>Coord window</span>
+            <select id="coord-flank" onchange="if(activeLookupMode) runLookup()">
+              <option value="0">Exact overlap</option>
+              <option value="10000">&plusmn;10 kb</option>
+              <option value="50000">&plusmn;50 kb</option>
+              <option value="250000">&plusmn;250 kb</option>
+            </select>
           </div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <label class="flank-ctl" title="Pad BED, coordinate, or SNP position lookups by a flanking window">
-              Coord window
-              <select id="coord-flank" onchange="if(document.getElementById('lookup-results').style.display!=='none') runLookup()">
-                <option value="0">Exact overlap</option>
-                <option value="10000">&plusmn;10 kb</option>
-                <option value="50000">&plusmn;50 kb</option>
-                <option value="250000">&plusmn;250 kb</option>
-              </select>
-            </label>
-            <span id="load-note" class="note-line">Loading pangenome atlas...</span>
-          </div>
-        </div>
 
-        <div id="lookup-single-box">
-          <div class="search-row">
-            <div class="search-wrap">
-              <input id="single-q" type="text" autocomplete="off" placeholder="Gene, HERV, TE, cytoband, rsID, or chr:start-end" oninput="updateSuggest()" />
-              <div id="search-suggest" class="suggest-menu" style="display:none;"></div>
+          <button class="btn btn-sm" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;width:100%;justify-content:center;">
+            <svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-arrow-counterclockwise"></use></svg>
+            Reset all filters
+          </button>
+
+          <div class="facet-group">
+            <div class="facet-head">
+              <span class="facet-title">Element class</span>
+              <label class="facet-all"><input type="checkbox" id="b-cat-all" checked onchange="toggleFacetGroup('.b-cat-box', this.checked)" /> All</label>
             </div>
-            <button class="btn btn-primary" onclick="hideSuggest();runLookup()">Check variation</button>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="onFacetChange()" /> HERVs (incl. HML-2)</span><span class="facet-cnt" id="cnt-cat-herv"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="onFacetChange()" /> LINE-1</span><span class="facet-cnt" id="cnt-cat-line1"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="alu" checked onchange="onFacetChange()" /> Alu SINE</span><span class="facet-cnt" id="cnt-cat-alu"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="sva" checked onchange="onFacetChange()" /> SVA retroposon</span><span class="facet-cnt" id="cnt-cat-sva"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="sololtr" checked onchange="onFacetChange()" /> Solo-LTRs</span><span class="facet-cnt" id="cnt-cat-sololtr"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="other_te" checked onchange="onFacetChange()" /> Other TEs</span><span class="facet-cnt" id="cnt-cat-other_te"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="mirna" checked onchange="onFacetChange()" /> miRNAs</span><span class="facet-cnt" id="cnt-cat-mirna"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="lncrna" checked onchange="onFacetChange()" /> lncRNAs</span><span class="facet-cnt" id="cnt-cat-lncrna"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="pseudogene" checked onchange="onFacetChange()" /> Pseudogenes</span><span class="facet-cnt" id="cnt-cat-pseudogene"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="ncorf" checked onchange="onFacetChange()" /> Non-canonical ORFs</span><span class="facet-cnt" id="cnt-cat-ncorf"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="onFacetChange()" /> Other ncRNAs</span><span class="facet-cnt" id="cnt-cat-noncoding"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="onFacetChange()" /> Epigenome</span><span class="facet-cnt" id="cnt-cat-epigenome"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="teorf" onchange="onFacetChange()" /> Per-ORF TE records</span><span class="facet-cnt" id="cnt-cat-teorf"></span></label>
           </div>
-        </div>
 
-        <div id="lookup-batch-box" style="display:none;">
-          <div id="bed-dropzone" class="upload-bar">
-            <span>Drop a <code>.bed</code>, <code>.narrowPeak</code>, <code>.vcf</code>, <code>.txt</code>, <code>.tsv</code>, or <code>.csv</code> file here · parsed locally</span>
-            <label class="btn btn-sm" style="margin:0;">
-              Choose file
-              <input id="batch-file" type="file" accept=".bed,.narrowPeak,.broadPeak,.vcf,.txt,.tsv,.csv,.list" style="display:none;" onchange="handleBatchFile(this.files[0])" />
-            </label>
+          <div class="facet-group">
+            <div class="facet-head">
+              <span class="facet-title">Regulatory &amp; features</span>
+              <label class="facet-all"><input type="checkbox" id="b-feat-all" onchange="toggleFacetGroup('.b-feat-box', this.checked)" /> All</label>
+            </div>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="ccre" onchange="onFacetChange()" /> Enhancer / Promoter</span><span class="facet-cnt" id="cnt-feat-ccre"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="onFacetChange()" /> TF binding site</span><span class="facet-cnt" id="cnt-feat-tfbs"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="onFacetChange()" /> Overlaps TE exon</span><span class="facet-cnt" id="cnt-feat-te_exon"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="poly_te" onchange="onFacetChange()" /> Polymorphic TE overlap</span><span class="facet-cnt" id="cnt-feat-poly_te"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="cnv" onchange="onFacetChange()" /> Tandem array / CNV</span><span class="facet-cnt" id="cnt-feat-cnv"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hml2_t1" onchange="onFacetChange()" /> HML-2 Type 1</span><span class="facet-cnt" id="cnt-feat-hml2_t1"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hml2_t2" onchange="onFacetChange()" /> HML-2 Type 2</span><span class="facet-cnt" id="cnt-feat-hml2_t2"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="l1_active" onchange="onFacetChange()" /> Active LINE-1</span><span class="facet-cnt" id="cnt-feat-l1_active"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="untagged" onchange="onFacetChange()" /> Long-read only</span><span class="facet-cnt" id="cnt-feat-untagged"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="gwas" onchange="onFacetChange()" /> GWAS / eQTL</span><span class="facet-cnt" id="cnt-feat-gwas"></span></label>
           </div>
-          <textarea id="batch-q" class="batch-box" placeholder="One item per line: BED intervals, locus names, genes, or rsIDs"></textarea>
-          <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button class="btn btn-primary" onclick="runLookup()">Check all items</button>
-            <span id="batch-note" class="note-line"></span>
+
+          <div class="facet-group">
+            <div class="facet-head">
+              <span class="facet-title">Population variability</span>
+              <label class="facet-all"><input type="checkbox" id="b-var-all" checked onchange="toggleFacetGroup('.b-var-box', this.checked)" /> All</label>
+            </div>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="nonref" checked onchange="onFacetChange()" /> Absent / rescued</span><span class="facet-cnt" id="cnt-var-nonref"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="divergent" checked onchange="onFacetChange()" /> Ancestry-divergent</span><span class="facet-cnt" id="cnt-var-divergent"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="variable" checked onchange="onFacetChange()" /> Polymorphic / CNV</span><span class="facet-cnt" id="cnt-var-variable"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="noncoding" checked onchange="onFacetChange()" /> Reference RNA</span><span class="facet-cnt" id="cnt-var-noncoding"></span></label>
+            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-var-box" value="conserved" checked onchange="onFacetChange()" /> Conserved</span><span class="facet-cnt" id="cnt-var-conserved"></span></label>
           </div>
-        </div>
+        </aside>
 
-        <div class="examples">
-          <span>Try:</span>
-          <button onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button>
-          <button onclick="loadExampleSet('arrays')">Tandem arrays &amp; CNV</button>
-          <button onclick="loadExampleSet('alu_sva_reg')">Alu &amp; SVA enhancers</button>
-          <button onclick="loadExampleSet('rna_te')">TE-exon lncRNAs &amp; miRNAs</button>
-          <button onclick="loadExampleSet('hml2_t1_t2')">HML-2 Type 1 vs. Type 2</button>
-          <button onclick="loadExampleSet('bed')">BED regions</button>
-          <button onclick="loadExampleSet('gwas')">GWAS rsIDs</button>
-        </div>
-      </div>
+        <div class="portal-main">
+          <div class="ctx-strip">
+            <div class="ctx-top">
+              <div>
+                <h1 id="portal-title">Dark-Genome &amp; Transposon Pangenome Catalog</h1>
+                <div class="ctx-meta">
+                  <span id="load-note">Loading HPRC + HGSVC3 + ENCODE atlas...</span>
+                  <span class="examples-inline">
+                    <span>Try:</span>
+                    <button onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button>
+                    <button onclick="loadExampleSet('arrays')">Tandem arrays</button>
+                    <button onclick="loadExampleSet('alu_sva_reg')">Alu/SVA enhancers</button>
+                    <button onclick="loadExampleSet('rna_te')">TE-exon lncRNAs &amp; miRNAs</button>
+                    <button onclick="loadExampleSet('hml2_t1_t2')">HML-2 Type 1 vs. 2</button>
+                    <button onclick="loadExampleSet('bed')">BED regions</button>
+                    <button onclick="loadExampleSet('gwas')">GWAS rsIDs</button>
+                  </span>
+                </div>
+              </div>
+              <div id="browse-export-btns" class="export-bar">
+                <button class="btn btn-sm" onclick="exportActiveTable('tsv')"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> TSV</button>
+                <button class="btn btn-sm" onclick="exportActiveTable('csv')">CSV</button>
+                <button class="btn btn-sm" onclick="exportActiveTable('bed')">BED6</button>
+                <button class="btn btn-sm" onclick="exportActiveTable('bed9')">IGV</button>
+                <button class="btn btn-sm" onclick="exportActiveFasta()">FASTA</button>
+              </div>
+            </div>
 
-      <div id="compare-bar-lookup" class="compare-bar" style="display:none;"></div>
-
-      <div id="lookup-results" style="display:none;margin-bottom:32px;">
-        <div class="sec-head">
-          <h2 id="lookup-res-title">Matched elements</h2>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <button class="btn btn-sm" onclick="exportLookup('tsv')">Export TSV</button>
-            <button class="btn btn-sm" onclick="exportLookup('csv')">CSV</button>
-            <button class="btn btn-sm" onclick="exportLookup('bed')">BED6</button>
-            <button class="btn btn-sm" onclick="exportLookup('bed9')">IGV Track</button>
-            <button class="btn btn-sm" id="btn-export-unmatched" style="display:none;" onclick="exportUnmatched()">Unmatched</button>
-            <button class="btn btn-sm" id="btn-export-orfs" onclick="exportLookupOrfs()">Per-ORF TSV</button>
-            <button class="btn btn-sm" id="btn-export-faa" onclick="exportLookupFasta()">AA FASTA</button>
-            <button class="btn btn-sm" onclick="clearLookup()">Clear</button>
+            <div class="view-tabs" id="browse-view-seg">
+              <button class="view-tab active" data-bview="elements" onclick="setBrowseView('elements')">All Elements</button>
+              <button class="view-tab" data-bview="subfam" onclick="setBrowseView('subfam')">By TE Subfamily</button>
+              <button class="view-tab" data-bview="tf" onclick="setBrowseView('tf')">By Bound TF</button>
+              <span class="view-tab-right"><strong id="browse-count" style="color:var(--ink);"></strong></span>
+            </div>
           </div>
-        </div>
-        <div id="lookup-summary" class="summary-line"></div>
-        <div id="batch-breakdown" class="batch-breakdown" style="display:none;"></div>
-        <div id="lookup-alert" class="confound-note" style="display:none;"></div>
-        <div id="lookup-filter-bar" class="chip-bar" style="display:none;">
-          <button class="chip-btn active" data-lf="all" onclick="setLookupSubFilter('all')">All matched</button>
-          <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic</button>
-          <button class="chip-btn" data-lf="ccre" onclick="setLookupSubFilter('ccre')">Enhancer / Promoter</button>
-          <button class="chip-btn" data-lf="tfbs" onclick="setLookupSubFilter('tfbs')">TF binding site</button>
-          <button class="chip-btn" data-lf="te_exon" onclick="setLookupSubFilter('te_exon')">Overlaps TE exon</button>
-          <button class="chip-btn" data-lf="cnv" onclick="setLookupSubFilter('cnv')">Tandem array / CNV</button>
-          <button class="chip-btn" data-lf="nonref" onclick="setLookupSubFilter('nonref')">Absent vs. GRCh38</button>
-          <button class="chip-btn" data-lf="untagged" onclick="setLookupSubFilter('untagged')">Long-read only</button>
-        </div>
-        <div class="table-surface">
-          <table>
-            <thead id="lookup-thead">
-              <tr>
-                <th class="sortable" data-sort="name" onclick="toggleSort('lookup','name')">Element / Gene<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="chr" onclick="toggleSort('lookup','chr')">Position<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="type" onclick="toggleSort('lookup','type')">Type<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="var" onclick="toggleSort('lookup','var')">Population Variability<span class="sort-ico"></span></th>
-                <th>How It Varies &amp; In Whom</th>
-                <th class="sortable" data-sort="note" onclick="toggleSort('lookup','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
-                <th style="width:52px;text-align:right;">Pin</th>
-              </tr>
-            </thead>
-            <tbody id="lookup-tbody"></tbody>
-          </table>
-        </div>
-        <div class="pager" id="lookup-pager"></div>
-      </div>
 
-      <div id="featured-section">
-        <div class="sec-head">
-          <h2>Examples across dark-genome classes</h2>
-          <span class="note-line">Click headers to sort · click any row for ancestry frequencies, enhancers, TFBS, CNV, and sequences</span>
-        </div>
-        <div class="table-surface">
-          <table>
-            <thead id="featured-thead">
-              <tr>
-                <th class="sortable" data-sort="name" onclick="toggleSort('featured','name')">Element / Gene<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="chr" onclick="toggleSort('featured','chr')">Position<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="type" onclick="toggleSort('featured','type')">Type<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="var" onclick="toggleSort('featured','var')">Population Variability<span class="sort-ico"></span></th>
-                <th>How It Varies &amp; In Whom</th>
-                <th class="sortable" data-sort="note" onclick="toggleSort('featured','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
-                <th style="width:52px;text-align:right;">Pin</th>
-              </tr>
-            </thead>
-            <tbody id="featured-tbody"></tbody>
-          </table>
+          <!-- Collapsible Flat Batch / BED / List Input Band -->
+          <div id="lookup-batch-box" class="batch-band" style="display:none;">
+            <div id="bed-dropzone" class="upload-bar">
+              <span>Drop a <code>.bed</code>, <code>.narrowPeak</code>, <code>.vcf</code>, <code>.txt</code>, <code>.tsv</code>, or <code>.csv</code> file here &middot; parsed locally</span>
+              <label class="btn btn-sm" style="margin:0;">
+                <svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-upload"></use></svg> Choose file
+                <input id="batch-file" type="file" accept=".bed,.narrowPeak,.broadPeak,.vcf,.txt,.tsv,.csv,.list" style="display:none;" onchange="handleBatchFile(this.files[0])" />
+              </label>
+            </div>
+            <textarea id="batch-q" class="batch-box" placeholder="One item per line: BED intervals, locus names, genes, or rsIDs"></textarea>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-primary btn-sm" onclick="runLookup()">Check all items</button>
+              <button class="btn btn-sm" onclick="toggleBatchDrawer(false)">Hide batch input</button>
+              <span id="batch-note" class="note-line"></span>
+            </div>
+          </div>
+
+          <!-- Active Batch / Query Results Banner -->
+          <div id="lookup-results" style="display:none;">
+            <div class="active-strip">
+              <div id="lookup-summary"></div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btn-export-unmatched" style="display:none;" onclick="exportUnmatched()">Unmatched</button>
+                <button class="btn btn-sm" id="btn-export-orfs" onclick="exportLookupOrfs()">Per-ORF TSV</button>
+                <button class="btn btn-sm" onclick="clearLookup()"><svg class="bi" width="11" height="11" aria-hidden="true"><use href="#bi-x-lg"></use></svg> Clear query</button>
+              </div>
+            </div>
+            <div id="lookup-alert" class="confound-note" style="display:none;"></div>
+            <div id="lookup-filter-bar" class="sub-strip" style="display:none;">
+              <button class="chip-btn active" data-lf="all" onclick="setLookupSubFilter('all')">All matched</button>
+              <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic</button>
+              <button class="chip-btn" data-lf="ccre" onclick="setLookupSubFilter('ccre')">Enhancer / Promoter</button>
+              <button class="chip-btn" data-lf="tfbs" onclick="setLookupSubFilter('tfbs')">TF binding site</button>
+              <button class="chip-btn" data-lf="te_exon" onclick="setLookupSubFilter('te_exon')">Overlaps TE exon</button>
+              <button class="chip-btn" data-lf="cnv" onclick="setLookupSubFilter('cnv')">Tandem array / CNV</button>
+              <button class="chip-btn" data-lf="nonref" onclick="setLookupSubFilter('nonref')">Absent vs. GRCh38</button>
+              <button class="chip-btn" data-lf="untagged" onclick="setLookupSubFilter('untagged')">Long-read only</button>
+            </div>
+            <div id="batch-breakdown" style="display:none;"></div>
+          </div>
+
+          <div id="compare-bar-browse" class="compare-bar" style="display:none;"></div>
+
+          <!-- View 1: Elements (serves both full faceted catalog & active search/BED lookup) -->
+          <div id="view-browse-elements">
+            <div class="table-wrap">
+              <table>
+                <thead id="browse-thead">
+                  <tr>
+                    <th class="sortable" data-sort="name" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="chr" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
+                    <th>How It Varies &amp; In Whom</th>
+                    <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
+                    <th style="width:48px;text-align:right;">Pin</th>
+                  </tr>
+                </thead>
+                <tbody id="browse-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="browse-pager"></div>
+          </div>
+
+          <!-- View 2: By TE Subfamily -->
+          <div id="view-browse-subfam" style="display:none;">
+            <div class="table-wrap">
+              <table>
+                <thead id="subfam-thead">
+                  <tr>
+                    <th class="sortable" data-sort="sub" onclick="toggleSort('subfam','sub')">TE Subfamily<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="cls" onclick="toggleSort('subfam','cls')">Class<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="total" onclick="toggleSort('subfam','total')">Total Loci<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="poly" onclick="toggleSort('subfam','poly')">Polymorphic / Non-Ref<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="ccre" onclick="toggleSort('subfam','ccre')">ENCODE cCRE<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="tfbs" onclick="toggleSort('subfam','tfbs')">TF Binding Sites<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="rna" onclick="toggleSort('subfam','rna')">RNA Exon Hits<span class="sort-ico"></span></th>
+                  </tr>
+                </thead>
+                <tbody id="subfam-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- View 3: By Bound TF -->
+          <div id="view-browse-tf" style="display:none;">
+            <div class="table-wrap">
+              <table>
+                <thead id="tf-thead">
+                  <tr>
+                    <th class="sortable" data-sort="tf" onclick="toggleSort('tf','tf')">Transcription Factor<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="total" onclick="toggleSort('tf','total')">Total Dark Elements<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="aluSva" onclick="toggleSort('tf','aluSva')">Alu / SVA<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="hervLtr" onclick="toggleSort('tf','hervLtr')">HERVs &amp; Solo-LTRs<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="line1" onclick="toggleSort('tf','line1')">LINE-1<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="rna" onclick="toggleSort('tf','rna')">miRNAs &amp; lncRNAs<span class="sort-ico"></span></th>
+                    <th class="sortable" data-sort="ccre" onclick="toggleSort('tf','ccre')">In ENCODE cCRE<span class="sort-ico"></span></th>
+                  </tr>
+                </thead>
+                <tbody id="tf-tbody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: BROWSE CATALOG -->
-    <section id="tab-browse" class="tab-panel">
-      <div class="page-head">
-        <h1>Browse dark-genome &amp; transposon variation</h1>
-        <p>
-          Filter coding and non-coding elements — HERVs, Alus, SVAs, LINE-1s, solo-LTRs, miRNAs, lncRNAs, enhancers, TF binding sites, and tandem arrays — and export any slice to TSV, CSV, or hg38 BED.
-        </p>
-      </div>
-
-      <div class="toolbar">
-        <div class="toolbar-row" style="grid-template-columns:1fr auto;">
-          <input id="b-q" type="text" placeholder="Filter by name, cytoband, TF, enhancer, or region" oninput="bPage=1;renderBrowse()" />
-          <button class="btn btn-sm" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;">Reset filters</button>
-        </div>
-
-        <div class="filter-matrix" aria-label="Multi-select catalog filters">
-          <div class="fgroup">
-            <span class="fgroup-lbl">Element class</span>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="bPage=1;renderBrowse()" /> HERVs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="bPage=1;renderBrowse()" /> LINE-1</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="alu" checked onchange="bPage=1;renderBrowse()" /> Alu</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="sva" checked onchange="bPage=1;renderBrowse()" /> SVA</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="sololtr" checked onchange="bPage=1;renderBrowse()" /> Solo-LTRs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="other_te" checked onchange="bPage=1;renderBrowse()" /> Other TEs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="mirna" checked onchange="bPage=1;renderBrowse()" /> miRNAs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="lncrna" checked onchange="bPage=1;renderBrowse()" /> lncRNAs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="pseudogene" checked onchange="bPage=1;renderBrowse()" /> Pseudogenes</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="ncorf" checked onchange="bPage=1;renderBrowse()" /> Non-canonical ORFs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Other ncRNAs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="bPage=1;renderBrowse()" /> Epigenome</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="teorf" onchange="bPage=1;renderBrowse()" /> Per-ORF TE records</label>
-          </div>
-          <div class="fgroup">
-            <span class="fgroup-lbl">Regulatory &amp; features</span>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="ccre" onchange="bPage=1;renderBrowse()" /> Enhancer / Promoter</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="bPage=1;renderBrowse()" /> TF binding site</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="bPage=1;renderBrowse()" /> Overlaps TE exon</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="poly_te" onchange="bPage=1;renderBrowse()" /> Polymorphic TE overlap</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="cnv" onchange="bPage=1;renderBrowse()" /> Tandem array / CNV</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="hml2_t1" onchange="bPage=1;renderBrowse()" /> HML-2 Type 1</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="hml2_t2" onchange="bPage=1;renderBrowse()" /> HML-2 Type 2</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="l1_active" onchange="bPage=1;renderBrowse()" /> Active LINE-1</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="untagged" onchange="bPage=1;renderBrowse()" /> Long-read only</label>
-            <label class="fbox"><input type="checkbox" class="b-feat-box" value="gwas" onchange="bPage=1;renderBrowse()" /> GWAS / eQTL</label>
-          </div>
-          <div class="fgroup">
-            <span class="fgroup-lbl">Variability</span>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="nonref" checked onchange="bPage=1;renderBrowse()" /> Absent / rescued</label>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="divergent" checked onchange="bPage=1;renderBrowse()" /> Ancestry-divergent</label>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="variable" checked onchange="bPage=1;renderBrowse()" /> Polymorphic / CNV</label>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Reference RNA</label>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="conserved" checked onchange="bPage=1;renderBrowse()" /> Conserved</label>
-          </div>
-        </div>
-      </div>
-
-      <div id="compare-bar-browse" class="compare-bar" style="display:none;"></div>
-
-      <div class="filter-strip">
-        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-          <div class="seg-group" id="browse-view-seg">
-            <button class="seg-btn active" data-bview="elements" onclick="setBrowseView('elements')">Elements</button>
-            <button class="seg-btn" data-bview="subfam" onclick="setBrowseView('subfam')">By TE Subfamily</button>
-            <button class="seg-btn" data-bview="tf" onclick="setBrowseView('tf')">By Bound TF</button>
-          </div>
-          <span id="browse-count"></span>
-        </div>
-        <div id="browse-export-btns" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="exportBrowse('tsv')">Export TSV</button>
-          <button class="btn btn-sm" onclick="exportBrowse('csv')">CSV</button>
-          <button class="btn btn-sm" onclick="exportBrowse('bed')">BED6</button>
-          <button class="btn btn-sm" onclick="exportBrowse('bed9')">IGV Track</button>
-          <button class="btn btn-sm" onclick="exportBrowseFasta()">AA FASTA</button>
-        </div>
-      </div>
-
-      <div id="view-browse-elements">
-        <div class="table-surface">
-          <table>
-            <thead id="browse-thead">
-              <tr>
-                <th class="sortable" data-sort="name" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="chr" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
-                <th>How It Varies &amp; In Whom</th>
-                <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
-                <th style="width:52px;text-align:right;">Pin</th>
-              </tr>
-            </thead>
-            <tbody id="browse-tbody"></tbody>
-          </table>
-        </div>
-        <div class="pager" id="browse-pager"></div>
-      </div>
-
-      <div id="view-browse-subfam" style="display:none;">
-        <div class="table-surface">
-          <table>
-            <thead id="subfam-thead">
-              <tr>
-                <th class="sortable" data-sort="sub" onclick="toggleSort('subfam','sub')">TE Subfamily<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="cls" onclick="toggleSort('subfam','cls')">Class<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="total" onclick="toggleSort('subfam','total')">Total Loci<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="poly" onclick="toggleSort('subfam','poly')">Polymorphic / Non-Ref<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="ccre" onclick="toggleSort('subfam','ccre')">ENCODE cCRE<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="tfbs" onclick="toggleSort('subfam','tfbs')">TF Binding Sites<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="rna" onclick="toggleSort('subfam','rna')">RNA Exon Hits<span class="sort-ico"></span></th>
-              </tr>
-            </thead>
-            <tbody id="subfam-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="view-browse-tf" style="display:none;">
-        <div class="table-surface">
-          <table>
-            <thead id="tf-thead">
-              <tr>
-                <th class="sortable" data-sort="tf" onclick="toggleSort('tf','tf')">Transcription Factor<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="total" onclick="toggleSort('tf','total')">Total Dark Elements<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="aluSva" onclick="toggleSort('tf','aluSva')">Alu / SVA<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="hervLtr" onclick="toggleSort('tf','hervLtr')">HERVs &amp; Solo-LTRs<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="line1" onclick="toggleSort('tf','line1')">LINE-1<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="rna" onclick="toggleSort('tf','rna')">miRNAs &amp; lncRNAs<span class="sort-ico"></span></th>
-                <th class="sortable" data-sort="ccre" onclick="toggleSort('tf','ccre')">In ENCODE cCRE<span class="sort-ico"></span></th>
-              </tr>
-            </thead>
-            <tbody id="tf-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: HPRC DONORS (377) -->
+    <!-- TAB 2: HPRC DONORS (377) -->
     <section id="tab-donors" class="tab-panel">
-      <div class="page-head">
+      <div class="page-full">
         <h1>Per-donor retroelement &amp; dark-ORF burden</h1>
-        <p>
-          Compare 377 HPRC Release 2+3 donors across superpopulations by intact HERV ORFs, rescued ORFs, active LINE-1s, and polymorphic proviruses or solo-LTRs.
-        </p>
-      </div>
+        <p class="lead">Compare 377 HPRC Release 2+3 donors across superpopulations by intact HERV ORFs, rescued ORFs, active LINE-1s, and polymorphic proviruses or solo-LTRs.</p>
 
-      <div class="table-surface" style="margin-bottom:24px;">
-        <table>
-          <thead>
-            <tr>
-              <th>Superpopulation</th>
-              <th>Donors</th>
-              <th>Intact HERV ORFs</th>
-              <th>Rescued HERV ORFs</th>
-              <th>Dual-Intact Active L1s</th>
-              <th>Poly Proviruses</th>
-              <th>Poly Solo-LTRs</th>
-            </tr>
-          </thead>
-          <tbody id="donor-summary-tbody"></tbody>
-        </table>
-      </div>
+        <div class="table-wrap" style="margin-bottom:22px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Superpopulation</th>
+                <th>Donors</th>
+                <th>Intact HERV ORFs</th>
+                <th>Rescued HERV ORFs</th>
+                <th>Dual-Intact Active L1s</th>
+                <th>Poly Proviruses</th>
+                <th>Poly Solo-LTRs</th>
+              </tr>
+            </thead>
+            <tbody id="donor-summary-tbody"></tbody>
+          </table>
+        </div>
 
-      <div class="toolbar">
-        <div class="toolbar-row" style="grid-template-columns:1.5fr 1fr 1fr auto auto;">
-          <input id="d-q" type="text" placeholder="Sample ID or population" oninput="dPage=1;renderDonors()" />
+        <div class="flat-bar">
+          <input id="d-q" type="text" placeholder="Sample ID or population" style="min-width:220px;" oninput="dPage=1;renderDonors()" />
           <select id="d-sp" onchange="dPage=1;renderDonors()">
             <option value="">All superpopulations</option>
             <option value="AFR">AFR — African</option>
@@ -340,219 +326,159 @@
             <option value="F">XX</option>
             <option value="M">XY</option>
           </select>
-          <button class="btn btn-sm" onclick="exportDonors('tsv')">TSV</button>
+          <button class="btn btn-sm" onclick="exportDonors('tsv')"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> TSV</button>
           <button class="btn btn-sm" onclick="exportDonors('csv')">CSV</button>
+          <span id="donor-count" class="note-line" style="margin-left:auto;"></span>
         </div>
-      </div>
 
-      <div class="filter-strip">
-        <span id="donor-count"></span>
-        <span class="note-line">Click any column header to sort donors</span>
+        <div class="table-wrap">
+          <table>
+            <thead id="donors-thead">
+              <tr>
+                <th class="sortable" data-sort="id" onclick="toggleSort('donors','id')">Sample<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="sp" onclick="toggleSort('donors','sp')">Ancestry<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="herv_orf" onclick="toggleSort('donors','herv_orf')">Intact HERV ORFs<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="rest_herv" onclick="toggleSort('donors','rest_herv')">Rescued HERV<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="poly_l1rc" onclick="toggleSort('donors','poly_l1rc')">Active L1s<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="poly_prov" onclick="toggleSort('donors','poly_prov')">Poly Proviruses<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="poly_sltr" onclick="toggleSort('donors','poly_sltr')">Poly Solo-LTRs<span class="sort-ico"></span></th>
+              </tr>
+            </thead>
+            <tbody id="donors-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="donors-pager"></div>
       </div>
-
-      <div class="table-surface">
-        <table>
-          <thead id="donors-thead">
-            <tr>
-              <th class="sortable" data-sort="id" onclick="toggleSort('donors','id')">Sample<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="sp" onclick="toggleSort('donors','sp')">Ancestry<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="herv_orf" onclick="toggleSort('donors','herv_orf')">Intact HERV ORFs<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="rest_herv" onclick="toggleSort('donors','rest_herv')">Rescued HERV<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="poly_l1rc" onclick="toggleSort('donors','poly_l1rc')">Active L1s<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="poly_prov" onclick="toggleSort('donors','poly_prov')">Poly Proviruses<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="poly_sltr" onclick="toggleSort('donors','poly_sltr')">Poly Solo-LTRs<span class="sort-ico"></span></th>
-            </tr>
-          </thead>
-          <tbody id="donors-tbody"></tbody>
-        </table>
-      </div>
-      <div class="pager" id="donors-pager"></div>
     </section>
 
-    <!-- TAB 4: EXPORT TABLES, FASTA BUILDER & API -->
+    <!-- TAB 3: EXPORT TABLES, FASTA BUILDER & API -->
     <section id="tab-data" class="tab-panel">
-      <div class="page-head">
+      <div class="page-full">
         <h1>Export ready-to-use tables, sequences &amp; API</h1>
-        <p>
-          Download publication- and Excel-ready tables showing how dark-genome elements vary and in whom — including GRCh38 and CHM13 coordinates, ENCODE enhancers and TFBS, TE-exon overlaps, UniProt/Ensembl IDs, and copy-number distributions.
-        </p>
-      </div>
+        <p class="lead">Download publication- and Excel-ready tables showing how dark-genome elements vary and in whom — including GRCh38 and CHM13 coordinates, ENCODE enhancers and TFBS, TE-exon overlaps, UniProt/Ensembl IDs, and copy-number distributions.</p>
 
-      <div class="sec-head">
-        <h2>Ready-to-use variation tables</h2>
-        <span class="note-line">TSV for R/Python · CSV for Excel · BED6 for IGV/UCSC · CC-BY 4.0</span>
-      </div>
-      <div class="table-surface" style="margin-bottom:28px;">
-        <table>
-          <thead><tr><th>Curated Table</th><th>What It Contains</th><th style="width:230px;">Download</th></tr></thead>
-          <tbody>
-            <tr>
-              <td><strong>Polymorphic Alu &amp; SVA elements</strong></td>
-              <td class="note-line">13,192 HGSVC3 Alu and SVA insertions/deletions with AFR–SAS frequencies, Fst, ENCODE cCREs, TFBS &amp; RNA-exon hits</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('alu_sva','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('alu_sva','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('alu_sva','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Enhancer &amp; TFBS-overlapping TEs</strong></td>
-              <td class="note-line">HERVs, Alus, SVAs, LINE-1s, and solo-LTRs overlapping ENCODE v3 promoters/enhancers and 340-TF ChIP-seq clusters</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('reg_te','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('reg_te','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('reg_te','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>miRNAs, lncRNAs &amp; pseudogenes overlapping TE exons</strong></td>
-              <td class="note-line">Human miRNAs, GENCODE v46 lncRNAs, and transcribed/processed/unprocessed pseudogenes with exonic TEs, cCREs &amp; TFBS</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('rna_te','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('rna_te','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('rna_te','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Transcribed &amp; TE-exon pseudogenes</strong></td>
-              <td class="note-line">GENCODE v46 transcribed processed, transcribed unprocessed, and TE-exon pseudogenes with cCREs, TFBS &amp; polymorphic TEs</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('pseudogene','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('pseudogene','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('pseudogene','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>HML-2 catalog — Type 1 vs. Type 2</strong></td>
-              <td class="note-line">349 loci with canonical frameshift routes, Gag-Pro-Pol-Env, Type 1/2 classification, CHM13 coords, UniProt &amp; CNV</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('herv','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('herv','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('herv','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Tandem arrays &amp; multi-copy CNV loci</strong></td>
-              <td class="note-line">51 multi-copy HML-2 loci including 7p22.1, 1p31.1b, acrocentric arrays, 8p23.1, and Yq11.23 copy distributions</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('cnv','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('cnv','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('cnv','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>All polymorphic &amp; ancestry-divergent elements</strong></td>
-              <td class="note-line">AFR/AMR/EAS/EUR/SAS frequencies, highest/lowest ancestry, Fst, SNP tagging, enhancers, TFBS &amp; GWAS</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('poly','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('poly','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('poly','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Non-reference &amp; rescued ORFs</strong></td>
-              <td class="note-line">Absent or disrupted in GRCh38; AFR–SAS carrier frequencies, haplotype edits, transcript IDs &amp; AA sequences</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('nonref','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('nonref','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('nonref','faa')">AA FASTA</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Non-canonical &amp; Ribo-seq ORFs</strong></td>
-              <td class="note-line">7,391 ORFs with GRCh38 coords, Ensembl/UniProt IDs, cCREs/TFBS, ancestry intactness &amp; AA sequences</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('ncorf','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('ncorf','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('ncorf','faa')">AA FASTA</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Active dual-intact LINE-1s</strong></td>
-              <td class="note-line">1,341 retrotransposition-competent L1HS/L1PA2 with ORF1/ORF2 haplotype counts, ancestry frequencies &amp; SNP r&sup2;</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('l1_active','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('l1_active','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('l1_active','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Long-read-only loci missed by SNPs</strong></td>
-              <td class="note-line">Polymorphic dark-genome elements with short-read SNP tag r&sup2; &lt; 0.5</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('untagged','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('untagged','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('untagged','bed')">BED6</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>GWAS &amp; MAGE eQTL/sQTL links</strong></td>
-              <td class="note-line">441 lead rsIDs, LD r&sup2;, GWAS traits, eQTL target genes, P-values/PIPs, and tagged retroelements</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportGwas('tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportGwas('csv')">CSV</button>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>377 HPRC individual donor burdens</strong></td>
-              <td class="note-line">Per-sample superpopulation, population, karyotype, intact/rescued HERV ORFs, active L1s, proviruses &amp; solo-LTRs</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportDonors('tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportDonors('csv')">CSV</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+        <div class="sec-head">
+          <h2>Ready-to-use variation tables</h2>
+          <span class="note-line">TSV for R/Python &middot; CSV for Excel &middot; BED6 for IGV/UCSC &middot; CC-BY 4.0</span>
+        </div>
+        <div class="table-wrap" style="margin-bottom:24px;">
+          <table>
+            <thead><tr><th>Curated Table</th><th>What It Contains</th><th style="width:230px;">Download</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Polymorphic Alu &amp; SVA elements</strong></td>
+                <td class="note-line">13,192 HGSVC3 Alu and SVA insertions/deletions with AFR–SAS frequencies, Fst, ENCODE cCREs, TFBS &amp; RNA-exon hits</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('alu_sva','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('alu_sva','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('alu_sva','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>Enhancer &amp; TFBS-overlapping TEs</strong></td>
+                <td class="note-line">HERVs, Alus, SVAs, LINE-1s, and solo-LTRs overlapping ENCODE v3 promoters/enhancers and 340-TF ChIP-seq clusters</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('reg_te','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('reg_te','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('reg_te','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>miRNAs, lncRNAs &amp; pseudogenes overlapping TE exons</strong></td>
+                <td class="note-line">Human miRNAs, GENCODE v46 lncRNAs, and transcribed/processed/unprocessed pseudogenes with exonic TEs, cCREs &amp; TFBS</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('rna_te','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('rna_te','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('rna_te','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>Transcribed &amp; TE-exon pseudogenes</strong></td>
+                <td class="note-line">GENCODE v46 + v26 transcribed, processed, unprocessed, and unitary pseudogenes (incl. RP11-29H23.5 / GON4L) with exons, cCREs &amp; TFBS</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('pseudogene','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('pseudogene','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('pseudogene','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>HML-2 catalog — Type 1 vs. Type 2</strong></td>
+                <td class="note-line">349 loci with canonical frameshift routes, theoretical Type 1 Env, Gag-Pro-Pol-Env, CHM13 coords, UniProt &amp; CNV</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('herv','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('herv','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('herv','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>Tandem arrays &amp; multi-copy CNV loci</strong></td>
+                <td class="note-line">51 multi-copy HML-2 loci including 7p22.1, 1p31.1b, acrocentric arrays, 8p23.1, and Yq11.23 copy distributions</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('cnv','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('cnv','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('cnv','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>All polymorphic &amp; ancestry-divergent elements</strong></td>
+                <td class="note-line">AFR/AMR/EAS/EUR/SAS frequencies, highest/lowest ancestry, Fst, SNP tagging, enhancers, TFBS &amp; GWAS</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('poly','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('poly','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('poly','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>Non-reference &amp; rescued ORFs</strong></td>
+                <td class="note-line">Absent or disrupted in GRCh38; AFR–SAS carrier frequencies, haplotype edits, transcript IDs &amp; AA sequences</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('nonref','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('nonref','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('nonref','faa')">AA FASTA</button></td>
+              </tr>
+              <tr>
+                <td><strong>Non-canonical &amp; Ribo-seq ORFs</strong></td>
+                <td class="note-line">7,391 ORFs with GRCh38 coords, Ensembl/UniProt IDs, cCREs/TFBS, ancestry intactness &amp; AA sequences</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('ncorf','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('ncorf','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('ncorf','faa')">AA FASTA</button></td>
+              </tr>
+              <tr>
+                <td><strong>Active dual-intact LINE-1s</strong></td>
+                <td class="note-line">1,341 retrotransposition-competent L1HS/L1PA2 with ORF1/ORF2 haplotype counts, ancestry frequencies &amp; SNP r&sup2;</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('l1_active','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('l1_active','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('l1_active','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>Long-read-only loci missed by SNPs</strong></td>
+                <td class="note-line">Polymorphic dark-genome elements with short-read SNP tag r&sup2; &lt; 0.5</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('untagged','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('untagged','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('untagged','bed')">BED6</button></td>
+              </tr>
+              <tr>
+                <td><strong>GWAS &amp; MAGE eQTL/sQTL links</strong></td>
+                <td class="note-line">441 lead rsIDs, LD r&sup2;, GWAS traits, eQTL target genes, P-values/PIPs, and tagged retroelements</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportGwas('tsv')">TSV</button> <button class="btn btn-sm" onclick="exportGwas('csv')">CSV</button></td>
+              </tr>
+              <tr>
+                <td><strong>377 HPRC individual donor burdens</strong></td>
+                <td class="note-line">Per-sample superpopulation, population, karyotype, intact/rescued HERV ORFs, active L1s, proviruses &amp; solo-LTRs</td>
+                <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportDonors('tsv')">TSV</button> <button class="btn btn-sm" onclick="exportDonors('csv')">CSV</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-      <div class="panel-box">
-        <div class="sec-head" style="margin-bottom:10px;">
+        <div class="sec-head">
           <h2>HPRC proteomics FASTA builder</h2>
           <span class="note-line">Append to UniProtKB/Swiss-Prot for Comet, MSFragger, FragPipe, or MaxQuant</span>
         </div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px;color:var(--muted);">
+        <div class="flat-bar" style="border-top:none;">
           <label><input id="fb-a1" type="checkbox" checked onchange="updateFastaPreview()" /> Non-reference ORFs</label>
           <label><input id="fb-a2" type="checkbox" checked onchange="updateFastaPreview()" /> Polymorphic TE insertions</label>
           <label><input id="fb-b" type="checkbox" checked onchange="updateFastaPreview()" /> Conserved Ribo-seq ORFs</label>
           <label><input id="fb-alt" type="checkbox" checked onchange="updateFastaPreview()" /> Polymorphic protein alleles</label>
           <label><input id="fb-k113" type="checkbox" checked onchange="updateFastaPreview()" /> HERV-K113</label>
-          <button class="btn btn-primary btn-sm" onclick="downloadCustomFasta()">Download FASTA (<span id="fb-count">0</span>)</button>
+          <button class="btn btn-primary btn-sm" onclick="downloadCustomFasta()"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> Download FASTA (<span id="fb-count">0</span>)</button>
           <button class="btn btn-sm" onclick="downloadCustomManifest()">Manifest TSV</button>
         </div>
         <div class="code-block" id="fb-preview"></div>
-      </div>
 
-      <div class="two-col section-gap">
-        <div>
-          <div class="sec-head"><h2>Raw JSON bundles</h2><span class="note-line">For programmatic pipelines</span></div>
-          <div class="table-surface">
-            <table>
-              <thead><tr><th>Dataset</th><th>File</th></tr></thead>
-              <tbody>
-                <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,793)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
-                <tr><td>miRNAs, lncRNAs &amp; pseudogenes</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> · <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> · <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
-                <tr><td>HML-2 catalog incl. frameshifts &amp; CNV (349)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
-                <tr><td>Non-canonical &amp; Ribo-seq ORFs + AA/exons (7,391)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
-                <tr><td>All Pfam-verified TE ORFs (16,013)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
-                <tr><td>TE structural loci (9,988) &amp; traits (2,489)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> · <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
-                <tr><td>LINE-1 catalog (4,913) &amp; Solo-LTRs (217)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a> · <a href="data/sololtr_217.json" download>sololtr_217.json</a></td></tr>
-                <tr><td>Other ncRNAs (1,992) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> · <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
-              </tbody>
-            </table>
+        <div class="two-col">
+          <div>
+            <div class="sec-head"><h2>Raw JSON bundles</h2><span class="note-line">For programmatic pipelines</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Dataset</th><th>File</th></tr></thead>
+                <tbody>
+                  <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,790)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
+                  <tr><td>miRNAs, lncRNAs &amp; pseudogenes (with exons)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
+                  <tr><td>HML-2 catalog incl. frameshifts &amp; CNV (349)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
+                  <tr><td>Non-canonical &amp; Ribo-seq ORFs + AA/exons (7,391)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
+                  <tr><td>All Pfam-verified TE ORFs (16,013)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
+                  <tr><td>TE structural loci (9,988) &amp; traits (2,489)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
+                  <tr><td>LINE-1 catalog (4,913) &amp; Solo-LTRs (217)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a> &middot; <a href="data/sololtr_217.json" download>sololtr_217.json</a></td></tr>
+                  <tr><td>Other ncRNAs (1,992) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
 
-        <div>
-          <div class="sec-head"><h2>Local REST API &amp; citation</h2></div>
-          <div class="panel-box">
+          <div>
+            <div class="sec-head"><h2>Local REST API &amp; citation</h2></div>
             <div class="code-block" style="margin-bottom:14px;">python3 api/server.py --port 8010
 curl "http://127.0.0.1:8010/api/noncoding?biotype=lincRNA&amp;limit=20"
 curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"
 curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
-            <p style="font-size:13.5px;color:var(--muted);margin:0;line-height:1.6;">
+            <p style="font-size:13px;color:var(--muted);margin:0;line-height:1.6;">
               Worstell D., Coffin Lab, Tufts University, 2026.<br/>
-              Source: <a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">github.com/dmworstell/PanDarkDB</a> ·
-              Retroelement reference: <a href="https://github.com/dmworstell/pan-herv-pangenome" target="_blank" rel="noopener">pan-herv-pangenome</a> ·
+              Source: <a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">github.com/dmworstell/PanDarkDB</a> &middot;
+              Retroelement reference: <a href="https://github.com/dmworstell/pan-herv-pangenome" target="_blank" rel="noopener">pan-herv-pangenome</a> &middot;
               Epitope finder: <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a>.
             </p>
           </div>
@@ -569,19 +495,19 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
         <div id="sheet-sub" class="note-line" style="margin-top:3px;"></div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button class="btn btn-sm" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">Export TSV</button>
-        <button class="btn btn-sm" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button>
-        <button class="btn btn-sm" onclick="closeSheet()">Close</button>
+        <button class="btn btn-sm" id="sheet-export-btn" onclick="exportCurrentSheetRecord()"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-download"></use></svg> TSV</button>
+        <button class="btn btn-sm" id="sheet-copy-btn" onclick="copyCurrentSheetLink()"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-link-45deg"></use></svg> Copy link</button>
+        <button class="btn btn-sm" onclick="closeSheet()" title="Close"><svg class="bi" width="12" height="12" aria-hidden="true"><use href="#bi-x-lg"></use></svg></button>
       </div>
     </div>
     <div class="sheet-body" id="sheet-body"></div>
   </aside>
 
   <footer class="site-footer">
-    <span>PanDarkDB · Coffin Lab, Tufts University · MIT / CC-BY 4.0</span>
-    <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
+    <span>PanDarkDB &middot; Coffin Lab, Tufts University &middot; MIT / CC-BY 4.0</span>
+    <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=3.7"></script>
+  <script src="js/app.js?v=4.0"></script>
 </body>
 </html>

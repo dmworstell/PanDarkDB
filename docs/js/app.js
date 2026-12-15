@@ -76,34 +76,80 @@ function trimText(s, max = 50) {
   return (sp > max * 0.55 ? cut.slice(0, sp) : cut).replace(/[.,;:\s]+$/, '') + '…';
 }
 
+let activeLookupMode = false;
+
+function bi(name, sz = 13) {
+  return `<svg class="bi" width="${sz}" height="${sz}" aria-hidden="true"><use href="#bi-${name}"></use></svg>`;
+}
+
+function decodeExons(s0, relEx) {
+  if (!Array.isArray(relEx) || !relEx.length) return null;
+  const base = Number(s0) || 0;
+  return relEx.map(pair => [base + pair[0], base + pair[0] + pair[1] - 1]);
+}
+
 function goHome() {
   closeSheet();
-  setLookupMode('single');
-  clearLookup();
-  switchTab('lookup');
+  toggleBatchDrawer(false);
+  activeLookupMode = false;
+  document.getElementById('lookup-results').style.display = 'none';
+  document.getElementById('single-q').value = '';
+  setBrowseView('elements', false);
+  resetBrowseFilters(false);
+  switchTab('browse');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function switchTab(id) {
+  if (id === 'lookup') id = 'browse';
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${id}`));
   if (!window.location.hash.startsWith(`#${id}?`)) window.location.hash = id;
-  if (id === 'browse') renderBrowse();
+  if (id === 'browse') {
+    if (activeLookupMode) renderLookupPage();
+    else renderBrowse();
+  }
   if (id === 'donors') renderDonors();
 }
 document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
+function toggleBatchDrawer(force) {
+  const box = document.getElementById('lookup-batch-box');
+  const btn = document.getElementById('btn-toggle-batch');
+  if (!box) return;
+  const open = typeof force === 'boolean' ? force : box.style.display === 'none';
+  box.style.display = open ? 'block' : 'none';
+  if (btn) btn.classList.toggle('active', open);
+  lookupMode = open ? 'batch' : 'single';
+  if (open) document.getElementById('batch-q')?.focus();
+}
+
 function setLookupMode(mode) {
   lookupMode = mode;
-  document.getElementById('mode-single-btn').classList.toggle('active', mode === 'single');
-  document.getElementById('mode-batch-btn').classList.toggle('active', mode === 'batch');
-  document.getElementById('lookup-single-box').style.display = mode === 'single' ? 'block' : 'none';
-  document.getElementById('lookup-batch-box').style.display = mode === 'batch' ? 'block' : 'none';
+  toggleBatchDrawer(mode === 'batch');
+}
+
+function handleHeaderSearchInput() {
+  updateSuggest();
+  const val = document.getElementById('single-q').value.trim();
+  if (!val && activeLookupMode && lookupMode === 'single') {
+    clearLookup();
+  }
+}
+
+function runHeaderSearch() {
+  const val = document.getElementById('single-q').value.trim();
+  if (!document.getElementById('tab-browse').classList.contains('active')) switchTab('browse');
+  if (!val) { clearLookup(); return; }
+  if (browseView !== 'elements') setBrowseView('elements', false);
+  lookupMode = 'single';
+  toggleBatchDrawer(false);
+  runLookup();
 }
 
 async function fetchJsonMaybeGz(path) {
   const sep = path.includes('?') ? '&' : '?';
-  const res = await fetch(`${path}${sep}v=3.6`);
+  const res = await fetch(`${path}${sep}v=4.0`);
   if (!res.ok) throw new Error(`HTTP ${res.status} loading ${path}`);
   const buf = await res.arrayBuffer();
   const u8 = new Uint8Array(buf);
@@ -161,8 +207,8 @@ function popDeltaText(afr, amr, eas, eur, sas, isPct100 = true) {
 }
 
 function statusDot(tier, label) {
-  const cls = tier === 'nonref' ? 'dot-accent' : (tier === 'divergent' || tier === 'variable' ? 'dot-warn' : (tier === 'conserved' ? 'dot-ok' : 'dot-muted'));
-  return `<span class="status"><span class="dot ${cls}"></span>${esc(label)}</span>`;
+  const cls = tier === 'nonref' ? 'st-accent' : (tier === 'divergent' || tier === 'variable' ? 'st-warn' : (tier === 'conserved' ? 'st-ok' : 'st-muted'));
+  return `<span class="status-txt ${cls}">${esc(label)}</span>`;
 }
 
 function ccreHuman(code) {
@@ -576,7 +622,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     unified.push({
       uid: `lnc:${g.ensg}`, cat: 'lncrna', band,
       name: g.sym, subId: `${g.ensg} · ${g.nx} exon${g.nx === 1 ? '' : 's'}`,
-      chrom: g.c, start: g.s, end: g.e, strand: g.st || '',
+      chrom: g.c, start: g.s, end: g.e, strand: g.st || '', exons: decodeExons(g.s, g.ex),
       refGenome: 'GRCh38', chm13: '', uniprot: '', ensg: g.ensg, tx: '',
       origin: 'GENCODE v46 lncRNA exons intersected with RepeatMasker, HPRC/HGSVC3 & ENCODE',
       typeLabel: 'lncRNA', typeSub: hasTe ? `${g.te_pct}% exonic TE · ${trimText(g.te_cls, 22)}` : 'Non-TE lncRNA', hml2Type: '', accOrf: '',
@@ -616,7 +662,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     unified.push({
       uid: `pg:${g.ensg}`, cat: 'pseudogene', band,
       name: g.sym, subId: `${g.ensg} · ${g.nx} exon${g.nx === 1 ? '' : 's'}`,
-      chrom: g.c, start: g.s, end: g.e, strand: g.st || '',
+      chrom: g.c, start: g.s, end: g.e, strand: g.st || '', exons: decodeExons(g.s, g.ex),
       refGenome: 'GRCh38', chm13: '', uniprot: '', ensg: g.ensg, tx: '',
       origin: `GENCODE v46 ${btClean.toLowerCase()} intersected with RepeatMasker, HPRC/HGSVC3 & ENCODE`,
       typeLabel: btClean, typeSub: hasTe ? `${g.te_pct}% exonic TE · ${trimText(g.te_cls, 22)}` : (g.tr ? 'Transcribed' : 'Reference'), hml2Type: '', accOrf: '',
@@ -665,6 +711,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     unified.push({
       uid: `orf:${x.id}`, cat: 'ncorf',
       name: x.sym, subId: x.id, chrom: x.c, start: x.s || 0, end: x.e || 0, strand: x.st || '',
+      exons: Array.isArray(x.exons) && x.exons.length > 1 ? x.exons.map(ex => Array.isArray(ex) ? [ex[0], ex[1]] : [ex.s || ex.start, ex.e || ex.end]) : null,
       refGenome: isNonref ? 'Absent / disrupted in GRCh38' : 'GRCh38',
       chm13: '', uniprot: x.up || '', ensg: (x.ensg || '').split('.')[0], tx: x.tx || '',
       origin: x.origin || x.track,
@@ -690,7 +737,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     const quiet = (x.gtex ?? 99) <= 0.5;
     unified.push({
       uid: `ncg:${x.ensg}`, cat: 'noncoding',
-      name: x.sym, subId: eid, chrom: x.c, start: x.s, end: x.e, strand: x.st || '',
+      name: x.sym, subId: eid, chrom: x.c, start: x.s, end: x.e, strand: x.st || '', exons: decodeExons(x.s, x.ex),
       refGenome: 'GRCh38', chm13: '', uniprot: '', ensg: eid, tx: '',
       origin: `GRCh38 · GENCODE ${cleanClassLabel(x.bt)}`,
       typeLabel: cleanClassLabel(x.bt), typeSub: x.ribo ? 'Overlaps Ribo-seq' : 'Non-coding RNA', hml2Type: '', accOrf: '',
@@ -917,23 +964,26 @@ async function init() {
     indexCytobands(cytobands);
     buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
 
-    document.getElementById('load-note').textContent = 'Ready · HPRC + HGSVC3 + ENCODE cCRE / TFBS';
+    document.getElementById('load-note').textContent = `${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC + HGSVC3 + ENCODE cCRE / TFBS`;
+    populateFacetCounts();
+    syncAllMasterCheckboxes();
     buildSummaryViews();
     buildSuggestIndex();
     buildFeaturedPicks();
-    renderFeatured();
+    renderBrowse();
     renderDonorSummary();
     updateFastaPreview();
 
     const rawHash = window.location.hash.replace(/^#/, '');
     const [tabPart, queryPart] = rawHash.split('?');
-    if (tabPart && document.getElementById(`tab-${tabPart}`)) switchTab(tabPart);
+    if (tabPart && (tabPart === 'lookup' || document.getElementById(`tab-${tabPart}`))) switchTab(tabPart);
     if (queryPart) {
       const params = new URLSearchParams(queryPart);
       const qParam = params.get('q');
       const uidParam = params.get('uid');
       if (qParam) {
-        setLookupMode('single');
+        lookupMode = 'single';
+        toggleBatchDrawer(false);
         document.getElementById('single-q').value = qParam;
         runLookup();
       }
@@ -962,9 +1012,7 @@ function buildFeaturedPicks() {
 }
 
 function renderFeatured() {
-  const sorted = sortRecords(featuredPicks, SORT_STATE.featured);
-  updateSortHeaders('featured');
-  renderRecordRows('featured-tbody', sorted);
+  if (!activeLookupMode && browseView === 'elements') renderBrowse();
 }
 
 function ccreDotClass(tok) {
@@ -980,39 +1028,42 @@ function renderAncSpark(r) {
   const vals = [['AFR', r.afr], ['AMR', r.amr], ['EAS', r.eas], ['EUR', r.eur], ['SAS', r.sas]].filter(([, v]) => v != null && !Number.isNaN(Number(v)));
   if (vals.length < 3) return '';
   const tip = vals.map(([k, v]) => `${k} ${Math.round(Number(v) * 100)}%`).join(' · ');
-  const bars = vals.map(([, v]) => `<i style="height:${Math.max(1, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i>`).join('');
+  const bars = vals.map(([, v]) => `<i style="height:${Math.max(2, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i>`).join('');
   return `<div class="anc-mini" title="${esc(tip)}">${bars}</div>`;
 }
 
 function renderContextCellHtml(r) {
-  const chips = [];
+  const topBits = [];
   if (r.ccre) {
     r.ccre.split(',').slice(0, 2).forEach(t => {
       const tok = t.trim();
-      chips.push(`<span class="reg-chip reg-chip-accent"><span class="ccre-dot ${ccreDotClass(tok)}"></span>${esc(tok)}</span>`);
+      topBits.push(`<span class="ccre-item"><span class="ccre-dot ${ccreDotClass(tok)}"></span>${esc(tok)}</span>`);
     });
   }
+  const subBits = [];
   if (r.ntf > 0) {
-    chips.push(`<span class="reg-chip">${r.ntf} TF${r.ntf === 1 ? '' : 's'}</span>`);
+    const tfPreview = (r.tfbs || '').split(',').slice(0, 3).join(', ');
+    subBits.push(`${r.ntf} TF${r.ntf === 1 ? '' : 's'}${tfPreview ? ' · ' + tfPreview : ''}`);
   }
   if ((r.kind === 'lncrna' || r.kind === 'pseudogene') && r.raw.te_nx > 0) {
-    chips.push(`<span class="reg-chip">${r.raw.te_pct}% TE exon</span>`);
+    subBits.push(`${r.raw.te_pct}% TE exon`);
   } else if (r.kind === 'mirna' && r.raw.te_pct > 0) {
-    chips.push(`<span class="reg-chip">${r.raw.te_pct}% TE</span>`);
+    subBits.push(`${r.raw.te_pct}% TE`);
   }
-  if (chips.length) {
-    const tfPreview = r.ntf > 0 ? (r.tfbs || '').split(',').slice(0, 3).join(', ') : '';
-    const sub = tfPreview || (r.teExonInfo ? trimText(r.teExonInfo, 42) : '');
-    return `<div class="reg-chips">${chips.join('')}</div>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}`;
+  if (topBits.length || subBits.length) {
+    const line1 = topBits.length ? `<div class="reg-inline">${topBits.join('')}</div>` : '';
+    const line2 = subBits.length ? `<span class="sub">${esc(subBits.join(' · '))}</span>` : '';
+    return line1 + line2;
   }
-  return `<span style="color:var(--muted);font-size:13px;">${esc(r.note)}</span>`;
+  return `<span style="color:var(--muted);font-size:12.5px;">${esc(r.note)}</span>`;
 }
 
 function renderRecordRows(tbodyId, rows) {
   const tb = document.getElementById(tbodyId);
+  if (!tb) return;
   tb.innerHTML = '';
   if (!rows.length) {
-    tb.innerHTML = `<tr><td colspan="7" style="color:var(--faint);padding:24px 14px;">No matching elements found. Try a cytoband, HERV, Alu, SVA, miRNA, lncRNA, TF name, enhancer class, cancer type, GWAS rsID, or hg38 BED region.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" style="color:var(--faint);padding:24px 22px;">No matching elements found. Try clearing filters or searching a cytoband, HERV, Alu, SVA, miRNA, lncRNA, pseudogene, TF name, enhancer class, GWAS rsID, or hg38 BED region.</td></tr>`;
     return;
   }
   rows.forEach(r => {
@@ -1023,13 +1074,13 @@ function renderRecordRows(tbodyId, rows) {
     const subTag = r.matchedQuery ? `Query: ${r.matchedQuery} · ${r.subId}` : r.subId;
     const pinned = compareMap.has(r.uid);
     tr.innerHTML = `
-      <td><span class="cell-primary mono">${esc(r.name)}</span><span class="sub">${esc(subTag)}</span></td>
+      <td><span class="cell-link">${esc(r.name)}</span><span class="sub mono">${esc(subTag)}</span></td>
       <td class="pos-cell"><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
       <td><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
       <td>${statusDot(r.varTier, r.varLabel)}${renderAncSpark(r)}</td>
       <td>${esc(r.how)}</td>
       <td>${renderContextCellHtml(r)}</td>
-      <td style="text-align:right;vertical-align:middle;"><button class="pin-btn ${pinned ? 'pinned' : ''}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')" title="Pin to compare side by side">${pinned ? 'Pinned' : '+'}</button></td>
+      <td style="text-align:right;vertical-align:middle;"><button class="pin-btn ${pinned ? 'pinned' : ''}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')" title="Pin to compare side by side">${pinned ? bi('check2', 12) + ' Pinned' : bi('plus-lg', 13)}</button></td>
     `;
     tr.onclick = () => openRecordSheet(r);
     tb.appendChild(tr);
@@ -1120,7 +1171,7 @@ function pickSuggest(idx) {
   }
 }
 document.addEventListener('click', e => {
-  if (!e.target.closest('.search-wrap')) hideSuggest();
+  if (!e.target.closest('.hdr-search')) hideSuggest();
 });
 
 function togglePin(uid) {
@@ -1129,17 +1180,15 @@ function togglePin(uid) {
   if (compareMap.has(uid)) compareMap.delete(uid);
   else if (compareMap.size < 6) compareMap.set(uid, r);
   updateCompareBars();
-  renderFeatured();
-  if (document.getElementById('lookup-results').style.display !== 'none') renderLookupPage();
-  if (document.getElementById('tab-browse').classList.contains('active') && browseView === 'elements') renderBrowse();
+  if (activeLookupMode) renderLookupPage();
+  else if (browseView === 'elements') renderBrowse();
 }
 
 function clearCompare() {
   compareMap.clear();
   updateCompareBars();
-  renderFeatured();
-  if (document.getElementById('lookup-results').style.display !== 'none') renderLookupPage();
-  if (document.getElementById('tab-browse').classList.contains('active') && browseView === 'elements') renderBrowse();
+  if (activeLookupMode) renderLookupPage();
+  else if (browseView === 'elements') renderBrowse();
 }
 
 function updateCompareBars() {
@@ -1270,6 +1319,8 @@ function parseCoordQuery(token) {
 
 function loadExampleSet(key) {
   const ex = EXAMPLE_SETS[key];
+  if (!document.getElementById('tab-browse').classList.contains('active')) switchTab('browse');
+  if (browseView !== 'elements') setBrowseView('elements', false);
   setLookupMode(ex.mode);
   if (ex.mode === 'batch') document.getElementById('batch-q').value = ex.text;
   else document.getElementById('single-q').value = ex.text;
@@ -1303,13 +1354,11 @@ function applyLookupSubFilter() {
   else if (lookupSubFilter === 'cnv') arr = arr.filter(x => x.hasCnv);
   else if (lookupSubFilter === 'nonref') arr = arr.filter(x => x.varTier === 'nonref');
   else if (lookupSubFilter === 'untagged') arr = arr.filter(x => x.untagged);
-  lookupHits = sortRecords(arr, SORT_STATE.lookup);
+  lookupHits = sortRecords(arr, SORT_STATE.browse);
   lookupPage = 1;
-  document.getElementById('lookup-res-title').textContent = `${lookupHits.length.toLocaleString()} matching element${lookupHits.length === 1 ? '' : 's'}`;
   const hasOrfBreakdown = lookupHits.some(r => (DB.orfsByLocus[r.raw?.id] || []).length > 0);
-  const hasFaa = lookupHits.some(r => r.kind === 'ncorf' && r.raw?.seq);
-  document.getElementById('btn-export-orfs').style.display = hasOrfBreakdown ? 'inline-flex' : 'none';
-  document.getElementById('btn-export-faa').style.display = hasFaa ? 'inline-flex' : 'none';
+  const orfBtn = document.getElementById('btn-export-orfs');
+  if (orfBtn) orfBtn.style.display = hasOrfBreakdown ? 'inline-flex' : 'none';
   renderLookupPage();
 }
 
@@ -1375,8 +1424,8 @@ function runLookup() {
   lookupHitsAll = matched;
   lookupUnmatched = unmatched;
   lookupSubFilter = 'all';
+  activeLookupMode = true;
   document.querySelectorAll('#lookup-filter-bar .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.lf === 'all'));
-  document.getElementById('featured-section').style.display = 'none';
   document.getElementById('lookup-results').style.display = 'block';
   document.getElementById('lookup-filter-bar').style.display = matched.length > 1 ? 'flex' : 'none';
   const unmBtn = document.getElementById('btn-export-unmatched');
@@ -1425,7 +1474,7 @@ function runLookup() {
   }
 
   if (lookupMode === 'batch') document.getElementById('batch-note').textContent = `${queries.length} queried · ${queries.length - unmatched.length} matched`;
-  updateSortHeaders('lookup');
+  updateSortHeaders('browse');
   applyLookupSubFilter();
 }
 
@@ -1465,8 +1514,8 @@ function updateSortHeaders(tableKey) {
   thead.querySelectorAll('th.sortable').forEach(th => {
     const active = th.dataset.sort === st.col;
     th.classList.toggle('sorted', active);
-    th.classList.toggle('sort-asc', active && st.dir === 1);
-    th.classList.toggle('sort-desc', active && st.dir === -1);
+    const ico = th.querySelector('.sort-ico');
+    if (ico) ico.innerHTML = active ? (st.dir === 1 ? bi('caret-up-fill', 10) : bi('caret-down-fill', 10)) : bi('chevron-expand', 11);
   });
 }
 
@@ -1475,47 +1524,56 @@ function toggleSort(tableKey, col) {
   if (st.col === col) st.dir *= -1;
   else { st.col = col; st.dir = ((tableKey === 'donors' && col !== 'id' && col !== 'sp') || ((tableKey === 'subfam' || tableKey === 'tf') && col !== 'sub' && col !== 'cls' && col !== 'tf')) ? -1 : 1; }
   updateSortHeaders(tableKey);
-  if (tableKey === 'featured') renderFeatured();
-  else if (tableKey === 'lookup') { lookupHits = sortRecords(lookupHits, st); lookupPage = 1; renderLookupPage(); }
-  else if (tableKey === 'browse') { bPage = 1; renderBrowse(); }
+  if (tableKey === 'browse') {
+    if (activeLookupMode) { lookupHits = sortRecords(lookupHits, st); lookupPage = 1; renderLookupPage(); }
+    else { bPage = 1; renderBrowse(); }
+  }
   else if (tableKey === 'subfam') renderSubfamSummary();
   else if (tableKey === 'tf') renderTfSummary();
   else if (tableKey === 'donors') { dPage = 1; renderDonors(); }
 }
 
 function renderLookupPage() {
+  updateSortHeaders('browse');
   const totalPages = Math.max(1, Math.ceil(lookupHits.length / PAGE_SIZE));
   lookupPage = Math.min(lookupPage, totalPages);
-  renderRecordRows('lookup-tbody', lookupHits.slice((lookupPage - 1) * PAGE_SIZE, lookupPage * PAGE_SIZE));
-  renderPager('lookup-pager', lookupPage, totalPages, lookupHits.length, p => { lookupPage = p; renderLookupPage(); });
+  document.getElementById('browse-count').textContent = `${lookupHits.length.toLocaleString()} matched element${lookupHits.length === 1 ? '' : 's'}`;
+  renderRecordRows('browse-tbody', lookupHits.slice((lookupPage - 1) * PAGE_SIZE, lookupPage * PAGE_SIZE));
+  renderPager('browse-pager', lookupPage, totalPages, lookupHits.length, p => { lookupPage = p; renderLookupPage(); });
 }
 
 function clearLookup() {
+  activeLookupMode = false;
   document.getElementById('lookup-results').style.display = 'none';
-  document.getElementById('featured-section').style.display = 'block';
   document.getElementById('single-q').value = '';
+  bPage = 1;
+  renderBrowse();
 }
 document.getElementById('single-q').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { hideSuggest(); runLookup(); }
-  else if (e.key === 'Escape') hideSuggest();
+  if (e.key === 'Escape') hideSuggest();
 });
 
 function jumpToTfBrowse(tf) {
   closeSheet();
+  activeLookupMode = false;
+  document.getElementById('lookup-results').style.display = 'none';
   setBrowseView('elements', false);
   resetBrowseFilters(false);
-  document.getElementById('b-q').value = tf;
+  document.getElementById('single-q').value = tf;
   const tfCb = document.querySelector('.b-feat-box[value="tfbs"]');
   if (tfCb) tfCb.checked = true;
+  syncAllMasterCheckboxes();
   bPage = 1;
   switchTab('browse');
 }
 
 function jumpToSubfamBrowse(sub) {
   closeSheet();
+  activeLookupMode = false;
+  document.getElementById('lookup-results').style.display = 'none';
   setBrowseView('elements', false);
   resetBrowseFilters(false);
-  document.getElementById('b-q').value = sub;
+  document.getElementById('single-q').value = sub;
   bPage = 1;
   switchTab('browse');
 }
@@ -1560,16 +1618,19 @@ function buildSummaryViews() {
 
 function setBrowseView(v, doRender = true) {
   browseView = v;
-  document.querySelectorAll('#browse-view-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bview === v));
+  document.querySelectorAll('#browse-view-seg .view-tab').forEach(b => b.classList.toggle('active', b.dataset.bview === v));
   document.getElementById('view-browse-elements').style.display = v === 'elements' ? 'block' : 'none';
   document.getElementById('view-browse-subfam').style.display = v === 'subfam' ? 'block' : 'none';
   document.getElementById('view-browse-tf').style.display = v === 'tf' ? 'block' : 'none';
   document.getElementById('browse-export-btns').style.display = v === 'elements' ? 'flex' : 'none';
-  if (doRender) renderBrowse();
+  if (doRender) {
+    if (v === 'elements' && activeLookupMode) renderLookupPage();
+    else renderBrowse();
+  }
 }
 
 function renderSubfamSummary() {
-  const q = document.getElementById('b-q').value.trim().toLowerCase();
+  const q = document.getElementById('single-q').value.trim().toLowerCase();
   let rows = DB.subfamSummary.filter(s => !q || `${s.sub} ${s.cls}`.toLowerCase().includes(q));
   const st = SORT_STATE.subfam;
   rows.sort((a, b) => {
@@ -1579,7 +1640,7 @@ function renderSubfamSummary() {
   updateSortHeaders('subfam');
   document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} TE subfamilies`;
   document.getElementById('subfam-tbody').innerHTML = rows.slice(0, 150).map(s => `<tr class="row-click" onclick="jumpToSubfamBrowse('${esc(s.sub === 'HERV-K (HML-2)' ? 'HML-2' : s.sub)}')">
-    <td class="mono"><strong>${esc(s.sub)}</strong></td>
+    <td class="mono"><span class="cell-link">${esc(s.sub)}</span></td>
     <td>${esc(s.cls)}</td>
     <td class="mono">${s.total.toLocaleString()}</td>
     <td class="mono">${s.poly.toLocaleString()}</td>
@@ -1590,7 +1651,7 @@ function renderSubfamSummary() {
 }
 
 function renderTfSummary() {
-  const q = document.getElementById('b-q').value.trim().toLowerCase();
+  const q = document.getElementById('single-q').value.trim().toLowerCase();
   let rows = DB.tfSummary.filter(t => !q || t.tf.toLowerCase().includes(q));
   const st = SORT_STATE.tf;
   rows.sort((a, b) => {
@@ -1600,7 +1661,7 @@ function renderTfSummary() {
   updateSortHeaders('tf');
   document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} ENCODE transcription factors`;
   document.getElementById('tf-tbody').innerHTML = rows.slice(0, 200).map(t => `<tr class="row-click" onclick="jumpToTfBrowse('${esc(t.tf)}')">
-    <td class="mono"><strong>${esc(t.tf)}</strong></td>
+    <td class="mono"><span class="cell-link">${esc(t.tf)}</span></td>
     <td class="mono">${t.total.toLocaleString()}</td>
     <td class="mono">${t.aluSva.toLocaleString()}</td>
     <td class="mono">${t.hervLtr.toLocaleString()}</td>
@@ -1611,13 +1672,70 @@ function renderTfSummary() {
 }
 
 // =====================================================================
-// TAB 2: UNIFIED BROWSE CATALOG (MULTI-SELECT CLASS, FEATURE & VARIABILITY)
+// FACET COUNTS + MASTER "ALL" CHECK-ON / CHECK-OFF LOGIC
 // =====================================================================
+function populateFacetCounts() {
+  const cats = {};
+  const vars = {};
+  const feats = { ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
+  DB.unified.forEach(r => {
+    cats[r.cat] = (cats[r.cat] || 0) + 1;
+    if (r.cat === 'teorf') return;
+    vars[r.varTier] = (vars[r.varTier] || 0) + 1;
+    if (r.hasCcre) feats.ccre++;
+    if (r.hasTfbs) feats.tfbs++;
+    if (r.hasTeExon) feats.te_exon++;
+    if (r.hasPolyTe) feats.poly_te++;
+    if (r.hasCnv) feats.cnv++;
+    if (r.hml2Type === 'Type 1') feats.hml2_t1++;
+    if (r.hml2Type === 'Type 2') feats.hml2_t2++;
+    if (r.isActiveL1) feats.l1_active++;
+    if (r.untagged) feats.untagged++;
+    if (r.hasGwas) feats.gwas++;
+  });
+  Object.entries(cats).forEach(([k, v]) => { const el = document.getElementById(`cnt-cat-${k}`); if (el) el.textContent = v.toLocaleString(); });
+  Object.entries(feats).forEach(([k, v]) => { const el = document.getElementById(`cnt-feat-${k}`); if (el) el.textContent = v.toLocaleString(); });
+  Object.entries(vars).forEach(([k, v]) => { const el = document.getElementById(`cnt-var-${k}`); if (el) el.textContent = v.toLocaleString(); });
+}
+
+function syncMasterBox(selector, masterId) {
+  const boxes = [...document.querySelectorAll(selector)];
+  const master = document.getElementById(masterId);
+  if (!master || !boxes.length) return;
+  const n = boxes.filter(b => b.checked).length;
+  master.checked = n === boxes.length;
+  master.indeterminate = n > 0 && n < boxes.length;
+}
+
+function syncAllMasterCheckboxes() {
+  syncMasterBox('.b-cat-box', 'b-cat-all');
+  syncMasterBox('.b-feat-box', 'b-feat-all');
+  syncMasterBox('.b-var-box', 'b-var-all');
+}
+
+function toggleFacetGroup(selector, checked) {
+  document.querySelectorAll(selector).forEach(cb => { cb.checked = checked; });
+  onFacetChange();
+}
+
+function onFacetChange() {
+  syncAllMasterCheckboxes();
+  if (activeLookupMode) {
+    activeLookupMode = false;
+    document.getElementById('lookup-results').style.display = 'none';
+  }
+  bPage = 1;
+  renderBrowse();
+}
+
 function resetBrowseFilters(doRender = true) {
-  document.getElementById('b-q').value = '';
+  document.getElementById('single-q').value = '';
+  activeLookupMode = false;
+  document.getElementById('lookup-results').style.display = 'none';
   document.querySelectorAll('.b-cat-box').forEach(cb => { cb.checked = cb.value !== 'teorf'; });
   document.querySelectorAll('.b-feat-box').forEach(cb => { cb.checked = false; });
   document.querySelectorAll('.b-var-box').forEach(cb => { cb.checked = true; });
+  syncAllMasterCheckboxes();
   bPage = 1;
   if (doRender) renderBrowse();
 }
@@ -1625,7 +1743,7 @@ function resetBrowseFilters(doRender = true) {
 function renderBrowse() {
   if (browseView === 'subfam') { renderSubfamSummary(); return; }
   if (browseView === 'tf') { renderTfSummary(); return; }
-  const q = document.getElementById('b-q').value.trim().toLowerCase();
+  const q = document.getElementById('single-q').value.trim().toLowerCase();
 
   const catBoxes = [...document.querySelectorAll('.b-cat-box')];
   const featBoxes = [...document.querySelectorAll('.b-feat-box')];
@@ -1644,16 +1762,18 @@ function renderBrowse() {
     if (!catSet.has(r.cat)) return false;
     if (!varSet.has(r.varTier)) return false;
     if (featSet.size) {
-      if (featSet.has('ccre') && !r.hasCcre) return false;
-      if (featSet.has('tfbs') && !r.hasTfbs) return false;
-      if (featSet.has('te_exon') && !r.hasTeExon) return false;
-      if (featSet.has('poly_te') && !r.hasPolyTe) return false;
-      if (featSet.has('cnv') && !r.hasCnv) return false;
-      if (featSet.has('hml2_t1') && r.hml2Type !== 'Type 1') return false;
-      if (featSet.has('hml2_t2') && r.hml2Type !== 'Type 2') return false;
-      if (featSet.has('l1_active') && !r.isActiveL1) return false;
-      if (featSet.has('untagged') && !r.untagged) return false;
-      if (featSet.has('gwas') && !r.hasGwas) return false;
+      let ok = false;
+      if (featSet.has('ccre') && r.hasCcre) ok = true;
+      if (featSet.has('tfbs') && r.hasTfbs) ok = true;
+      if (featSet.has('te_exon') && r.hasTeExon) ok = true;
+      if (featSet.has('poly_te') && r.hasPolyTe) ok = true;
+      if (featSet.has('cnv') && r.hasCnv) ok = true;
+      if (featSet.has('hml2_t1') && r.hml2Type === 'Type 1') ok = true;
+      if (featSet.has('hml2_t2') && r.hml2Type === 'Type 2') ok = true;
+      if (featSet.has('l1_active') && r.isActiveL1) ok = true;
+      if (featSet.has('untagged') && r.untagged) ok = true;
+      if (featSet.has('gwas') && r.hasGwas) ok = true;
+      if (!ok) return false;
     }
     if (q && !matchTokens(r, q)) return false;
     return true;
@@ -1797,6 +1917,15 @@ function exportLookupOrfs() {
     });
   });
   exportTable(hdr, rows, 'PanDarkDB_per_ORF_intactness', 'tsv');
+}
+
+function exportActiveTable(fmt) {
+  if (activeLookupMode) return exportLookup(fmt);
+  return exportBrowse(fmt);
+}
+function exportActiveFasta() {
+  if (activeLookupMode) return exportLookupFasta();
+  return exportBrowseFasta();
 }
 
 function exportBrowse(fmt) {
@@ -2163,8 +2292,51 @@ function zoomLocusTrack(factor) {
 function resetLocusTrack() {
   if (!LOCUS_VIEW.uid) return;
   LOCUS_VIEW.center = LOCUS_VIEW.origCenter;
-  LOCUS_VIEW.half = 50000;
+  LOCUS_VIEW.half = LOCUS_VIEW.origHalf || 50000;
   renderLocalLocusTrackInto();
+}
+
+function drawGeneModelSvg(item, yMid, xOf, winStart, winEnd, color, exonH, isCurrent) {
+  const s = Math.max(winStart, item.start);
+  const e = Math.min(winEnd, Math.max(item.end || item.start + 1, item.start + 1));
+  const x1 = Math.max(20, Math.min(520, xOf(s)));
+  const x2 = Math.max(20, Math.min(520, xOf(e)));
+  const spanW = Math.max(isCurrent ? 6 : 4, x2 - x1);
+  const halfH = exonH / 2;
+
+  // Non-reference insertion site (e.g. K113, AluYb8, SVA_F absent from GRCh38): draw crisp insertion caret + vertical pin
+  const isNonrefPoint = item.varTier === 'nonref' && ((item.end || item.start) - item.start) <= 10;
+  if (isNonrefPoint) {
+    const cx = Math.max(22, Math.min(518, xOf(item.start)));
+    if (isCurrent) {
+      return `<polygon points="${(cx - 5).toFixed(1)},${(yMid - 6).toFixed(1)} ${(cx + 5).toFixed(1)},${(yMid - 6).toFixed(1)} ${cx.toFixed(1)},${(yMid + 4).toFixed(1)}" fill="${color}"/>
+        <line x1="${cx.toFixed(1)}" y1="${(yMid + 4).toFixed(1)}" x2="${cx.toFixed(1)}" y2="260" stroke="${color}" stroke-width="1.2" stroke-dasharray="3,2" opacity="0.55"/>`;
+    }
+    return `<polygon points="${(cx - 3.5).toFixed(1)},${(yMid - 4).toFixed(1)} ${(cx + 3.5).toFixed(1)},${(yMid - 4).toFixed(1)} ${cx.toFixed(1)},${(yMid + 3).toFixed(1)}" fill="${color}"/>`;
+  }
+
+  if (Array.isArray(item.exons) && item.exons.length > 1) {
+    // True UCSC/Ensembl-style exon-intron gene model
+    let out = `<line x1="${x1.toFixed(1)}" y1="${yMid}" x2="${Math.max(x1 + 2, x2).toFixed(1)}" y2="${yMid}" stroke="${color}" stroke-width="${isCurrent ? '1.6' : '1.2'}"/>`;
+    // Subtle strand ticks along long introns
+    if (spanW > 46 && (item.strand === '+' || item.strand === '-')) {
+      const dir = item.strand === '+' ? 1 : -1;
+      for (let tx = x1 + 20; tx < x2 - 14; tx += 34) {
+        out += `<polyline points="${(tx - dir * 2.5).toFixed(1)},${(yMid - 2.3).toFixed(1)} ${tx.toFixed(1)},${yMid} ${(tx - dir * 2.5).toFixed(1)},${(yMid + 2.3).toFixed(1)}" fill="none" stroke="${color}" stroke-width="0.9" opacity="0.7"/>`;
+      }
+    }
+    item.exons.forEach((ex, i) => {
+      const es = ex[0], ee = ex[1];
+      if (ee < winStart || es > winEnd) return;
+      const ex1 = Math.max(20, Math.min(519, xOf(Math.max(winStart, es))));
+      const ex2 = Math.max(20, Math.min(520, xOf(Math.min(winEnd, ee))));
+      const ew = Math.max(isCurrent ? 2.6 : 2.2, ex2 - ex1);
+      const ebp = Math.max(1, ee - es + 1);
+      out += `<rect x="${ex1.toFixed(1)}" y="${(yMid - halfH).toFixed(1)}" width="${ew.toFixed(1)}" height="${exonH}" rx="0.5" fill="${color}"><title>${esc(item.name)} · Exon ${i + 1}/${item.exons.length} · ${esc(item.chrom)}:${es.toLocaleString()}-${ee.toLocaleString()} (${ebp.toLocaleString()} bp)</title></rect>`;
+    });
+    return out;
+  }
+  return `<rect x="${x1.toFixed(1)}" y="${(yMid - halfH).toFixed(1)}" width="${Math.min(spanW, 520 - x1).toFixed(1)}" height="${exonH}" rx="1" fill="${color}"/>`;
 }
 
 function renderLocalLocusTrackInto() {
@@ -2177,62 +2349,94 @@ function renderLocalLocusTrackInto() {
   const { center, half } = LOCUS_VIEW;
   const winStart = Math.max(0, center - half);
   const winEnd = center + half;
+  const trackChrom = LOCUS_VIEW.chrom || r.chrom;
   const nearAll = DB.unified
-    .filter(x => x.uid !== r.uid && x.cat !== 'teorf' && x.chrom === r.chrom && x.start > 0 && x.end >= winStart && x.start <= winEnd)
-    .sort((a, b) => Math.abs((a.start + (a.end || a.start)) / 2 - center) - Math.abs((b.start + (b.end || b.start)) / 2 - center));
+    .filter(x => x.uid !== r.uid && x.cat !== 'teorf' && x.chrom === trackChrom && x.start > 0 && x.end >= winStart && x.start <= winEnd)
+    .sort((a, b) => {
+      // Prioritize multi-exon overlapping/nearby transcripts & TEs closest to center
+      const aOv = (a.end >= r.start && a.start <= r.end) ? 0 : 1;
+      const bOv = (b.end >= r.start && b.start <= r.end) ? 0 : 1;
+      if (aOv !== bOv) return aOv - bOv;
+      return Math.abs((a.start + (a.end || a.start)) / 2 - center) - Math.abs((b.start + (b.end || b.start)) / 2 - center);
+    });
 
   if (lbl) lbl.textContent = `${fmtWindowBp(half)} · ${nearAll.length} element${nearAll.length === 1 ? '' : 's'} in view`;
 
-  const xOf = pos => 24 + ((pos - winStart) / Math.max(1, winEnd - winStart)) * 492;
-  const qS = xOf(r.start);
-  const qE = xOf(Math.max(r.end || r.start + 1, r.start + 1));
-  const qW = Math.max(6, qE - qS);
-  const qX = Math.max(24, Math.min(510, qS));
+  const xOf = pos => 20 + ((pos - winStart) / Math.max(1, winEnd - winStart)) * 500;
+
+  // Pack up to 16 nearby features into non-overlapping UCSC-style horizontal lanes (multi-exon models get full span)
+  const plotted = nearAll.slice(0, 16);
+  const lanes = []; // each lane stores array of [x1, x2]
+  const placed = [];
+  plotted.forEach(n => {
+    const sx = Math.max(20, Math.min(516, xOf(Math.max(winStart, n.start))));
+    const ex = Math.max(sx + 6, Math.min(520, xOf(Math.min(winEnd, Math.max(n.end || n.start + 1, n.start + 1)))));
+    const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), 18) + (n.exons && n.exons.length > 1 ? ` (${n.exons.length} ex)` : '');
+    const lblW = Math.min(130, shortLbl.length * 5.2 + 8);
+    const occStart = Math.max(20, sx);
+    const occEnd = Math.max(ex + 6, Math.min(520, sx + lblW + 6));
+    let laneIdx = lanes.findIndex(intervals => intervals.every(([a, b]) => occEnd < a || occStart > b));
+    if (laneIdx === -1) {
+      if (lanes.length >= 6) return;
+      laneIdx = lanes.length;
+      lanes.push([]);
+    }
+    lanes[laneIdx].push([occStart, occEnd]);
+    placed.push({ n, laneIdx, sx, ex, shortLbl });
+  });
+
+  const laneH = 22;
+  const topY = 24;
+  const neighStartY = 50;
+  const axisY = neighStartY + Math.max(1, lanes.length) * laneH + 6;
+  const svgH = axisY + 20;
 
   // Grid ticks
   const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => {
-    const x = 24 + f * 492;
+    const x = 20 + f * 500;
     const bp = winStart + f * (winEnd - winStart);
-    const txt = half < 15000 ? `${(bp / 1e6).toFixed(4)} Mb` : `${(bp / 1e6).toFixed(2)} Mb`;
+    const tStr = half < 15000 ? `${(bp / 1e6).toFixed(4)} Mb` : `${(bp / 1e6).toFixed(2)} Mb`;
     const anc = f === 0 ? 'start' : (f === 1 ? 'end' : 'middle');
-    return `<line x1="${x.toFixed(1)}" y1="26" x2="${x.toFixed(1)}" y2="66" stroke="#edf1f5" stroke-width="1"/>
-      <line x1="${x.toFixed(1)}" y1="44" x2="${x.toFixed(1)}" y2="49" stroke="#9aa5b4" stroke-width="1"/>
-      <text x="${x.toFixed(1)}" y="84" text-anchor="${anc}" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#667085">${txt}</text>`;
+    return `<line x1="${x.toFixed(1)}" y1="12" x2="${x.toFixed(1)}" y2="${axisY}" stroke="#eef1f5" stroke-width="1"/>
+      <line x1="${x.toFixed(1)}" y1="${axisY}" x2="${x.toFixed(1)}" y2="${axisY + 4}" stroke="#8c96a2" stroke-width="1"/>
+      <text x="${x.toFixed(1)}" y="${axisY + 14}" text-anchor="${anc}" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#6b7280">${tStr}</text>`;
   }).join('');
 
-  // De-collide up to 14 labels across top/bottom lanes
-  const plotted = nearAll.slice(0, 14);
-  const usedTop = [];
-  const usedBot = [];
-  const items = plotted.map(n => {
-    const mid = (n.start + (n.end || n.start)) / 2;
-    const cx = Math.max(26, Math.min(514, xOf(mid)));
-    const fill = n.hasCcre ? '#dc6803' : (n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' ? '#1b7340' : '#667085');
-    const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), 13);
-    const canTop = usedTop.every(ux => Math.abs(ux - cx) >= 94);
-    const canBot = usedBot.every(ux => Math.abs(ux - cx) >= 94);
-    let labelSvg = '';
-    if (canTop) {
-      usedTop.push(cx);
-      labelSvg = `<line x1="${cx.toFixed(1)}" y1="24" x2="${cx.toFixed(1)}" y2="44" stroke="${fill}" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="18" text-anchor="middle" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#1b2430">${esc(shortLbl)}</text>`;
-    } else if (canBot) {
-      usedBot.push(cx);
-      labelSvg = `<line x1="${cx.toFixed(1)}" y1="48" x2="${cx.toFixed(1)}" y2="63" stroke="${fill}" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="73" text-anchor="middle" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#1b2430">${esc(shortLbl)}</text>`;
-    }
+  // Lane 0: Current focused locus (with separated exons if multi-exon, or insertion caret if non-ref!)
+  const curItem = (r.start > 0) ? r : { ...r, chrom: trackChrom, start: LOCUS_VIEW.origCenter, end: LOCUS_VIEW.origCenter };
+  const isNonrefPoint = curItem.varTier === 'nonref' && ((curItem.end || curItem.start) - curItem.start) <= 10;
+  const curSuffix = isNonrefPoint
+    ? ' · non-ref insertion site in GRCh38'
+    : (curItem.varTier === 'nonref' ? ' · non-ref ORF at GRCh38 host locus' : '') + (curItem.exons && curItem.exons.length > 1 ? ` · ${curItem.exons.length} exons` : '');
+  const curLabel = `${trimText(curItem.name, 26)}${curSuffix}`;
+  const curX = Math.max(20, Math.min(320, xOf(Math.max(winStart, curItem.start))));
+  const curModel = drawGeneModelSvg(curItem, topY, xOf, winStart, winEnd, '#184e8a', 10, true);
+  const curSvg = `<g>
+    <title>${esc(curItem.name)} · ${esc(trackChrom)}:${curItem.start.toLocaleString()}-${(curItem.end || curItem.start).toLocaleString()} (current locus)</title>
+    <text x="${curX.toFixed(1)}" y="14" font-size="8.5" font-weight="700" font-family="Menlo,Consolas,monospace" fill="#184e8a">${esc(curLabel)}</text>
+    ${curModel}
+  </g>`;
+
+  // Neighbor packed lanes
+  const itemsSvg = placed.map(({ n, laneIdx, sx, shortLbl }) => {
+    const yMid = neighStartY + laneIdx * laneH + 10;
+    const isRna = n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' || n.cat === 'noncoding';
+    const color = isRna ? '#1b7340' : (n.hasCcre ? '#dc6803' : '#52606d');
+    const model = drawGeneModelSvg(n, yMid, xOf, winStart, winEnd, color, isRna ? 8 : 7, false);
+    const lx = Math.max(20, Math.min(430, sx));
     return `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
-      <title>${esc(n.name)} · ${esc(n.typeLabel)} · ${esc(n.varLabel)}</title>
-      ${labelSvg}
-      <rect x="${(cx - 3.5).toFixed(1)}" y="41" width="7" height="7" rx="1" fill="${fill}"/>
+      <title>${esc(n.name)} · ${esc(n.typeLabel)}${n.exons && n.exons.length > 1 ? ` (${n.exons.length} exons)` : ''} · ${esc(n.varLabel)}</title>
+      <text x="${lx.toFixed(1)}" y="${(yMid - 5.5).toFixed(1)}" font-size="8" font-family="Menlo,Consolas,monospace" fill="#374151">${esc(shortLbl)}</text>
+      ${model}
     </g>`;
   }).join('');
 
-  host.innerHTML = `<svg id="locus-track-svg" viewBox="0 0 540 92" width="100%" style="display:block;cursor:grab;user-select:none;">
+  host.innerHTML = `<svg id="locus-track-svg" viewBox="0 0 540 ${svgH}" width="100%" style="display:block;cursor:grab;user-select:none;">
     ${ticks}
-    <line x1="24" y1="45" x2="516" y2="45" stroke="#c2cbd5" stroke-width="1.5"/>
-    ${items}
-    <rect x="${qX.toFixed(1)}" y="37" width="${Math.min(qW, 516 - qX).toFixed(1)}" height="15" rx="1" fill="#1b4f8a"><title>${esc(r.name)} (current locus)</title></rect>
+    <line x1="20" y1="${topY + 13}" x2="520" y2="${topY + 13}" stroke="#e2e7ed" stroke-width="1" stroke-dasharray="2,2"/>
+    ${curSvg}
+    ${itemsSvg}
+    <line x1="20" y1="${axisY}" x2="520" y2="${axisY}" stroke="#9aa5b4" stroke-width="1"/>
   </svg>`;
 
   if (listEl) {
@@ -2240,9 +2444,11 @@ function renderLocalLocusTrackInto() {
     listEl.innerHTML = shown.length
       ? shown.map(n => {
           const kb = Math.round((n.start - r.start) / 1000);
-          const distLbl = kb === 0 ? 'overlapping' : `${kb > 0 ? '+' : ''}${kb} kb`;
+          const ov = n.end >= r.start && n.start <= r.end;
+          const distLbl = ov ? 'overlaps' : `${kb > 0 ? '+' : ''}${kb} kb`;
+          const exTag = n.exons && n.exons.length > 1 ? ` · ${n.exons.length} exons` : '';
           return `<button class="near-item" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
-            <span><strong class="mono">${esc(n.name)}</strong> <span class="note-line">· ${esc(n.typeLabel)} · ${esc(n.varLabel)}</span></span>
+            <span><strong class="mono">${esc(n.name)}</strong> <span class="note-line">· ${esc(n.typeLabel)}${exTag} · ${esc(n.varLabel)}</span></span>
             <span class="mono note-line" style="white-space:nowrap;">${distLbl}</span>
           </button>`;
         }).join('')
@@ -2278,25 +2484,36 @@ function initLocusTrackControls() {
 }
 
 function renderNearbyHtml(r) {
-  if (!r.chrom || !r.chrom.startsWith('chr') || !r.start) return '';
-  const center = Math.round((r.start + (r.end || r.start)) / 2);
-  LOCUS_VIEW = { uid: r.uid, chrom: r.chrom, origCenter: center, center, half: 50000 };
+  let chrom = r.chrom;
+  let start = r.start;
+  let end = r.end || r.start;
+  let contextNote = '';
+  if (!(chrom && chrom.startsWith('chr') && start > 0)) {
+    const bandKey = (r.band || '').toLowerCase();
+    const cb = bandKey && DB.cytoByName[bandKey];
+    if (!cb) return '';
+    chrom = cb[0];
+    start = Math.round((cb[1] + cb[2]) / 2);
+    end = start;
+    contextNote = ` (${r.band} cytoband context)`;
+  }
+  const span = Math.max(1000, end - start);
+  const initHalf = Math.max(25000, Math.min(250000, Math.round(span * 1.4)));
+  const center = Math.round((start + end) / 2);
+  LOCUS_VIEW = { uid: r.uid, chrom, origCenter: center, center, half: initHalf, origHalf: initHalf };
   return `<div class="sheet-sec">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-      <h4 style="margin:0;border:none;padding:0;">Local genomic neighborhood · ${esc(r.chrom)}</h4>
+      <h4 style="margin:0;border:none;padding:0;">Local genomic neighborhood · ${esc(chrom)}${esc(contextNote)}</h4>
       <div style="display:flex;align-items:center;gap:4px;">
-        <span id="locus-win-lbl" class="note-line mono">±50 kb</span>
-        <button class="btn btn-sm" style="padding:1px 7px;" onclick="zoomLocusTrack(0.5)" title="Zoom in">+</button>
-        <button class="btn btn-sm" style="padding:1px 7px;" onclick="zoomLocusTrack(2)" title="Zoom out">&minus;</button>
-        <button class="btn btn-sm" style="padding:1px 7px;" onclick="resetLocusTrack()" title="Reset window">Reset</button>
+        <span id="locus-win-lbl" class="note-line mono"></span>
+        <button class="btn btn-sm" style="padding:3px 6px;" onclick="zoomLocusTrack(0.5)" title="Zoom in">${bi('zoom-in', 12)}</button>
+        <button class="btn btn-sm" style="padding:3px 6px;" onclick="zoomLocusTrack(2)" title="Zoom out">${bi('zoom-out', 12)}</button>
+        <button class="btn btn-sm" style="padding:3px 7px;" onclick="resetLocusTrack()" title="Reset window">${bi('arrow-counterclockwise', 12)} Reset</button>
       </div>
     </div>
-    <div id="locus-track-card" class="svg-card" title="Scroll wheel to zoom · drag to pan">
+    <div id="locus-track-card" class="svg-flat" title="Scroll wheel to zoom · drag to pan">
       <div id="locus-track-svg-host"></div>
-      <div class="note-line" style="font-size:11px;margin-top:4px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-        <span>Navy = current · Orange = ENCODE cCRE · Green = lncRNA/miRNA · Gray = TE</span>
-        <span>Scroll to zoom · drag to pan</span>
-      </div>
+      <div class="note-line" style="margin-top:4px;">Navy = current (▼ = non-ref insertion site) · Green = lncRNA / pseudogene / miRNA (bars = exons, lines = introns) · Orange = ENCODE cCRE · Gray = TE · Scroll to zoom, drag to pan</div>
     </div>
     <div id="locus-near-list" class="near-list"></div>
   </div>`;
@@ -2306,7 +2523,7 @@ function openRecordSheet(r) {
   if (!r) return;
   currentSheetUid = r.uid;
   const copyBtn = document.getElementById('sheet-copy-btn');
-  if (copyBtn) copyBtn.textContent = 'Copy link';
+  if (copyBtn) copyBtn.innerHTML = `${bi('link-45deg', 12)} Copy link`;
 
   const x = r.raw;
   let body = `<div class="sheet-sec"><h4>Summary &amp; Provenance</h4><p style="margin:0 0 12px;font-size:14px;">${statusDot(r.varTier, r.varLabel)} — ${esc(r.how)}</p>`;
@@ -2565,7 +2782,7 @@ function openRecordSheet(r) {
   body += `<div style="display:flex;gap:8px;flex-wrap:wrap;">${linkRow.join('')}</div>`;
 
   openSheet(r.name, `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''} · ${r.subId}`, body);
-  if (r.chrom && r.chrom.startsWith('chr') && r.start > 0) {
+  if (LOCUS_VIEW.uid === r.uid && document.getElementById('locus-track-svg-host')) {
     renderLocalLocusTrackInto();
     initLocusTrackControls();
   }
@@ -2584,7 +2801,7 @@ function copyCurrentSheetLink() {
   const url = `${window.location.origin}${window.location.pathname}#lookup?uid=${encodeURIComponent(currentSheetUid)}`;
   navigator.clipboard?.writeText(url).catch(() => {});
   const btn = document.getElementById('sheet-copy-btn');
-  if (btn) { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy link'; }, 1500); }
+  if (btn) { btn.innerHTML = `${bi('check2', 12)} Copied`; setTimeout(() => { btn.innerHTML = `${bi('link-45deg', 12)} Copy link`; }, 1500); }
 }
 
 // =====================================================================
