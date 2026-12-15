@@ -2397,9 +2397,9 @@ function renderLocalLocusTrackInto() {
     const bp = winStart + f * (winEnd - winStart);
     const tStr = half < 15000 ? `${(bp / 1e6).toFixed(4)} Mb` : `${(bp / 1e6).toFixed(2)} Mb`;
     const anc = f === 0 ? 'start' : (f === 1 ? 'end' : 'middle');
-    return `<line x1="${x.toFixed(1)}" y1="12" x2="${x.toFixed(1)}" y2="${axisY}" stroke="#eef1f5" stroke-width="1"/>
-      <line x1="${x.toFixed(1)}" y1="${axisY}" x2="${x.toFixed(1)}" y2="${axisY + 4}" stroke="#8c96a2" stroke-width="1"/>
-      <text x="${x.toFixed(1)}" y="${axisY + 14}" text-anchor="${anc}" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#6b7280">${tStr}</text>`;
+    return `<line x1="${x.toFixed(1)}" y1="12" x2="${x.toFixed(1)}" y2="${axisY}" stroke="#ebebeb" stroke-width="1"/>
+      <line x1="${x.toFixed(1)}" y1="${axisY}" x2="${x.toFixed(1)}" y2="${axisY + 4}" stroke="#888888" stroke-width="1"/>
+      <text x="${x.toFixed(1)}" y="${axisY + 14}" text-anchor="${anc}" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#6b6b6b">${tStr}</text>`;
   }).join('');
 
   // Lane 0: Current focused locus (with separated exons if multi-exon, or insertion caret if non-ref!)
@@ -2412,10 +2412,10 @@ function renderLocalLocusTrackInto() {
   const estLblW = curLabel.length * 5.2;
   const rawX = xOf(Math.max(winStart, curItem.start));
   const curX = Math.max(20, Math.min(520 - estLblW, rawX));
-  const curModel = drawGeneModelSvg(curItem, topY, xOf, winStart, winEnd, '#184e8a', 10, true);
+  const curModel = drawGeneModelSvg(curItem, topY, xOf, winStart, winEnd, '#0b57a4', 10, true);
   const curSvg = `<g>
     <title>${esc(curItem.name)} · ${esc(trackChrom)}:${curItem.start.toLocaleString()}-${(curItem.end || curItem.start).toLocaleString()} (current locus)</title>
-    <text x="${curX.toFixed(1)}" y="14" font-size="8.5" font-weight="700" font-family="Menlo,Consolas,monospace" fill="#184e8a">${esc(curLabel)}</text>
+    <text x="${curX.toFixed(1)}" y="14" font-size="8.5" font-weight="700" font-family="Menlo,Consolas,monospace" fill="#0b57a4">${esc(curLabel)}</text>
     ${curModel}
   </g>`;
 
@@ -2515,10 +2515,76 @@ function renderNearbyHtml(r) {
     </div>
     <div id="locus-track-card" class="svg-flat" title="Scroll wheel to zoom · drag to pan">
       <div id="locus-track-svg-host"></div>
-      <div class="note-line" style="margin-top:4px;">Navy = current (▼ = non-ref insertion site) · Green = lncRNA / pseudogene / miRNA (bars = exons, lines = introns) · Orange = ENCODE cCRE · Gray = TE · Scroll to zoom, drag to pan</div>
+      <div class="note-line" style="margin-top:4px;">Blue = current (▼ = non-ref insertion site) · Green = lncRNA / pseudogene / miRNA (bars = exons, lines = introns) · Orange = ENCODE cCRE · Gray = TE · Scroll to zoom, drag to pan</div>
     </div>
     <div id="locus-near-list" class="near-list"></div>
   </div>`;
+}
+
+function linkifyPanBio(s) {
+  let h = esc(s);
+  h = h.replace(/\bPMID[:=\s]+(\d{6,9})\b/g, (m, id) =>
+    `<a href="https://pubmed.ncbi.nlm.nih.gov/${id}/" target="_blank" rel="noopener">PMID:${id}</a>`);
+  h = h.replace(/\b(rs\d{4,12})\b/g, (m, id) =>
+    `<a href="https://www.ncbi.nlm.nih.gov/snp/${id}" target="_blank" rel="noopener">${id}</a>`);
+  h = h.replace(/\b(ENSG\d{11}(?:\.\d+)?)\b/g, (m, id) =>
+    `<a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=${id.split('.')[0]}" target="_blank" rel="noopener">${id}</a>`);
+  h = h.replace(/\b(ENST\d{11}(?:\.\d+)?)\b/g, (m, id) =>
+    `<a href="https://www.ensembl.org/Homo_sapiens/Transcript/Summary?t=${id.split('.')[0]}" target="_blank" rel="noopener">${id}</a>`);
+  return h;
+}
+
+function renderPanRefsHtml(r) {
+  const refs = [];
+  const seen = new Set();
+  const add = (label, url) => {
+    if (url && !seen.has(url)) { seen.add(url); refs.push({ label, url }); }
+  };
+
+  if (r.kind === 'mei') {
+    add('Logsdon et al., Nature 2025 (HGSVC3 long-read MEIs)', 'https://pubmed.ncbi.nlm.nih.gov/40702183/');
+  } else {
+    add('Liao et al., Nature 2023 (HPRC human pangenome)', 'https://pubmed.ncbi.nlm.nih.gov/37165242/');
+  }
+  if (r.kind === 'hml2') {
+    add('Subramanian et al., Retrovirology 2011 (HML-2 catalog)', 'https://pubmed.ncbi.nlm.nih.gov/22067224/');
+    if (/K113/i.test(r.name + ' ' + (r.raw?.alias || ''))) {
+      add('Turner et al., Curr Biol 2001 (HERV-K113)', 'https://pubmed.ncbi.nlm.nih.gov/11591322/');
+    }
+    if (r.hml2Type === 'Type 1') {
+      add('Armbruester et al., Clin Cancer Res 2002 (Type 1 Np9)', 'https://pubmed.ncbi.nlm.nih.gov/12060620/');
+    }
+  }
+  if (r.kind === 'lncrna' || r.kind === 'pseudogene' || r.kind === 'noncoding' || r.kind === 'mirna') {
+    add('Frankish et al., Nucleic Acids Res 2023 (GENCODE)', 'https://pubmed.ncbi.nlm.nih.gov/36420896/');
+  }
+  if (r.kind === 'ncorf') {
+    const orig = String(r.origin || '') + ' ' + String(r.raw?.id || '');
+    if (/GENCODE|norep/i.test(orig)) add('Mudge et al., Nat Biotechnol 2022 (GENCODE Ribo-seq)', 'https://pubmed.ncbi.nlm.nih.gov/35831657/');
+    if (/nuORF/i.test(orig)) add('Ouspenskaia et al., Nat Biotechnol 2022 (nuORFdb)', 'https://pubmed.ncbi.nlm.nih.gov/34663921/');
+    if (/^ERVV-[12]/i.test(r.name)) add('Esnault et al., PLoS Genet 2013 (EnvV2)', 'https://pubmed.ncbi.nlm.nih.gov/23555306/');
+    if (r.raw?.gtex != null) add('GTEx Consortium, Science 2020', 'https://pubmed.ncbi.nlm.nih.gov/32913098/');
+  }
+  if (r.hasCcre || r.hasTfbs) {
+    add('ENCODE Project Consortium, Nature 2020 (ENCODE v3 cCREs / TFBS)', 'https://pubmed.ncbi.nlm.nih.gov/32728249/');
+  }
+  if (r.hasGwas || r.kind === 'epigenome') {
+    add('Taylor et al., Nature 2024 (MAGE eQTL / sQTL)', 'https://pubmed.ncbi.nlm.nih.gov/39020179/');
+  }
+  const gList = DB.gwasByLocus[r.raw?.id || r.raw?.lid || ''] || [];
+  gList.slice(0, 5).forEach(g => {
+    const ms = String(g.stat || '').match(/PMID=(\d{6,9})/g) || [];
+    ms.forEach(tok => {
+      const id = tok.replace('PMID=', '');
+      add(`GWAS PubMed PMID:${id} (${trimText(g.target, 42)})`, `https://pubmed.ncbi.nlm.nih.gov/${id}/`);
+    });
+  });
+
+  if (!refs.length) return '';
+  return `<div class="sheet-sec"><h4>Primary references &amp; data sources</h4>
+    <ul class="ref-list">${refs.map(it =>
+      `<li><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.label)} ${bi('box-arrow-up-right', 11)}</a></li>`
+    ).join('')}</ul></div>`;
 }
 
 function openRecordSheet(r) {
@@ -2564,7 +2630,7 @@ function openRecordSheet(r) {
     body += `<dl class="kv">
       <dt>Origin / Source</dt><dd>${esc(r.origin)}</dd>
       <dt>Biotype</dt><dd>${esc(r.typeLabel)}</dd>
-      <dt>Ensembl ID</dt><dd class="mono">${esc(x.ensg)}</dd>
+      <dt>Ensembl ID</dt><dd class="mono">${linkifyPanBio(x.ensg)}</dd>
       <dt>GRCh38 coords</dt><dd class="mono">${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()} ${esc(x.st || '.')}${r.band ? ' · ' + esc(r.band) : ''}</dd>
       <dt>Exon structure</dt><dd>${x.nx} merged exon${x.nx === 1 ? '' : 's'} · ${x.exbp.toLocaleString()} exonic bp</dd>
       <dt>TE-exon overlap</dt><dd>${x.te_nx > 0 ? `<strong>${x.te_nx}/${x.nx} exons overlap TEs</strong> · ${x.te_bp.toLocaleString()} bp · ${x.te_pct}% of spliced length<br/><span class="note-line">${esc(x.te_cls)} — ${esc(x.te_sub)}</span>` : 'No TE-overlapping exons'}</dd>
@@ -2584,7 +2650,7 @@ function openRecordSheet(r) {
     body += `<dl class="kv">
       <dt>Origin / Source</dt><dd>${esc(r.origin)}</dd>
       <dt>Reference genome</dt><dd>${esc(r.refGenome)}</dd>
-      <dt>ORF / Transcript</dt><dd class="mono">${esc(x.id)}${r.tx ? ' · ' + esc(r.tx) : ''}${r.ensg ? ' · ' + esc(r.ensg) : ''}</dd>
+      <dt>ORF / Transcript</dt><dd class="mono">${linkifyPanBio([x.id, r.tx, r.ensg].filter(Boolean).join(' · '))}</dd>
       <dt>GRCh38 coords</dt><dd class="mono">${x.s ? `${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()} ${esc(x.st)}` : `${esc(x.c)} ${esc(x.st)}`}${r.band ? ' · ' + esc(r.band) : ''}</dd>
       ${x.exons && x.exons.length ? `<dt>CDS exons</dt><dd class="mono" style="font-size:12px;">${esc(exonStr)}</dd>` : ''}
       <dt>UniProtKB</dt><dd>${uniprotLinksHtml(r.uniprot)}</dd>
@@ -2636,7 +2702,7 @@ function openRecordSheet(r) {
       ${l1 ? `<dt>LINE-1 activity</dt><dd><strong>${esc(cleanClassLabel(l1.tier))}</strong> · ORF1 ${l1.o1h}/754 (${l1.o1aa} aa) · ORF2 ${l1.o2h}/754 (${l1.o2aa} aa)</dd>` : ''}
       ${x.gn || x.gc ? `<dt>Nearest gene</dt><dd>${esc(x.gn || x.gc)}</dd>` : ''}
       ${tr ? `<dt>Polymorphic trait</dt><dd>${esc(cleanClassLabel(tr.cat))} — ${esc(tr.def || '')}</dd>` : ''}
-      ${tr || l1 ? `<dt>Short-read tag</dt><dd>${tr?.tag ? `${esc(tr.tag)} · r² = ${tr.r2?.toFixed(2) ?? '—'}` : (l1?.r2 != null ? `Best 1KGP SNP r² = ${l1.r2.toFixed(2)}` : 'Long-read only')}</dd>` : ''}
+      ${tr || l1 ? `<dt>Short-read tag</dt><dd>${tr?.tag ? `${linkifyPanBio(tr.tag)} · r² = ${tr.r2?.toFixed(2) ?? '—'}` : (l1?.r2 != null ? `Best 1KGP SNP r² = ${l1.r2.toFixed(2)}` : 'Long-read only')}</dd>` : ''}
     </dl></div>`;
 
     if (r.kind === 'hml2' && x.routes) {
@@ -2697,8 +2763,8 @@ function openRecordSheet(r) {
           <thead><tr><th>Type</th><th>Tag SNP</th><th>Trait / Gene</th></tr></thead>
           <tbody>${linkedGwas.slice(0, 8).map(g => `<tr>
             <td>${esc(cleanClassLabel(g.type))}</td>
-            <td class="mono">${esc(g.rsid || '—')}<span class="sub">r² = ${g.r2 != null ? g.r2.toFixed(2) : '—'}</span></td>
-            <td>${esc(g.target)}<span class="sub">${esc(g.stat)}</span></td>
+            <td class="mono">${g.rsid ? linkifyPanBio(g.rsid) : '—'}<span class="sub">r² = ${g.r2 != null ? g.r2.toFixed(2) : '—'}</span></td>
+            <td>${esc(g.target)}<span class="sub">${linkifyPanBio(g.stat)}</span></td>
           </tr>`).join('')}</tbody>
         </table></div></div>`;
     }
@@ -2710,7 +2776,7 @@ function openRecordSheet(r) {
   } else if (r.kind === 'noncoding') {
     body += `<dl class="kv">
       <dt>Origin / Source</dt><dd>${esc(r.origin)}</dd>
-      <dt>Ensembl ID</dt><dd class="mono">${esc(x.ensg)}</dd>
+      <dt>Ensembl ID</dt><dd class="mono">${linkifyPanBio(x.ensg)}</dd>
       <dt>GRCh38 coords</dt><dd class="mono">${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()} ${esc(x.st)} · ${x.bp.toLocaleString()} bp${r.band ? ' · ' + esc(r.band) : ''}</dd>
       <dt>Healthy somatic</dt><dd>${x.gtex != null && x.gtex >= 0 ? x.gtex + ' TPM' : '—'} · ${esc(x.gtis || '—')}</dd>
       <dt>Cancer RNA</dt><dd>${esc(cleanCancerText(x.top) || `${x.bc} ${x.bpct}%`)}</dd>
@@ -2739,7 +2805,7 @@ function openRecordSheet(r) {
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
     if (linkedGwas.length) {
       body += `<div class="sheet-sec"><h4>Linked GWAS &amp; QTL hits</h4>
-        <dl class="kv">${linkedGwas.slice(0, 6).map(g => `<dt>${esc(cleanClassLabel(g.type))}</dt><dd>${esc(g.target)} · ${esc(g.rsid || '—')} · r²=${g.r2?.toFixed(2) ?? '—'}</dd>`).join('')}</dl></div>`;
+        <dl class="kv">${linkedGwas.slice(0, 6).map(g => `<dt>${esc(cleanClassLabel(g.type))}</dt><dd>${esc(g.target)} · ${g.rsid ? linkifyPanBio(g.rsid) : '—'} · r²=${g.r2?.toFixed(2) ?? '—'}${g.stat ? ' · ' + linkifyPanBio(g.stat) : ''}</dd>`).join('')}</dl></div>`;
     }
   } else if (r.kind === 'epigenome') {
     body += `<dl class="kv">
@@ -2769,6 +2835,7 @@ function openRecordSheet(r) {
   }
 
   body += renderNearbyHtml(r);
+  body += renderPanRefsHtml(r);
 
   const linkRow = [];
   const isPinned = compareMap.has(r.uid);
