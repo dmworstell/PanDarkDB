@@ -4,14 +4,17 @@ const DB = {
   cytobands: [], cytoByName: {},
   traitsByLocus: {}, orfsByLocus: {}, epiByLocus: {}, gwasByLocus: {}, l1ByLocus: {},
   byUid: {},
+  subfamSummary: [], tfSummary: [], suggestItems: [],
 };
 
 const PAGE_SIZE = 50;
 let lookupMode = 'single';
 let lookupHitsAll = [];
 let lookupHits = [];
+let lookupUnmatched = [];
 let lookupSubFilter = 'all';
 let lookupPage = 1;
+let browseView = 'elements'; // 'elements' | 'subfam' | 'tf'
 let browseHits = [];
 let bPage = 1;
 let donorHits = [];
@@ -19,12 +22,15 @@ let dPage = 1;
 let featuredPicks = [];
 let filteredFasta = [];
 let currentSheetUid = '';
-let lastFetchedDna = { header: '', seq: '', filename: '' };
+let lastFetchedDna = { header: '', seq: '', filename: '', primer3: '' };
+const compareMap = new Map();
 
 const SORT_STATE = {
   featured: { col: 'var', dir: 1 },
   lookup:   { col: 'var', dir: 1 },
   browse:   { col: 'var', dir: 1 },
+  subfam:   { col: 'total', dir: -1 },
+  tf:       { col: 'total', dir: -1 },
   donors:   { col: 'herv_orf', dir: -1 },
 };
 
@@ -868,6 +874,8 @@ async function init() {
     buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas);
 
     document.getElementById('load-note').textContent = 'Ready · HPRC + HGSVC3 + ENCODE cCRE / TFBS';
+    buildSummaryViews();
+    buildSuggestIndex();
     buildFeaturedPicks();
     renderFeatured();
     renderDonorSummary();
@@ -915,11 +923,29 @@ function renderFeatured() {
   renderRecordRows('featured-tbody', sorted);
 }
 
+function ccreDotClass(tok) {
+  const t = tok.trim();
+  if (t === 'PLS') return 'ccre-pls';
+  if (t === 'pELS') return 'ccre-pels';
+  if (t === 'dELS') return 'ccre-dels';
+  if (t.includes('CTCF')) return 'ccre-ctcf';
+  return 'ccre-poised';
+}
+
+function renderAncSpark(r) {
+  const vals = [['AFR', r.afr], ['AMR', r.amr], ['EAS', r.eas], ['EUR', r.eur], ['SAS', r.sas]].filter(([, v]) => v != null && !Number.isNaN(Number(v)));
+  if (vals.length < 3) return '';
+  const tip = vals.map(([k, v]) => `${k} ${Math.round(Number(v) * 100)}%`).join(' · ');
+  const bars = vals.map(([, v]) => `<i style="height:${Math.max(1, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i>`).join('');
+  return `<div class="anc-mini" title="${esc(tip)}">${bars}</div>`;
+}
+
 function renderContextCellHtml(r) {
   const chips = [];
   if (r.ccre) {
     r.ccre.split(',').slice(0, 2).forEach(t => {
-      chips.push(`<span class="reg-chip reg-chip-accent">${esc(t.trim())}</span>`);
+      const tok = t.trim();
+      chips.push(`<span class="reg-chip reg-chip-accent"><span class="ccre-dot ${ccreDotClass(tok)}"></span>${esc(tok)}</span>`);
     });
   }
   if (r.ntf > 0) {
@@ -942,7 +968,7 @@ function renderRecordRows(tbodyId, rows) {
   const tb = document.getElementById(tbodyId);
   tb.innerHTML = '';
   if (!rows.length) {
-    tb.innerHTML = `<tr><td colspan="6" style="color:var(--faint);padding:24px 14px;">No matching elements found. Try a cytoband, HERV, Alu, SVA, miRNA, lncRNA, TF name, enhancer class, cancer type, GWAS rsID, or hg38 BED region.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" style="color:var(--faint);padding:24px 14px;">No matching elements found. Try a cytoband, HERV, Alu, SVA, miRNA, lncRNA, TF name, enhancer class, cancer type, GWAS rsID, or hg38 BED region.</td></tr>`;
     return;
   }
   rows.forEach(r => {
@@ -951,17 +977,180 @@ function renderRecordRows(tbodyId, rows) {
     const posMain = r.band || r.chrom || '—';
     const posSub = r.start ? `${r.chrom}:${(r.start / 1e6).toFixed(2)} Mb` : (r.chm13 ? `CHM13 ${r.chm13.split(':')[0]}` : (r.chrom || ''));
     const subTag = r.matchedQuery ? `Query: ${r.matchedQuery} · ${r.subId}` : r.subId;
+    const pinned = compareMap.has(r.uid);
     tr.innerHTML = `
       <td><span class="cell-primary mono">${esc(r.name)}</span><span class="sub">${esc(subTag)}</span></td>
       <td class="pos-cell"><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
       <td><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
-      <td>${statusDot(r.varTier, r.varLabel)}</td>
+      <td>${statusDot(r.varTier, r.varLabel)}${renderAncSpark(r)}</td>
       <td>${esc(r.how)}</td>
       <td>${renderContextCellHtml(r)}</td>
+      <td style="text-align:right;vertical-align:middle;"><button class="pin-btn ${pinned ? 'pinned' : ''}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')" title="Pin to compare side by side">${pinned ? 'Pinned' : '+'}</button></td>
     `;
     tr.onclick = () => openRecordSheet(r);
     tb.appendChild(tr);
   });
+}
+
+// =====================================================================
+// AUTOSUGGEST (GNOMAD-STYLE OMNI-SEARCH) + SIDE-BY-SIDE COMPARE
+// =====================================================================
+function buildSuggestIndex() {
+  const items = [];
+  DB.unified.forEach(r => {
+    if (r.kind === 'hml2') {
+      items.push({ label: r.name, meta: `HERV-K HML-2 · ${r.band || r.chrom}`, key: `${r.name} ${r.raw.loc || ''} ${r.raw.alias || ''} ${r.band || ''}`.toLowerCase(), action: 'uid', val: r.uid, prio: 0 });
+    } else if (r.kind === 'mirna') {
+      items.push({ label: r.name, meta: `miRNA · ${r.band || r.chrom}${r.raw.te_sub ? ' · ' + r.raw.te_sub.split(',')[0] : ''}`, key: `${r.name} ${r.name.replace(/^hsa-/,'')}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+    } else if (r.kind === 'lncrna' && !/^(ENSG|AC0|AC1|AL0|AL1|AL3|AL5|AP0)/.test(r.name)) {
+      items.push({ label: r.name, meta: `lncRNA · ${r.raw.te_pct || 0}% TE exon · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+    } else if (r.kind === 'ncorf' && r.raw.cancer) {
+      items.push({ label: r.name, meta: `${r.typeLabel} · ${r.raw.aa} aa · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg || ''}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+    }
+  });
+  DB.subfamSummary.slice(0, 120).forEach(s => {
+    items.push({ label: s.sub, meta: `TE Subfamily · ${s.total.toLocaleString()} loci · ${s.cls}`, key: s.sub.toLowerCase(), action: 'subfam', val: s.sub, prio: 2 });
+  });
+  DB.tfSummary.slice(0, 150).forEach(t => {
+    items.push({ label: t.tf, meta: `Bound TF · ${t.total.toLocaleString()} dark elements`, key: t.tf.toLowerCase(), action: 'tf', val: t.tf, prio: 2 });
+  });
+  Object.keys(DB.cytoByName).forEach(b => {
+    items.push({ label: b, meta: `Cytoband · ${DB.cytoByName[b][0]}`, key: b, action: 'query', val: b, prio: 3 });
+  });
+  DB.suggestItems = items;
+}
+
+function updateSuggest() {
+  const inp = document.getElementById('single-q');
+  const menu = document.getElementById('search-suggest');
+  if (!inp || !menu) return;
+  const q = inp.value.trim().toLowerCase();
+  if (q.length < 2 || q.startsWith('chr')) { menu.style.display = 'none'; return; }
+  const prefix = [];
+  const substr = [];
+  for (let i = 0; i < DB.suggestItems.length; i++) {
+    const it = DB.suggestItems[i];
+    if (it.key.startsWith(q) || it.label.toLowerCase().startsWith(q)) prefix.push(it);
+    else if (it.key.includes(q)) substr.push(it);
+    if (prefix.length >= 24 && substr.length >= 16) break;
+  }
+  prefix.sort((a, b) => a.prio - b.prio || a.label.length - b.label.length);
+  substr.sort((a, b) => a.prio - b.prio || a.label.length - b.label.length);
+  const picks = [];
+  const seen = new Set();
+  for (const it of prefix.concat(substr)) {
+    const k = `${it.action}:${it.label}`;
+    if (!seen.has(k)) { seen.add(k); picks.push(it); }
+    if (picks.length >= 8) break;
+  }
+  if (!picks.length) { menu.style.display = 'none'; return; }
+  menu.innerHTML = picks.map((it, idx) =>
+    `<button type="button" class="suggest-item" onmousedown="event.preventDefault();pickSuggest(${idx})"><span class="mono"><strong>${esc(it.label)}</strong></span><span class="suggest-meta">${esc(it.meta)}</span></button>`
+  ).join('');
+  menu._picks = picks;
+  menu.style.display = 'block';
+}
+
+function hideSuggest() {
+  const menu = document.getElementById('search-suggest');
+  if (menu) menu.style.display = 'none';
+}
+
+function pickSuggest(idx) {
+  const menu = document.getElementById('search-suggest');
+  const it = menu?._picks?.[idx];
+  hideSuggest();
+  if (!it) return;
+  if (it.action === 'uid' && DB.byUid[it.val]) {
+    document.getElementById('single-q').value = it.label;
+    openRecordSheet(DB.byUid[it.val]);
+  } else if (it.action === 'tf') {
+    jumpToTfBrowse(it.val);
+  } else if (it.action === 'subfam') {
+    jumpToSubfamBrowse(it.val);
+  } else {
+    document.getElementById('single-q').value = it.val;
+    runLookup();
+  }
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) hideSuggest();
+});
+
+function togglePin(uid) {
+  const r = DB.byUid[uid];
+  if (!r) return;
+  if (compareMap.has(uid)) compareMap.delete(uid);
+  else if (compareMap.size < 6) compareMap.set(uid, r);
+  updateCompareBars();
+  renderFeatured();
+  if (document.getElementById('lookup-results').style.display !== 'none') renderLookupPage();
+  if (document.getElementById('tab-browse').classList.contains('active') && browseView === 'elements') renderBrowse();
+}
+
+function clearCompare() {
+  compareMap.clear();
+  updateCompareBars();
+  renderFeatured();
+  if (document.getElementById('lookup-results').style.display !== 'none') renderLookupPage();
+  if (document.getElementById('tab-browse').classList.contains('active') && browseView === 'elements') renderBrowse();
+}
+
+function updateCompareBars() {
+  const html = compareMap.size
+    ? `<span><strong>Pinned to compare (${compareMap.size}/6):</strong> ${[...compareMap.values()].map(r => `<span class="mono">${esc(r.name)}</span>`).join(' · ')}</span>
+       <div style="display:flex;gap:6px;flex-wrap:wrap;">
+         <button class="btn btn-primary btn-sm" onclick="openCompareSheet()">Compare side-by-side</button>
+         <button class="btn btn-sm" onclick="exportCompare('tsv')">Export TSV</button>
+         <button class="btn btn-sm" onclick="clearCompare()">Clear</button>
+       </div>`
+    : '';
+  ['compare-bar-lookup', 'compare-bar-browse'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = compareMap.size ? 'flex' : 'none';
+    el.innerHTML = html;
+  });
+}
+
+function openCompareSheet() {
+  const arr = [...compareMap.values()];
+  if (!arr.length) return;
+  currentSheetUid = '';
+  const f = v => v != null && !Number.isNaN(Number(v)) ? `${(Number(v) * 100).toFixed(1)}%` : '—';
+  const fields = [
+    ['Position', r => `${r.band || ''} ${r.chrom}:${r.start ? r.start.toLocaleString() : '—'}`],
+    ['Type', r => `${r.typeLabel} · ${r.typeSub}`],
+    ['Variability', r => r.varLabel],
+    ['Global AF', r => f(r.globalFreq)],
+    ['AFR', r => f(r.afr)],
+    ['AMR', r => f(r.amr)],
+    ['EAS', r => f(r.eas)],
+    ['EUR', r => f(r.eur)],
+    ['SAS', r => f(r.sas)],
+    ['ENCODE cCRE', r => r.ccre || '—'],
+    ['Bound TFs', r => r.ntf ? `${r.ntf} (${r.tfbs.split(',').slice(0, 3).join(', ')})` : '—'],
+    ['TE-Exon / RNA', r => r.teExonInfo || r.polyTeInfo || '—'],
+    ['CNV / Array', r => r.cnv ? `${r.cnv.mc} multi-copy · max ${r.cnv.max_cp}x` : '—'],
+    ['Tag SNP', r => r.tagSnp ? `${r.tagSnp} (r²=${r.tagR2?.toFixed(2) ?? '—'})` : (r.untagged ? 'Long-read only' : '—')],
+  ];
+  const tbl = `<div class="table-surface"><table>
+    <thead><tr><th>Feature</th>${arr.map(r => `<th class="mono">${esc(r.name)}</th>`).join('')}</tr></thead>
+    <tbody>${fields.map(([lbl, fn]) => `<tr><td><strong>${esc(lbl)}</strong></td>${arr.map(r => `<td style="font-size:12.5px;">${esc(fn(r))}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-sm" onclick="exportCompare('tsv')">Export Comparison TSV</button>
+    <button class="btn btn-sm" onclick="exportCompare('csv')">CSV</button>
+    <button class="btn btn-sm" onclick="clearCompare();closeSheet()">Clear Pinned</button>
+  </div>`;
+  openSheet(`Side-by-side comparison · ${arr.length} elements`, 'Compare ancestry frequencies, enhancers, TFBS, CNV, and TE-exon overlaps', tbl);
+}
+
+function exportCompare(fmt = 'tsv') {
+  const arr = [...compareMap.values()];
+  if (!arr.length) return;
+  const { hdr, rows } = buildUnifiedExportRows(arr);
+  exportTable(hdr, rows, `PanDarkDB_compare_${arr.length}_elements`, fmt);
 }
 
 // =====================================================================
@@ -1138,11 +1327,14 @@ function runLookup() {
   }
 
   lookupHitsAll = matched;
+  lookupUnmatched = unmatched;
   lookupSubFilter = 'all';
   document.querySelectorAll('#lookup-filter-bar .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.lf === 'all'));
   document.getElementById('featured-section').style.display = 'none';
   document.getElementById('lookup-results').style.display = 'block';
   document.getElementById('lookup-filter-bar').style.display = matched.length > 1 ? 'flex' : 'none';
+  const unmBtn = document.getElementById('btn-export-unmatched');
+  if (unmBtn) unmBtn.style.display = unmatched.length ? 'inline-flex' : 'none';
 
   const nPoly = matched.filter(x => ['variable', 'divergent', 'nonref'].includes(x.varTier)).length;
   const nCcre = matched.filter(x => x.hasCcre).length;
@@ -1161,6 +1353,22 @@ function runLookup() {
   if (nNonref) parts.push(`<span><strong>${nNonref}</strong> absent vs. GRCh38</span>`);
   if (unmatched.length) parts.push(`<span style="color:var(--warn);">No match: ${esc(unmatched.slice(0, 4).join(', '))}${unmatched.length > 4 ? ` +${unmatched.length - 4}` : ''}</span>`);
   document.getElementById('lookup-summary').innerHTML = parts.join(' · ');
+
+  const bbEl = document.getElementById('batch-breakdown');
+  if (bbEl) {
+    if (queries.length > 1 && matched.length > 0) {
+      const catNames = { herv: 'HERVs', alu: 'Alu', sva: 'SVA', line1: 'LINE-1', sololtr: 'Solo-LTR', lncrna: 'lncRNA', mirna: 'miRNA', ncorf: 'ncORF', other_te: 'Other TE' };
+      const counts = {};
+      matched.forEach(m => { counts[m.cat] = (counts[m.cat] || 0) + 1; });
+      const pills = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `<span class="bb-pill"><strong>${v}</strong> ${catNames[k] || k}</span>`);
+      bbEl.innerHTML = pills.join('');
+      bbEl.style.display = 'flex';
+    } else {
+      bbEl.style.display = 'none';
+    }
+  }
 
   const alertEl = document.getElementById('lookup-alert');
   if (queries.length > 1 && (nPoly > 0 || nNonref > 0 || nCnv > 0)) {
@@ -1219,11 +1427,13 @@ function updateSortHeaders(tableKey) {
 function toggleSort(tableKey, col) {
   const st = SORT_STATE[tableKey];
   if (st.col === col) st.dir *= -1;
-  else { st.col = col; st.dir = (tableKey === 'donors' && col !== 'id' && col !== 'sp') ? -1 : 1; }
+  else { st.col = col; st.dir = ((tableKey === 'donors' && col !== 'id' && col !== 'sp') || ((tableKey === 'subfam' || tableKey === 'tf') && col !== 'sub' && col !== 'cls' && col !== 'tf')) ? -1 : 1; }
   updateSortHeaders(tableKey);
   if (tableKey === 'featured') renderFeatured();
   else if (tableKey === 'lookup') { lookupHits = sortRecords(lookupHits, st); lookupPage = 1; renderLookupPage(); }
   else if (tableKey === 'browse') { bPage = 1; renderBrowse(); }
+  else if (tableKey === 'subfam') renderSubfamSummary();
+  else if (tableKey === 'tf') renderTfSummary();
   else if (tableKey === 'donors') { dPage = 1; renderDonors(); }
 }
 
@@ -1239,16 +1449,119 @@ function clearLookup() {
   document.getElementById('featured-section').style.display = 'block';
   document.getElementById('single-q').value = '';
 }
-document.getElementById('single-q').addEventListener('keydown', e => { if (e.key === 'Enter') runLookup(); });
+document.getElementById('single-q').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { hideSuggest(); runLookup(); }
+  else if (e.key === 'Escape') hideSuggest();
+});
 
 function jumpToTfBrowse(tf) {
   closeSheet();
+  setBrowseView('elements', false);
   resetBrowseFilters(false);
   document.getElementById('b-q').value = tf;
   const tfCb = document.querySelector('.b-feat-box[value="tfbs"]');
   if (tfCb) tfCb.checked = true;
   bPage = 1;
   switchTab('browse');
+}
+
+function jumpToSubfamBrowse(sub) {
+  closeSheet();
+  setBrowseView('elements', false);
+  resetBrowseFilters(false);
+  document.getElementById('b-q').value = sub;
+  bPage = 1;
+  switchTab('browse');
+}
+
+function buildSummaryViews() {
+  const subMap = new Map();
+  const tfMap = new Map();
+  const teCats = new Set(['herv', 'line1', 'alu', 'sva', 'sololtr', 'other_te']);
+
+  DB.unified.forEach(r => {
+    if (r.cat === 'teorf') return;
+    if (teCats.has(r.cat)) {
+      const sub = r.kind === 'hml2' ? 'HERV-K (HML-2)' : (r.raw.sub || r.typeSub || r.typeLabel);
+      if (sub) {
+        let s = subMap.get(sub);
+        if (!s) { s = { sub, cls: r.typeLabel, total: 0, poly: 0, ccre: 0, tfbs: 0, rna: 0 }; subMap.set(sub, s); }
+        s.total++;
+        if (['variable', 'divergent', 'nonref'].includes(r.varTier)) s.poly++;
+        if (r.hasCcre) s.ccre++;
+        if (r.hasTfbs) s.tfbs++;
+        if (r.hasTeExon) s.rna++;
+      }
+    }
+    if (r.tfbs) {
+      r.tfbs.split(',').forEach(rawTf => {
+        const tf = rawTf.trim();
+        if (!tf) return;
+        let t = tfMap.get(tf);
+        if (!t) { t = { tf, total: 0, aluSva: 0, hervLtr: 0, line1: 0, rna: 0, ccre: 0 }; tfMap.set(tf, t); }
+        t.total++;
+        if (r.cat === 'alu' || r.cat === 'sva') t.aluSva++;
+        else if (r.cat === 'herv' || r.cat === 'sololtr') t.hervLtr++;
+        else if (r.cat === 'line1') t.line1++;
+        else if (r.cat === 'mirna' || r.cat === 'lncrna') t.rna++;
+        if (r.hasCcre) t.ccre++;
+      });
+    }
+  });
+  DB.subfamSummary = [...subMap.values()].sort((a, b) => b.total - a.total);
+  DB.tfSummary = [...tfMap.values()].sort((a, b) => b.total - a.total);
+}
+
+function setBrowseView(v, doRender = true) {
+  browseView = v;
+  document.querySelectorAll('#browse-view-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.bview === v));
+  document.getElementById('view-browse-elements').style.display = v === 'elements' ? 'block' : 'none';
+  document.getElementById('view-browse-subfam').style.display = v === 'subfam' ? 'block' : 'none';
+  document.getElementById('view-browse-tf').style.display = v === 'tf' ? 'block' : 'none';
+  document.getElementById('browse-export-btns').style.display = v === 'elements' ? 'flex' : 'none';
+  if (doRender) renderBrowse();
+}
+
+function renderSubfamSummary() {
+  const q = document.getElementById('b-q').value.trim().toLowerCase();
+  let rows = DB.subfamSummary.filter(s => !q || `${s.sub} ${s.cls}`.toLowerCase().includes(q));
+  const st = SORT_STATE.subfam;
+  rows.sort((a, b) => {
+    const c = (st.col === 'sub' || st.col === 'cls') ? a[st.col].localeCompare(b[st.col]) : (a[st.col] - b[st.col]);
+    return c * st.dir;
+  });
+  updateSortHeaders('subfam');
+  document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} TE subfamilies`;
+  document.getElementById('subfam-tbody').innerHTML = rows.slice(0, 150).map(s => `<tr class="row-click" onclick="jumpToSubfamBrowse('${esc(s.sub === 'HERV-K (HML-2)' ? 'HML-2' : s.sub)}')">
+    <td class="mono"><strong>${esc(s.sub)}</strong></td>
+    <td>${esc(s.cls)}</td>
+    <td class="mono">${s.total.toLocaleString()}</td>
+    <td class="mono">${s.poly.toLocaleString()}</td>
+    <td class="mono">${s.ccre.toLocaleString()}</td>
+    <td class="mono">${s.tfbs.toLocaleString()}</td>
+    <td class="mono">${s.rna.toLocaleString()}</td>
+  </tr>`).join('');
+}
+
+function renderTfSummary() {
+  const q = document.getElementById('b-q').value.trim().toLowerCase();
+  let rows = DB.tfSummary.filter(t => !q || t.tf.toLowerCase().includes(q));
+  const st = SORT_STATE.tf;
+  rows.sort((a, b) => {
+    const c = st.col === 'tf' ? a.tf.localeCompare(b.tf) : (a[st.col] - b[st.col]);
+    return c * st.dir;
+  });
+  updateSortHeaders('tf');
+  document.getElementById('browse-count').textContent = `${rows.length.toLocaleString()} ENCODE transcription factors`;
+  document.getElementById('tf-tbody').innerHTML = rows.slice(0, 200).map(t => `<tr class="row-click" onclick="jumpToTfBrowse('${esc(t.tf)}')">
+    <td class="mono"><strong>${esc(t.tf)}</strong></td>
+    <td class="mono">${t.total.toLocaleString()}</td>
+    <td class="mono">${t.aluSva.toLocaleString()}</td>
+    <td class="mono">${t.hervLtr.toLocaleString()}</td>
+    <td class="mono">${t.line1.toLocaleString()}</td>
+    <td class="mono">${t.rna.toLocaleString()}</td>
+    <td class="mono">${t.ccre.toLocaleString()}</td>
+  </tr>`).join('');
 }
 
 // =====================================================================
@@ -1264,6 +1577,8 @@ function resetBrowseFilters(doRender = true) {
 }
 
 function renderBrowse() {
+  if (browseView === 'subfam') { renderSubfamSummary(); return; }
+  if (browseView === 'tf') { renderTfSummary(); return; }
   const q = document.getElementById('b-q').value.trim().toLowerCase();
 
   const catBoxes = [...document.querySelectorAll('.b-cat-box')];
@@ -1388,8 +1703,35 @@ function exportOrfFaa(arr, filenameBase) {
   dl(`${filenameBase}_AA.faa`, txt, 'text/plain');
 }
 
+function exportUnifiedBed9(arr, filenameBase) {
+  const withCoords = arr.filter(r => r.chrom && r.chrom.startsWith('chr') && r.start > 0);
+  if (!withCoords.length) return;
+  const header = `track name="${filenameBase}" description="PanDarkDB dark-genome & transposon loci (hg38)" itemRgb="On"`;
+  const lines = [header].concat(withCoords.map(r => {
+    const s0 = Math.max(0, r.start - 1);
+    const e0 = Math.max(r.start, r.end || r.start + 1);
+    const nm = `${r.name.replace(/\s+/g, '_')}|${r.ccre || r.varLabel.replace(/\s+/g, '_')}`;
+    const score = r.globalFreq != null ? Math.min(1000, Math.max(0, Math.round(r.globalFreq * 1000))) : 500;
+    const strand = (r.strand === '+' || r.strand === '-') ? r.strand : '.';
+    let rgb = '120,113,108';
+    if (r.hasCcre) rgb = '234,88,12';
+    else if (r.hasCnv) rgb = '127,29,58';
+    else if (r.varTier === 'nonref') rgb = '30,58,95';
+    else if (r.cat === 'mirna' || r.cat === 'lncrna') rgb = '21,128,61';
+    else if (r.varTier === 'divergent' || r.varTier === 'variable') rgb = '180,83,9';
+    return `${r.chrom}\t${s0}\t${e0}\t${nm}\t${score}\t${strand}\t${s0}\t${e0}\t${rgb}`;
+  }));
+  dl(`${filenameBase}_IGV_UCSC_hg38.bed`, lines.join('\n') + '\n', 'text/plain');
+}
+
+function exportUnmatched() {
+  if (!lookupUnmatched.length) return;
+  dl('PanDarkDB_unmatched_queries.txt', lookupUnmatched.join('\n') + '\n', 'text/plain');
+}
+
 function exportLookup(fmt) {
   if (fmt === 'bed') return exportUnifiedBed6(lookupHits, 'PanDarkDB_lookup');
+  if (fmt === 'bed9') return exportUnifiedBed9(lookupHits, 'PanDarkDB_lookup');
   const { hdr, rows } = buildUnifiedExportRows(lookupHits);
   exportTable(hdr, rows, 'PanDarkDB_lookup_variation', fmt);
 }
@@ -1413,6 +1755,7 @@ function exportLookupOrfs() {
 
 function exportBrowse(fmt) {
   if (fmt === 'bed') return exportUnifiedBed6(browseHits, 'PanDarkDB_browse');
+  if (fmt === 'bed9') return exportUnifiedBed9(browseHits, 'PanDarkDB_browse');
   const { hdr, rows } = buildUnifiedExportRows(browseHits);
   exportTable(hdr, rows, 'PanDarkDB_browse_variation', fmt);
 }
@@ -1598,6 +1941,41 @@ async function fetchSheetDna(genome) {
   }
 }
 
+async function fetchGenotypingFlanks() {
+  const r = DB.byUid[currentSheetUid];
+  if (!r || !r.chrom || !r.chrom.startsWith('chr') || !r.start) return;
+  const box = document.getElementById('dna-fetch-box');
+  if (!box) return;
+  box.style.display = 'block';
+  box.innerHTML = `<div class="note-line">Fetching GRCh38 ±400 bp genotyping flanks from UCSC...</div>`;
+  try {
+    const flank = 400;
+    const ls = Math.max(1, r.start - flank);
+    const le = Math.max(ls + 1, r.start - 1);
+    const rs = Math.max(r.start, r.end || r.start) + 1;
+    const re = rs + flank - 1;
+    const [rL, rR] = await Promise.all([
+      fetch(`https://api.genome.ucsc.edu/getData/sequence?genome=hg38;chrom=${r.chrom};start=${ls - 1};end=${le}`).then(x => x.json()),
+      fetch(`https://api.genome.ucsc.edu/getData/sequence?genome=hg38;chrom=${r.chrom};start=${rs - 1};end=${re}`).then(x => x.json()),
+    ]);
+    const leftSeq = (rL.dna || '').toUpperCase();
+    const rightSeq = (rR.dna || '').toUpperCase();
+    const slug = r.name.replace(/[^A-Za-z0-9._-]+/g, '_');
+    const fasta = `>${slug}_left_flank_400bp|hg38:${r.chrom}:${ls}-${le}\n${leftSeq}\n>${slug}_right_flank_400bp|hg38:${r.chrom}:${rs}-${re}\n${rightSeq}`;
+    const primer3 = `${leftSeq}[NNNNNNNNNN]${rightSeq}`;
+    lastFetchedDna = { header: '', seq: fasta, filename: `${slug}_PCR_flanks_400bp_hg38.fna`, primer3 };
+    box.innerHTML = `<div class="code-block" style="max-height:170px;">${esc(fasta)}</div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-sm" onclick="navigator.clipboard?.writeText(lastFetchedDna.primer3)">Copy Primer3 template</button>
+        <button class="btn btn-sm" onclick="dl(lastFetchedDna.filename, lastFetchedDna.seq + '\\n', 'text/plain')">Download flanks (.fna)</button>
+        <a class="btn btn-sm" href="https://www.primer3plus.com/" target="_blank" rel="noopener">Primer3Plus &nearr;</a>
+        <span class="note-line">400 bp upstream + 400 bp downstream · Primer3 target bracketed</span>
+      </div>`;
+  } catch (err) {
+    box.innerHTML = `<div class="note-line" style="color:var(--warn);">Could not fetch flanking sequences: ${esc(err.message)}</div>`;
+  }
+}
+
 // =====================================================================
 // SLIDE-OVER DETAIL SHEET
 // =====================================================================
@@ -1676,6 +2054,73 @@ function uniprotLinksHtml(upStr) {
   }).join(' · ');
 }
 
+function renderHml2SchematicSvg(x, pt) {
+  const rt = x.routes;
+  if (!rt || !rt.n) return '';
+  const n = rt.n;
+  const pct = c => Math.round((c / n) * 100);
+  const fillOf = p => p >= 75 ? '#1e3a5f' : (p >= 20 ? '#b45309' : (p > 0 ? '#78716c' : '#e7e5e0'));
+  const txtOf = p => p >= 20 ? '#ffffff' : '#57534e';
+  const pGag = pct(rt.gag), pPro = pct(rt.gag_pro), pPol = pct(rt.gag_pro_pol);
+  const pEnv = pt === 'Type 1' ? pct(rt.gag_pro_pol_env) : pct(rt.env);
+  const envLbl = pt === 'Type 1' ? `Δ292 Env ${pEnv}%` : `Env ${pEnv}%`;
+  const accLbl = pt === 'Type 1' ? `Np9 ${pct(rt.np9)}%` : `Rec ${pct(rt.rec)}%`;
+  return `<div class="svg-card">
+    <svg viewBox="0 0 540 84" width="100%" style="display:block;">
+      <text x="2" y="13" font-size="10" font-weight="600" fill="#57534e">${esc(pt || 'HML-2')} provirus architecture · intactness across ${n} haplotypes</text>
+      <rect x="2" y="24" width="44" height="26" rx="3" fill="#d6d3cc"/><text x="24" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c1917">5' LTR</text>
+      <rect x="50" y="24" width="96" height="26" rx="3" fill="${fillOf(pGag)}"/><text x="98" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pGag)}">Gag ${pGag}%</text>
+      <rect x="150" y="24" width="66" height="26" rx="3" fill="${fillOf(pPro)}"/><text x="183" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPro)}">Pro ${pPro}%</text>
+      <rect x="220" y="24" width="140" height="26" rx="3" fill="${fillOf(pPol)}"/><text x="290" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pPol)}">Gag-Pro-Pol ${pPol}%</text>
+      <rect x="364" y="24" width="126" height="26" rx="3" fill="${fillOf(pEnv)}"/><text x="427" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="${txtOf(pEnv)}">${esc(envLbl)}</text>
+      <rect x="494" y="24" width="44" height="26" rx="3" fill="#d6d3cc"/><text x="516" y="40" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1c1917">3' LTR</text>
+      ${pt === 'Type 1' ? `<rect x="364" y="22" width="12" height="30" rx="1" fill="#faf9f7" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="2,1"/><text x="370" y="64" text-anchor="middle" font-size="8.5" fill="#b91c1c">Δ292</text>` : ''}
+      <path d="M 380 54 Q 445 74 494 54" fill="none" stroke="#1e3a5f" stroke-width="1.4" stroke-dasharray="3,2"/>
+      <text x="445" y="79" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e3a5f">${esc(accLbl)} (spliced)</text>
+      <text x="148" y="64" text-anchor="middle" font-size="8.5" fill="#78716c">−1 fs</text>
+      <text x="218" y="64" text-anchor="middle" font-size="8.5" fill="#78716c">−1 fs</text>
+    </svg></div>`;
+}
+
+function renderRnaTeBarSvg(r) {
+  const pct = r.raw?.te_pct || 0;
+  const lbl = r.kind === 'lncrna' ? `${r.raw.te_nx}/${r.raw.nx} exons overlap TEs · ${pct}% of spliced length` : `${pct}% of miRNA hairpin derived from TEs`;
+  const wTe = Math.max(0, Math.min(100, pct)) * 5.2;
+  return `<div class="svg-card">
+    <svg viewBox="0 0 540 50" width="100%" style="display:block;">
+      <text x="10" y="14" font-size="10" font-weight="600" fill="#57534e">${esc(lbl)}</text>
+      <rect x="10" y="22" width="520" height="16" rx="4" fill="#e7e5e0"/>
+      <rect x="10" y="22" width="${wTe.toFixed(1)}" height="16" rx="4" fill="${r.hasPolyTe ? '#b45309' : '#1e3a5f'}"/>
+      <text x="18" y="34" font-size="9.5" font-weight="600" fill="${pct >= 18 ? '#ffffff' : '#1c1917'}">${pct > 0 ? esc((r.raw.te_cls || 'TE') + ' · ' + pct + '%') : '0% TE overlap'}</text>
+    </svg></div>`;
+}
+
+function renderLocalLocusTrackSvg(r, near) {
+  if (!r.chrom || !r.chrom.startsWith('chr') || !r.start || !near.length) return '';
+  const center = Math.round((r.start + (r.end || r.start)) / 2);
+  const half = 50000;
+  const xOf = pos => 24 + ((pos - (center - half)) / (2 * half)) * 492;
+  const items = near.slice(0, 8).map((n, i) => {
+    const cx = Math.max(26, Math.min(514, xOf((n.start + (n.end || n.start)) / 2)));
+    const y = i % 2 === 0 ? 22 : 52;
+    const fill = n.hasCcre ? '#ea580c' : (n.cat === 'lncrna' || n.cat === 'mirna' ? '#15803d' : '#78716c');
+    return `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
+      <line x1="${cx.toFixed(1)}" y1="${y}" x2="${cx.toFixed(1)}" y2="38" stroke="${fill}" stroke-width="1"/>
+      <circle cx="${cx.toFixed(1)}" cy="38" r="4" fill="${fill}"/>
+      <text x="${cx.toFixed(1)}" y="${y === 22 ? 15 : 65}" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#57534e">${esc(trimText(n.name, 14))}</text>
+    </g>`;
+  }).join('');
+  return `<div class="svg-card">
+    <svg viewBox="0 0 540 82" width="100%" style="display:block;">
+      <line x1="24" y1="38" x2="516" y2="38" stroke="#d6d3cc" stroke-width="2"/>
+      <text x="24" y="79" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#78716c">${esc(r.chrom)}:${((center - half) / 1e6).toFixed(2)} Mb</text>
+      <text x="270" y="79" text-anchor="middle" font-size="8.5" font-weight="600" font-family="IBM Plex Mono,monospace" fill="#1e3a5f">Queried locus</text>
+      <text x="516" y="79" text-anchor="end" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="#78716c">${((center + half) / 1e6).toFixed(2)} Mb</text>
+      ${items}
+      <rect x="264" y="31" width="12" height="14" rx="2" fill="#1e3a5f"/>
+    </svg></div>`;
+}
+
 function renderNearbyHtml(r) {
   if (!r.chrom || !r.chrom.startsWith('chr') || !r.start) return '';
   const win = 50000;
@@ -1684,7 +2129,8 @@ function renderNearbyHtml(r) {
     .sort((a, b) => Math.abs(a.start - r.start) - Math.abs(b.start - r.start))
     .slice(0, 6);
   if (!near.length) return '';
-  return `<div class="sheet-sec"><h4>Nearby elements within &plusmn;50 kb</h4>
+  return `<div class="sheet-sec"><h4>Local genomic neighborhood &plusmn;50 kb</h4>
+    ${renderLocalLocusTrackSvg(r, near)}
     <div class="near-list">${near.map(n => {
       const kb = Math.round((n.start - r.start) / 1000);
       const distLbl = kb === 0 ? 'overlapping' : `${kb > 0 ? '+' : ''}${kb} kb`;
@@ -1716,8 +2162,11 @@ function openRecordSheet(r) {
     </dl></div>`;
     body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HGSVC3');
     body += renderRegBlock(r);
-    body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
-      <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch ${x.src === 'NONREF' ? 'GRCh38 flanking site ±250 bp' : 'GRCh38 element DNA'} (.fna)</button>
+    body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch ${x.src === 'NONREF' ? 'GRCh38 insertion site ±250 bp' : 'GRCh38 element DNA'} (.fna)</button>
+        <button class="btn btn-sm" onclick="fetchGenotypingFlanks()">Genotyping flanks ±400 bp (Primer3)</button>
+      </div>
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
   } else if (r.kind === 'mirna') {
     body += `<dl class="kv">
@@ -1726,6 +2175,7 @@ function openRecordSheet(r) {
       <dt>RepeatMasker TE</dt><dd>${x.te_sub ? `<strong>${x.te_pct}% TE-derived</strong> · ${esc(x.te_cls)}: ${esc(x.te_sub)}` : 'No RepeatMasker TE overlap'}</dd>
       ${x.poly_te ? `<dt>Polymorphic TE</dt><dd><strong>${esc(x.poly_te)}</strong></dd>` : ''}
     </dl></div>`;
+    body += renderRnaTeBarSvg(r);
     body += renderRegBlock(r);
     body += `<div class="sheet-sec"><h4>Hairpin DNA sequence</h4>
       <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 hairpin DNA (.fna)</button>
@@ -1741,6 +2191,7 @@ function openRecordSheet(r) {
       ${x.gtex != null ? `<dt>Healthy GTEx max</dt><dd>${x.gtex} TPM · ${esc(x.gtis || '')}</dd>` : ''}
       ${x.top ? `<dt>Cancer RNA</dt><dd>${esc(cleanCancerText(x.top))}</dd>` : ''}
     </dl></div>`;
+    body += renderRnaTeBarSvg(r);
     body += renderRegBlock(r);
     if (x.bp <= 25000) {
       body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
@@ -1808,6 +2259,7 @@ function openRecordSheet(r) {
     </dl></div>`;
 
     if (r.kind === 'hml2' && x.routes) {
+      body += renderHml2SchematicSvg(x, hml2Pt);
       body += renderFrameshiftRoutesTable(x.routes, hml2Pt);
     }
     if (cnv && cnv.dist && cnv.dist.length) {
@@ -1848,9 +2300,10 @@ function openRecordSheet(r) {
     }
 
     if ((x.s > 0 && x.c.startsWith('chr')) || r.chm13) {
-      body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
+      body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${x.s > 0 && x.c.startsWith('chr') ? `<button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>` : ''}
+          ${x.s > 0 && x.c.startsWith('chr') ? `<button class="btn btn-sm" onclick="fetchGenotypingFlanks()">Genotyping flanks ±400 bp</button>` : ''}
           ${r.chm13 ? `<button class="btn btn-sm" onclick="fetchSheetDna('hs1')">Fetch T2T-CHM13 DNA (.fna)</button>` : ''}
         </div>
         <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
@@ -1897,8 +2350,11 @@ function openRecordSheet(r) {
     </dl></div>`;
     body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, false);
     body += renderRegBlock(r);
-    body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
-      <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>
+    body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>
+        <button class="btn btn-sm" onclick="fetchGenotypingFlanks()">Genotyping flanks ±400 bp</button>
+      </div>
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
     if (linkedGwas.length) {
       body += `<div class="sheet-sec"><h4>Linked GWAS &amp; QTL hits</h4>
@@ -1923,14 +2379,19 @@ function openRecordSheet(r) {
       <dt>Restored / Lost</dt><dd>${x.n_res} restored · ${x.n_lost} lost</dd>
     </dl></div>`;
     body += popBars(x.afr, x.amr, x.eas, x.eur, x.sas, false);
-    body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
-      <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>
+    body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>
+        <button class="btn btn-sm" onclick="fetchGenotypingFlanks()">Genotyping flanks ±400 bp</button>
+      </div>
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
   }
 
   body += renderNearbyHtml(r);
 
   const linkRow = [];
+  const isPinned = compareMap.has(r.uid);
+  linkRow.push(`<button class="btn btn-sm ${isPinned ? 'btn-primary' : ''}" onclick="togglePin('${esc(r.uid)}');openRecordSheet(DB.byUid['${esc(r.uid)}'])">${isPinned ? 'Pinned to compare' : '+ Pin to compare'}</button>`);
   if (r.chrom && r.chrom.startsWith('chr') && r.start > 0) {
     linkRow.push(`<a class="btn btn-sm" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${r.chrom}:${Math.max(1, r.start - 500)}-${Math.max(r.end, r.start + 500) + 500}" target="_blank" rel="noopener">UCSC hg38 &nearr;</a>`);
   }
@@ -1945,6 +2406,7 @@ function openRecordSheet(r) {
 }
 
 function exportCurrentSheetRecord() {
+  if (!currentSheetUid && compareMap.size) return exportCompare('tsv');
   const r = DB.byUid[currentSheetUid];
   if (!r) return;
   const { hdr, rows } = buildUnifiedExportRows([r]);

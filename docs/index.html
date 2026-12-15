@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.4" />
+  <link rel="stylesheet" href="css/style.css?v=3.5" />
 </head>
 <body>
   <header class="site-header">
@@ -59,8 +59,11 @@
 
         <div id="lookup-single-box">
           <div class="search-row">
-            <input id="single-q" type="text" placeholder="HML-2 1q22, AluYa5, SVA_F, BANCR, hsa-mir-548, CTCF, dELS, CRC, rs12030596, or chr1:155625000-155636000..." />
-            <button class="btn btn-primary" onclick="runLookup()">Check variation</button>
+            <div class="search-wrap">
+              <input id="single-q" type="text" autocomplete="off" placeholder="HML-2 1q22, AluYa5, SVA_F, BANCR, hsa-mir-548, CTCF, dELS, CRC, rs12030596, or chr1:155625000-155636000..." oninput="updateSuggest()" />
+              <div id="search-suggest" class="suggest-menu" style="display:none;"></div>
+            </div>
+            <button class="btn btn-primary" onclick="hideSuggest();runLookup()">Check variation</button>
           </div>
         </div>
 
@@ -91,6 +94,8 @@
         </div>
       </div>
 
+      <div id="compare-bar-lookup" class="compare-bar" style="display:none;"></div>
+
       <div id="lookup-results" style="display:none;margin-bottom:32px;">
         <div class="sec-head">
           <h2 id="lookup-res-title">Matched elements</h2>
@@ -98,12 +103,15 @@
             <button class="btn btn-sm" onclick="exportLookup('tsv')">Export TSV</button>
             <button class="btn btn-sm" onclick="exportLookup('csv')">CSV</button>
             <button class="btn btn-sm" onclick="exportLookup('bed')">BED6</button>
+            <button class="btn btn-sm" onclick="exportLookup('bed9')">IGV Track</button>
+            <button class="btn btn-sm" id="btn-export-unmatched" style="display:none;" onclick="exportUnmatched()">Unmatched</button>
             <button class="btn btn-sm" id="btn-export-orfs" onclick="exportLookupOrfs()">Per-ORF TSV</button>
             <button class="btn btn-sm" id="btn-export-faa" onclick="exportLookupFasta()">AA FASTA</button>
             <button class="btn btn-sm" onclick="clearLookup()">Clear</button>
           </div>
         </div>
         <div id="lookup-summary" class="summary-line"></div>
+        <div id="batch-breakdown" class="batch-breakdown" style="display:none;"></div>
         <div id="lookup-alert" class="confound-note" style="display:none;"></div>
         <div id="lookup-filter-bar" class="chip-bar" style="display:none;">
           <button class="chip-btn active" data-lf="all" onclick="setLookupSubFilter('all')">All matched</button>
@@ -125,6 +133,7 @@
                 <th class="sortable" data-sort="var" onclick="toggleSort('lookup','var')">Population Variability<span class="sort-ico"></span></th>
                 <th>How It Varies &amp; In Whom</th>
                 <th class="sortable" data-sort="note" onclick="toggleSort('lookup','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
+                <th style="width:52px;text-align:right;">Pin</th>
               </tr>
             </thead>
             <tbody id="lookup-tbody"></tbody>
@@ -148,6 +157,7 @@
                 <th class="sortable" data-sort="var" onclick="toggleSort('featured','var')">Population Variability<span class="sort-ico"></span></th>
                 <th>How It Varies &amp; In Whom</th>
                 <th class="sortable" data-sort="note" onclick="toggleSort('featured','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
+                <th style="width:52px;text-align:right;">Pin</th>
               </tr>
             </thead>
             <tbody id="featured-tbody"></tbody>
@@ -211,32 +221,83 @@
         </div>
       </div>
 
+      <div id="compare-bar-browse" class="compare-bar" style="display:none;"></div>
+
       <div class="filter-strip">
-        <span id="browse-count"></span>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div class="seg-group" id="browse-view-seg">
+            <button class="seg-btn active" data-bview="elements" onclick="setBrowseView('elements')">Elements</button>
+            <button class="seg-btn" data-bview="subfam" onclick="setBrowseView('subfam')">By TE Subfamily</button>
+            <button class="seg-btn" data-bview="tf" onclick="setBrowseView('tf')">By Bound TF</button>
+          </div>
+          <span id="browse-count"></span>
+        </div>
+        <div id="browse-export-btns" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button class="btn btn-sm" onclick="exportBrowse('tsv')">Export TSV</button>
           <button class="btn btn-sm" onclick="exportBrowse('csv')">CSV</button>
           <button class="btn btn-sm" onclick="exportBrowse('bed')">BED6</button>
+          <button class="btn btn-sm" onclick="exportBrowse('bed9')">IGV Track</button>
           <button class="btn btn-sm" onclick="exportBrowseFasta()">AA FASTA</button>
         </div>
       </div>
 
-      <div class="table-surface">
-        <table>
-          <thead id="browse-thead">
-            <tr>
-              <th class="sortable" data-sort="name" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="chr" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
-              <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
-              <th>How It Varies &amp; In Whom</th>
-              <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
-            </tr>
-          </thead>
-          <tbody id="browse-tbody"></tbody>
-        </table>
+      <div id="view-browse-elements">
+        <div class="table-surface">
+          <table>
+            <thead id="browse-thead">
+              <tr>
+                <th class="sortable" data-sort="name" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="chr" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
+                <th>How It Varies &amp; In Whom</th>
+                <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
+                <th style="width:52px;text-align:right;">Pin</th>
+              </tr>
+            </thead>
+            <tbody id="browse-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="browse-pager"></div>
       </div>
-      <div class="pager" id="browse-pager"></div>
+
+      <div id="view-browse-subfam" style="display:none;">
+        <div class="table-surface">
+          <table>
+            <thead id="subfam-thead">
+              <tr>
+                <th class="sortable" data-sort="sub" onclick="toggleSort('subfam','sub')">TE Subfamily<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="cls" onclick="toggleSort('subfam','cls')">Class<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="total" onclick="toggleSort('subfam','total')">Total Loci<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="poly" onclick="toggleSort('subfam','poly')">Polymorphic / Non-Ref<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="ccre" onclick="toggleSort('subfam','ccre')">ENCODE cCRE<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="tfbs" onclick="toggleSort('subfam','tfbs')">TF Binding Sites<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="rna" onclick="toggleSort('subfam','rna')">RNA Exon Hits<span class="sort-ico"></span></th>
+              </tr>
+            </thead>
+            <tbody id="subfam-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="view-browse-tf" style="display:none;">
+        <div class="table-surface">
+          <table>
+            <thead id="tf-thead">
+              <tr>
+                <th class="sortable" data-sort="tf" onclick="toggleSort('tf','tf')">Transcription Factor<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="total" onclick="toggleSort('tf','total')">Total Dark Elements<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="aluSva" onclick="toggleSort('tf','aluSva')">Alu / SVA<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="hervLtr" onclick="toggleSort('tf','hervLtr')">HERVs &amp; Solo-LTRs<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="line1" onclick="toggleSort('tf','line1')">LINE-1<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="rna" onclick="toggleSort('tf','rna')">miRNAs &amp; lncRNAs<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="ccre" onclick="toggleSort('tf','ccre')">In ENCODE cCRE<span class="sort-ico"></span></th>
+              </tr>
+            </thead>
+            <tbody id="tf-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 3: HPRC DONORS (377) -->
@@ -514,6 +575,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=3.4"></script>
+  <script src="js/app.js?v=3.5"></script>
 </body>
 </html>
