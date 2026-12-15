@@ -286,7 +286,90 @@ for (loc, sid, hap), (_, r) in best_hap.items():
         if st == "P":
             hml2_sample_carriers[f"{loc}|Provirus"][sid] += 1
 
-# Map GRCh38 ref_aa from te_orfs for HML-2 loci (used ONLY to locate confirmed GRCh38 Nonsense stop coordinates)
+# Extract exact in-frame Nonsense stop codon AA positions & labels (e.g. R178*, R9*, R471*)
+# directly from the 99 KCON-coordinate carrier MSAs on disk!
+KCON_MSA_DIR = Path("/Users/Daniel/Documents/HML-2 manuscript work/project/data")
+CODON_TBL = {
+    "TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CTG":"L",
+    "ATT":"I","ATC":"I","ATA":"I","ATG":"M","GTT":"V","GTC":"V","GTA":"V","GTG":"V",
+    "TCT":"S","TCC":"S","TCA":"S","TCG":"S","CCT":"P","CCC":"P","CCA":"P","CCG":"P",
+    "ACT":"T","ACC":"T","ACA":"T","ACG":"T","GCT":"A","GCC":"A","GCA":"A","GCG":"A",
+    "TAT":"Y","TAC":"Y","TAA":"*","TAG":"*","CAT":"H","CAC":"H","CAA":"Q","CAG":"Q",
+    "AAT":"N","AAC":"N","AAA":"K","AAG":"K","GAT":"D","GAC":"D","GAA":"E","GAG":"E",
+    "TGT":"C","TGC":"C","TGA":"*","TGG":"W","CGT":"R","CGC":"R","CGA":"R","CGG":"R",
+    "AGT":"S","AGC":"S","AGA":"R","AGG":"R","GGT":"G","GGC":"G","GGA":"G","GGG":"G",
+}
+KCON_ORF_SPANS_T2 = {
+    "gag": [(1111, 3112)],
+    "pro": [(2913, 3918)],
+    "pol": [(3878, 6749)],
+    "env": [(6450, 8550)],
+    "rec": [(6450, 6711), (8410, 8466)],
+    "np9": [(6450, 6494), (8410, 8591)],
+}
+KCON_ORF_SPANS_T1 = {
+    **KCON_ORF_SPANS_T2,
+    "pol": [(3878, 6501)],
+    "env": [(6804, 8550)],  # Type 1 Env downstream of 292-bp deletion in 9472-bp KCON coordinates
+}
+
+def _read_kcon_msa(path):
+    recs, hdr, chunks = [], None, []
+    with open(path) as mf:
+        for line in mf:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                if hdr is not None:
+                    recs.append((hdr, "".join(chunks).upper()))
+                hdr, chunks = line[1:], []
+            else:
+                chunks.append(line)
+        if hdr is not None:
+            recs.append((hdr, "".join(chunks).upper()))
+    return recs
+
+msa_by_loc = {}
+if KCON_MSA_DIR.exists():
+    for mp in sorted(KCON_MSA_DIR.glob("*.kcon_coordinate_msa.fa")):
+        raw_nm = mp.name.split("_carrier_kcon")[0]
+        msa_by_loc[f"HML-2_{raw_nm}"] = mp
+        msa_by_loc.setdefault(f"HML-2_{raw_nm.replace('_hg38', '')}", mp)
+
+hml2_msa_stops = defaultdict(dict)  # loc -> gene -> (pos_aa, label_str)
+for loc, pt_val in hml2_pt_by_loc.items():
+    need_g = [g for g in ("gag", "pro", "pol", "env", "rec", "np9") if (hml2_disrupt[loc][g].get("stop") or 0) > 0]
+    if not need_g:
+        continue
+    mp = msa_by_loc.get(loc)
+    if not mp:
+        continue
+    recs = _read_kcon_msa(mp)
+    if len(recs) < 2 or len(recs[0][1]) < 9400:
+        continue
+    ref_seq = recs[0][1]
+    haps = [seq for hdr, seq in recs[1:] if "KCON" not in hdr.upper()]
+    span_tbl = KCON_ORF_SPANS_T1 if pt_val == "Type 1" else KCON_ORF_SPANS_T2
+    for g in need_g:
+        spans = span_tbl[g]
+        ref_dna = "".join(ref_seq[a:b] for a, b in spans)
+        ref_aa = [CODON_TBL.get(ref_dna[i:i+3], "X") for i in range(0, len(ref_dna) - 2, 3)]
+        canon_n = len(ref_aa)
+        stops = Counter()
+        for seq in haps:
+            dna = "".join(seq[a:b] for a, b in spans)
+            for k in range(0, max(0, canon_n - 5)):
+                c = dna[3*k:3*k+3]
+                if len(c) == 3 and CODON_TBL.get(c) == "*" and ref_aa[k] not in ("*", "X"):
+                    stops[(k + 1, f"{ref_aa[k]}{k+1}*")] += 1
+                    break
+        if stops:
+            hml2_msa_stops[loc][g] = stops.most_common(1)[0][0]
+
+print(f"Exact MSA Nonsense stop codons resolved: {sum(len(v) for v in hml2_msa_stops.values())} locus-gene pairs across {len(hml2_msa_stops)} HML-2 loci")
+
+# Fallback: GRCh38 ref_aa from te_orfs ONLY when an MSA stop wasn't available
 hml2_ref_aa = defaultdict(dict)
 for x in hml2_json:
     loc = x.get("loc") or ""
@@ -319,8 +402,16 @@ for loc, ctr in hml2_counts.items():
                 top_del = hml2_del_spans[loc][g].most_common(1)
                 if top_del:
                     obj["dels"] = [[a, b] for a, b in top_del[0][0]]
-                if c.get("stop", 0) > 0 and g in hml2_ref_aa.get(loc, {}):
-                    obj["stop_aa"] = hml2_ref_aa[loc][g]
+                if c.get("stop", 0) > 0:
+                    if g in hml2_msa_stops.get(loc, {}):
+                        s_aa, s_lbl = hml2_msa_stops[loc][g]
+                        obj["stop_aa"] = s_aa
+                        obj["stop_lbl"] = s_lbl
+                        if not obj.get("pos"):
+                            obj["pos"] = s_lbl
+                    elif g in hml2_ref_aa.get(loc, {}):
+                        obj["stop_aa"] = hml2_ref_aa[loc][g]
+                        obj["stop_lbl"] = f"Stop@{hml2_ref_aa[loc][g]}"
                 dis[g] = obj
         entry = {"pt": pt, "n": total, "rows": rows, "dis": dis}
         hml2_div[loc] = entry

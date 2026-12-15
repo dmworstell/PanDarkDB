@@ -1330,7 +1330,7 @@ async function init() {
       fetchJsonMaybeGz('data/mirnas_1918.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/pseudogenes_te.json.gz?v=4.4'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.6'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.6.2'),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -3901,13 +3901,15 @@ function updateLocusStratifier() {
         const sTot = sc.I + sc.F + sc.S + sc.D + sc.T + sc.N + sc.A + sc.M;
         const aTot = ac.I + ac.F + ac.S + ac.D + ac.T + ac.N + ac.A + ac.M;
         if (!sTot) return;
-        const pos = data.dis?.[gKey]?.pos || '';
+        const disMeta = data.dis?.[gKey] || {};
+        const pos = disMeta.pos || '';
+        const stopLbl = disMeta.stop_lbl || (pos && !pos.startsWith('del') && !pos.startsWith('FS@') ? pos : '');
         const segs = [];
         const okPct = (sc.I / sTot) * 100;
         const baseOkPct = aTot ? (ac.I / aTot) * 100 : 0;
         if (sc.I) segs.push({ lbl: 'Intact', pct: okPct, cnt: `${sc.I}/${sTot}`, cls: 'seg-ok', deltaHtml: hasFilter ? fmtDeltaPct(okPct, baseOkPct) : '' });
-        if (sc.F) segs.push({ lbl: `Frameshift${pos && pos.startsWith('FS@') ? ' (' + pos + ')' : ''}`, pct: (sc.F / sTot) * 100, cnt: `${sc.F}/${sTot}`, cls: 'seg-fs' });
-        if (sc.S) segs.push({ lbl: `Premature stop${pos && !pos.startsWith('del') && !pos.startsWith('FS@') ? ' (' + pos + ')' : ''}`, pct: (sc.S / sTot) * 100, cnt: `${sc.S}/${sTot}`, cls: 'seg-stop' });
+        if (sc.F) segs.push({ lbl: `Frameshift${disMeta.fs_aa ? ' (FS@' + disMeta.fs_aa + ')' : (pos && pos.startsWith('FS@') ? ' (' + pos + ')' : '')}`, pct: (sc.F / sTot) * 100, cnt: `${sc.F}/${sTot}`, cls: 'seg-fs' });
+        if (sc.S) segs.push({ lbl: `Premature stop${stopLbl ? ' (' + stopLbl + ')' : ''}`, pct: (sc.S / sTot) * 100, cnt: `${sc.S}/${sTot}`, cls: 'seg-stop' });
         if (sc.D) segs.push({ lbl: `Major deletion${pos && pos.startsWith('del') ? ' (' + pos + ')' : ''}`, pct: (sc.D / sTot) * 100, cnt: `${sc.D}/${sTot}`, cls: 'seg-del' });
         if (sc.T) segs.push({ lbl: 'Start lost', pct: (sc.T / sTot) * 100, cnt: `${sc.T}/${sTot}`, cls: 'seg-alt' });
         if (sc.N) segs.push({ lbl: 'Disrupting insertion', pct: (sc.N / sTot) * 100, cnt: `${sc.N}/${sTot}`, cls: 'seg-alt' });
@@ -4413,8 +4415,7 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
             return { mode: 'break', tag: `${d.fs_aa ? 'FS@' + d.fs_aa : (d.pos || 'FS')} (${disPct}%)`, breakAa: d.fs_aa || null, canon };
           }
           if ((d.stop || 0) > 0) {
-            // Only draw a positional break if we have a verified GRCh38 stop AA coordinate; otherwise label without misleading notch
-            if (d.stop_aa) return { mode: 'break', tag: `Stop@${d.stop_aa} (${disPct}%)`, breakAa: d.stop_aa, canon };
+            if (d.stop_aa) return { mode: 'break', tag: `${d.stop_lbl || 'Stop@' + d.stop_aa} (${disPct}%)`, breakAa: d.stop_aa, canon };
             return { mode: 'unloc', tag: `Stop (${disPct}%)`, canon };
           }
           if ((d.ins || 0) > 0) return { mode: 'unloc', tag: `Ins (${disPct}%)`, canon };
