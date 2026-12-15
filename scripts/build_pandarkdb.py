@@ -229,6 +229,32 @@ hml2_compact = [{
 } for r in hml2_raw]
 write_json(f"{OUT_DATA}/hml2_322.json", hml2_compact)
 
+# Non-coding Epigenome / Chromatin / Long-Read RNA Regulatory Atlas (76 leads)
+epi_compact = [{
+    "mod": r["modality"], "tid": r["trait_id"], "cls": r["element_class"],
+    "fam": r["family"], "sub": r["subfamily"], "c": r["chrom"], "pos": inum(r["start"]),
+    "af": fnum(r["AF_ALL"]), "eff": fnum(r["effect_size"]), "p": r["pval"],
+    "q": r["qval_bh"], "notes": r["notes"],
+} for r in epi_raw]
+write_json(f"{OUT_DATA}/epigenome_76.json", epi_compact)
+
+# ALL 1,992 Dark-Genome Non-Coding Transcripts (lincRNA, antisense, pseudogenes, TEC, sense_intronic)
+nc_genes_raw = read_tsv(f"{PANC}/pancancer_dark_genome_candidates.tsv")
+nc_genes = []
+nc_biotype_counts = Counter()
+for r in nc_genes_raw:
+    nc_biotype_counts[r["biotype"]] += 1
+    nc_genes.append({
+        "ensg": r["ensg"], "sym": r["sym"], "bt": r["biotype"],
+        "ribo": inum(r["is_ribo"]), "c": r["chrom"], "s": inum(r["start"]), "e": inum(r["end"]),
+        "st": r["strand"], "bp": inum(r["bp"]),
+        "gtex": fnum(r["gtex_som_med"]), "gtis": r["gtex_som_max_tis"],
+        "tes": fnum(r["gtex_testis_med"]), "tnorm": fnum(r["tcga_norm_max_p90"]),
+        "bc": r["best_som_cancer"], "bpct": fnum(r["best_som_pct_ge1"]),
+        "top": r["top_cancers"],
+    })
+write_gz_json(f"{OUT_DATA}/noncoding_1992.json.gz", nc_genes)
+
 print("2. Loading ALL Dark-Genome Non-Canonical ORFs (ALL 7,264 GENCODE Ribo-seq + Aim a + nuORFdb + RT)...")
 ncorfs = []
 
@@ -357,7 +383,7 @@ for x in fst_vals:
     fst_bins[min(17, max(0, int(x / 0.05)))] += 1
 
 summary = {
-    "version": "1.1.0",
+    "version": "1.2.0",
     "build_date": "2026-12-15",
     "cohorts": {
         "te_donors": len(donors), "te_haplotypes": len(donors) * 2,
@@ -374,13 +400,15 @@ summary = {
         "sololtr_purified": len(sololtr_compact),
         "hml2_loci": len(hml2_compact),
         "gwas_qtl_links": len(gwas_compact),
-        "epigenome_leads": len(epi_raw),
+        "epigenome_leads": len(epi_compact),
+        "noncoding_transcripts": len(nc_genes),
         "ncorf_records": len(ncorfs),
         "gencode_riboseq_orfs": genc_count,
         "aim_a_nonref": sum(1 for x in ncorfs if x["track"].startswith("Aim (a)")),
         "total_orfs": len(ncorfs) + len(te_orfs),
         "fasta_sequences": len(fasta_records),
     },
+    "noncoding_biotypes": dict(nc_biotype_counts.most_common(10)),
     "gencode_orf_types": dict(genc_type_counts),
     "te_classes": dict(class_counts),
     "top_families": dict(fam_counts.most_common(12)),
@@ -438,12 +466,30 @@ cur.executemany("INSERT OR REPLACE INTO poly_traits VALUES (?,?,?,?,?,?,?,?,?,?,
      x["af"], x["afr"], x["amr"], x["eas"], x["eur"], x["sas"], x["fst"], x["pspec"], x["tag"], x["r2"],
      x["ttier"], x["ngw"], x["tgw"], x["nqtl"], x["tqtl"]) for x in traits
 ])
+cur.execute("""CREATE TABLE noncoding_genes (
+    ensg TEXT PRIMARY KEY, sym TEXT, biotype TEXT, has_ribo INTEGER, chrom TEXT,
+    start INTEGER, end INTEGER, strand TEXT, bp INTEGER, gtex_som_med REAL,
+    gtex_max_tis TEXT, gtex_testis REAL, tcga_norm_p90 REAL, best_cancer TEXT,
+    best_pct REAL, top_cancers TEXT)""")
+cur.executemany("INSERT OR REPLACE INTO noncoding_genes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+    (x["ensg"], x["sym"], x["bt"], x["ribo"], x["c"], x["s"], x["e"], x["st"], x["bp"],
+     x["gtex"], x["gtis"], x["tes"], x["tnorm"], x["bc"], x["bpct"], x["top"]) for x in nc_genes
+])
+cur.execute("""CREATE TABLE epigenome (
+    modality TEXT, trait_id TEXT, element_class TEXT, family TEXT, subfamily TEXT,
+    chrom TEXT, pos INTEGER, af_all REAL, effect_size REAL, pval TEXT, qval TEXT, notes TEXT)""")
+cur.executemany("INSERT INTO epigenome VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
+    (x["mod"], x["tid"], x["cls"], x["fam"], x["sub"], x["c"], x["pos"], x["af"], x["eff"],
+     x["p"], x["q"], x["notes"]) for x in epi_compact
+])
 cur.execute("CREATE INDEX idx_te_chrom ON te_loci(chrom, start)")
 cur.execute("CREATE INDEX idx_te_fam ON te_loci(family)")
 cur.execute("CREATE INDEX idx_teorf_lid ON te_orfs(locus_id)")
 cur.execute("CREATE INDEX idx_tr_fst ON poly_traits(global_fst)")
 cur.execute("CREATE INDEX idx_nc_sym ON ncorfs(sym)")
 cur.execute("CREATE INDEX idx_nc_cls ON ncorfs(orf_class)")
+cur.execute("CREATE INDEX idx_ncg_sym ON noncoding_genes(sym)")
+cur.execute("CREATE INDEX idx_ncg_bt ON noncoding_genes(biotype)")
 conn.commit()
 conn.close()
 print(f"Built {OUT_SQLITE} ({os.path.getsize(OUT_SQLITE)/1e6:.2f} MB)!")

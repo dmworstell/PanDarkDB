@@ -1,11 +1,11 @@
-// PanDarkDB — Clean Academic Interface (v1.1: All 7,264 GENCODE Ribo-seq ORFs + All 16,013 TE ORFs)
+// PanDarkDB — Clean Academic Interface (v1.2: Non-Coding, Regulatory, All 7,264 GENCODE Ribo-seq ORFs + All 16,013 TE ORFs)
 const DB = {
-  summary: null, donors: [], ncorfs: [], fasta: [],
+  summary: null, donors: [], ncorfs: [], noncoding: [], epigenome: [], fasta: [],
   loci: [], teorfs: [], traits: [], rescued: [], line1: [], sololtr: [], hml2: [], gwas: [],
 };
 
 const PAGE_SIZE = 50;
-let ncPage = 1, tePage = 1, activeTeSub = 'loci';
+let ncPage = 1, tePage = 1, regPage = 1, activeTeSub = 'loci', activeRegSub = 'transcripts';
 let filteredNcorfs = [], filteredFasta = [];
 
 const LABELS = {
@@ -37,7 +37,7 @@ function lbl(s) { return LABELS[s] || String(s || '—').replace(/_/g, ' '); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
 function num(v, d = 1) { return (v === null || v === undefined || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d); }
 
-const DATA_V = '1.2';
+const DATA_V = '1.3';
 async function fetchJsonMaybeGz(path) {
   const sep = path.includes('?') ? '&' : '?';
   const res = await fetch(`${path}${sep}v=${DATA_V}`);
@@ -55,6 +55,7 @@ function switchTab(id) {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${id}`));
   window.location.hash = id;
+  if (id === 'noncoding') renderRegSub();
   if (id === 'ncorfs') renderNcorfs();
   if (id === 'transposons') renderTeSub();
   if (id === 'data') updateFastaPreview();
@@ -63,13 +64,15 @@ document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', (
 
 async function init() {
   try {
-    const [summary, donors, ncorfs, fasta] = await Promise.all([
+    const [summary, donors, ncorfs, noncoding, epigenome, fasta] = await Promise.all([
       fetchJsonMaybeGz('data/summary.json'),
       fetchJsonMaybeGz('data/donors_377.json'),
       fetchJsonMaybeGz('data/ncorfs.json.gz'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz'),
+      fetchJsonMaybeGz('data/epigenome_76.json'),
       fetchJsonMaybeGz('data/fasta_catalog.json'),
     ]);
-    Object.assign(DB, { summary, donors, ncorfs, fasta });
+    Object.assign(DB, { summary, donors, ncorfs, noncoding, epigenome, fasta });
     renderStatsStrip();
     renderNotable();
     renderDonorSummary();
@@ -88,6 +91,7 @@ async function init() {
     ]);
     Object.assign(DB, { loci, teorfs, traits, rescued, line1, sololtr, hml2, gwas });
     document.getElementById('status-banner').style.display = 'none';
+    buildRegControls();
     buildTeControls();
 
     const hash = window.location.hash.replace('#', '');
@@ -103,11 +107,11 @@ function renderStatsStrip() {
   const c = DB.summary.counts;
   const items = [
     ['754', 'Phased HPRC haplotypes (377 donors)'],
-    [c.total_orfs.toLocaleString(), 'Total HPRC-genotyped ORFs'],
+    [c.te_loci.toLocaleString(), 'TE & retroelement SV loci'],
+    [(c.noncoding_transcripts || 1992).toLocaleString(), 'Non-coding dark transcripts'],
+    [(c.sololtr_purified + c.epigenome_leads + c.gwas_qtl_links).toLocaleString(), 'Solo-LTR, epigenome & QTL links'],
     [c.ncorf_records.toLocaleString(), 'GENCODE Ribo-seq & non-ref ORFs'],
     [c.pfam_te_orfs.toLocaleString(), 'Pfam-verified TE ORFs'],
-    [c.te_loci.toLocaleString(), 'TE & retroelement loci'],
-    [c.poly_traits.toLocaleString(), 'Polymorphic TE/ORF traits'],
   ];
   document.getElementById('stats-strip').innerHTML = items.map(([n, l]) =>
     `<div class="stat-item"><div class="stat-num">${n}</div><div class="stat-lbl">${l}</div></div>`
@@ -174,6 +178,8 @@ function runGlobalSearch() {
   const box = document.getElementById('global-results');
   if (!q) { box.style.display = 'none'; return; }
   const nc = DB.ncorfs.filter(x => `${x.sym} ${x.id} ${x.ensg} ${x.c} ${x.cls} ${x.edits} ${x.cancer}`.toLowerCase().includes(q));
+  const ncg = DB.noncoding.filter(x => `${x.sym} ${x.ensg} ${x.bt} ${x.c} ${x.top}`.toLowerCase().includes(q));
+  const epi = DB.epigenome.filter(x => `${x.mod} ${x.tid} ${x.sub} ${x.fam} ${x.c} ${x.notes}`.toLowerCase().includes(q));
   const to = DB.teorfs.filter(x => `${x.lid} ${x.fam} ${x.sub} ${x.gn} ${x.ft} ${x.dom} ${x.c}`.toLowerCase().includes(q));
   const lo = DB.loci.filter(x => `${x.id} ${x.c} ${x.fam} ${x.sub} ${x.gn} ${x.gc}`.toLowerCase().includes(q));
   const tr = DB.traits.filter(x => `${x.tid} ${x.sub} ${x.fam} ${x.c} ${x.tgw} ${x.tqtl}`.toLowerCase().includes(q));
@@ -186,11 +192,13 @@ function runGlobalSearch() {
       <button class="btn btn-sm" onclick="document.getElementById('global-results').style.display='none'">Clear</button>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="btn btn-sm" onclick="switchTab('noncoding');switchRegSub('transcripts');document.getElementById('reg-q').value='${esc(q)}';renderRegSub()">Non-Coding Transcripts (${ncg.length.toLocaleString()})</button>
+      <button class="btn btn-sm" onclick="switchTab('noncoding');switchRegSub('epigenome');document.getElementById('reg-q').value='${esc(q)}';renderRegSub()">Epigenome / 5mC / FIRE (${epi.length.toLocaleString()})</button>
       <button class="btn btn-sm" onclick="document.getElementById('nc-q').value='${esc(q)}';switchTab('ncorfs')">Dark ORFs (${nc.length.toLocaleString()})</button>
-      <button class="btn btn-sm" onclick="switchTab('transposons');switchTeSub('teorfs');document.getElementById('te-q').value='${esc(q)}';renderTeSub()">TE ORFs (${to.length.toLocaleString()})</button>
       <button class="btn btn-sm" onclick="switchTab('transposons');switchTeSub('loci');document.getElementById('te-q').value='${esc(q)}';renderTeSub()">TE Loci (${lo.length.toLocaleString()})</button>
+      <button class="btn btn-sm" onclick="switchTab('transposons');switchTeSub('teorfs');document.getElementById('te-q').value='${esc(q)}';renderTeSub()">TE ORFs (${to.length.toLocaleString()})</button>
       <button class="btn btn-sm" onclick="switchTab('transposons');switchTeSub('traits');document.getElementById('te-q').value='${esc(q)}';renderTeSub()">Polymorphic Traits (${tr.length.toLocaleString()})</button>
-      <button class="btn btn-sm" onclick="switchTab('transposons');switchTeSub('gwas');document.getElementById('te-q').value='${esc(q)}';renderTeSub()">GWAS &amp; QTL (${gw.length.toLocaleString()})</button>
+      <button class="btn btn-sm" onclick="switchTab('noncoding');switchRegSub('gwas');document.getElementById('reg-q').value='${esc(q)}';renderRegSub()">GWAS &amp; QTL (${gw.length.toLocaleString()})</button>
     </div>
     ${nc.length ? `<div class="table-wrap"><table><thead><tr><th>Gene</th><th>Class</th><th>ORF</th><th class="num">Length</th><th class="num">Global %</th><th>Context</th></tr></thead><tbody>
       ${nc.slice(0, 6).map(x => `<tr class="row-click" onclick='openNcorfById("${esc(x.id)}")'><td class="mono"><strong>${esc(x.sym)}</strong></td><td>${esc(lbl(x.cls))}</td><td class="mono">${esc(x.id)}</td><td class="num">${x.aa} aa</td><td class="num">${num(x.intact)}%</td><td>${esc(x.cancer || '—')}</td></tr>`).join('')}
@@ -199,7 +207,133 @@ function runGlobalSearch() {
 }
 document.getElementById('global-q').addEventListener('keydown', e => { if (e.key === 'Enter') runGlobalSearch(); });
 
-// TAB 2: ALL DARK ORFS (7,391)
+// TAB 2: NON-CODING & REGULATORY (TRANSCRIPTS, EPIGENOME, SOLO-LTRs, GWAS/QTL)
+function switchRegSub(sub) {
+  activeRegSub = sub;
+  regPage = 1;
+  document.querySelectorAll('#reg-subnav button').forEach(b => b.classList.toggle('active', b.dataset.rsub === sub));
+  buildRegControls();
+  renderRegSub();
+}
+
+function buildRegControls() {
+  const box = document.getElementById('reg-controls');
+  if (!box) return;
+  if (activeRegSub === 'transcripts') {
+    box.innerHTML = `
+      <input id="reg-q" type="text" placeholder="Filter gene, ENSG, biotype, cancer..." oninput="regPage=1;renderRegSub()" style="min-width:230px;" />
+      <select id="reg-bt" onchange="regPage=1;renderRegSub()">
+        <option value="">All non-coding biotypes</option>
+        <option value="lincRNA">lincRNA (132)</option>
+        <option value="antisense">Antisense RNA (200)</option>
+        <option value="TEC">To be experimentally confirmed (66)</option>
+        <option value="sense_intronic">Sense intronic (37)</option>
+        <option value="processed_pseudogene">Processed pseudogene (1,355)</option>
+        <option value="unprocessed_pseudogene">Unprocessed pseudogene (122)</option>
+        <option value="transcribed_processed_pseudogene">Transcribed processed pseudogene (38)</option>
+      </select>
+      <label><input id="reg-noribo" type="checkbox" onchange="regPage=1;renderRegSub()" /> Strictly non-coding (no Ribo-seq)</label>`;
+  } else if (activeRegSub === 'epigenome') {
+    box.innerHTML = `
+      <input id="reg-q" type="text" placeholder="Filter locus, subfamily, gene..." oninput="regPage=1;renderRegSub()" style="min-width:230px;" />
+      <select id="reg-mod" onchange="regPage=1;renderRegSub()">
+        <option value="">All assays (76)</option>
+        <option value="PacBio_5mC_Screen">PacBio 5mC methylation (28)</option>
+        <option value="Kinnex_LongRead_RNA">Kinnex long-read RNA (26)</option>
+        <option value="PacBio_5mC_127SoloLTR">Solo-LTR 5mC methylation (11)</option>
+        <option value="HiC_TAD_Insulation">Hi-C TAD insulation (7)</option>
+        <option value="FiberSeq_FIRE">Fiber-seq FIRE chromatin (4)</option>
+      </select>`;
+  } else {
+    box.innerHTML = `<input id="reg-q" type="text" placeholder="Filter records..." oninput="regPage=1;renderRegSub()" style="min-width:260px;" />`;
+  }
+}
+
+function renderRegSub() {
+  const q = (document.getElementById('reg-q')?.value || '').trim().toLowerCase();
+  const thead = document.querySelector('#reg-table thead');
+  const tbody = document.querySelector('#reg-table tbody');
+  let arr = [], cols = [], buildRow = null;
+
+  if (activeRegSub === 'transcripts') {
+    const bt = document.getElementById('reg-bt')?.value || '';
+    const noRibo = document.getElementById('reg-noribo')?.checked;
+    arr = DB.noncoding.filter(x => {
+      if (bt && x.bt !== bt) return false;
+      if (noRibo && x.ribo) return false;
+      if (q && !`${x.sym} ${x.ensg} ${x.bt} ${x.c} ${x.top}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    cols = [['Transcript',''], ['Biotype',''], ['Coordinates (hg38)',''], ['Coding Status',''], ['Healthy Ceiling (GTEx)','num'], ['Top Cancer Expression','']];
+    buildRow = x => {
+      const tr = document.createElement('tr');
+      tr.className = 'row-click';
+      tr.innerHTML = `<td><strong>${esc(x.sym)}</strong><span class="subtext mono">${esc(x.ensg)}</span></td>
+        <td>${esc(lbl(x.bt))}</td>
+        <td class="mono">${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()}</td>
+        <td>${x.ribo ? 'Has Ribo-seq ORF' : 'Non-coding (no Ribo-seq)'}</td>
+        <td class="num">${num(x.gtex, 2)} TPM</td>
+        <td style="max-width:240px;color:var(--muted);font-size:12.5px;">${esc(x.top || `${x.bc} ${x.bpct}%`)}</td>`;
+      tr.onclick = () => openSheet(x.sym, `${lbl(x.bt)} · ${x.ensg}`, `
+        <dl class="meta-list">
+          <dt>Coordinates</dt><dd>${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()} (${esc(x.st)}, ${x.bp.toLocaleString()} bp)</dd>
+          <dt>Coding status</dt><dd>${x.ribo ? 'Overlaps GENCODE Ribo-seq ORF' : 'Strictly non-coding (no Ribo-seq ORF)'}</dd>
+          <dt>GTEx max somatic</dt><dd>${num(x.gtex, 3)} TPM (${esc(x.gtis || '—')})</dd>
+          <dt>GTEx testis</dt><dd>${num(x.tes, 3)} TPM</dd>
+          <dt>TCGA normal p90</dt><dd>${num(x.tnorm, 3)} RPKM</dd>
+          <dt>Top cancers</dt><dd>${esc(x.top || '—')}</dd>
+        </dl>
+        <a class="btn btn-sm" href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${x.c}:${Math.max(1,x.s-500)}-${x.e+500}" target="_blank" rel="noopener">Open in UCSC Genome Browser (hg38) &nearr;</a>
+      `);
+      return tr;
+    };
+  } else if (activeRegSub === 'epigenome') {
+    const mod = document.getElementById('reg-mod')?.value || '';
+    arr = DB.epigenome.filter(x => {
+      if (mod && x.mod !== mod) return false;
+      if (q && !`${x.mod} ${x.tid} ${x.fam} ${x.sub} ${x.c} ${x.notes}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    cols = [['Assay / Modality',''], ['TE Trait',''], ['Subfamily',''], ['Global AF','num'], ['Effect','num'], ['FDR q-val & Notes','']];
+    buildRow = x => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${esc(lbl(x.mod))}</strong></td>
+        <td class="mono" style="max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(x.tid)}">${esc(x.tid)}</td>
+        <td class="mono">${esc(x.sub)}<span class="subtext">${esc(x.c)}:${x.pos.toLocaleString()}</span></td>
+        <td class="num">${num(x.af, 3)}</td>
+        <td class="num">${num(x.eff, 3)}</td>
+        <td style="font-size:12.5px;color:var(--muted);">q=${esc(x.q)} · ${esc(x.notes)}</td>`;
+      return tr;
+    };
+  } else if (activeRegSub === 'sololtr') {
+    arr = DB.sololtr.filter(x => !q || `${x.lid} ${x.fam} ${x.sub} ${x.pur} ${x.c} ${x.gwas}`.toLowerCase().includes(q));
+    cols = [['Solo-LTR Locus',''], ['Family / Subfamily',''], ['Classification',''], ['Length','num'], ['AF / Fst','num'], ['5mC Δ & ENCODE cCRE','']];
+    buildRow = x => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="mono"><strong>${esc(x.lid)}</strong></td><td>${esc(x.fam)} / ${esc(x.sub)}</td><td>${esc(lbl(x.pur))}</td><td class="num">${x.bp} bp</td><td class="num">${num(x.af,3)} / ${num(x.fst,3)}</td><td class="mono" style="font-size:12px;">${x.mc5 ?? '—'} · ${esc(x.ccre || '—')}</td>`;
+      return tr;
+    };
+  } else {
+    arr = DB.gwas.filter(x => !q || `${x.tid} ${x.type} ${x.sub} ${x.rsid} ${x.target} ${x.stat}`.toLowerCase().includes(q));
+    cols = [['Evidence',''], ['Trait',''], ['Subfamily',''], ['Tag SNP (r²)',''], ['Target Gene / Phenotype',''], ['Detail','']];
+    buildRow = x => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${esc(lbl(x.type))}</td><td class="mono" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(x.tid)}">${esc(x.tid)}</td><td class="mono">${esc(x.sub)}</td><td class="mono">${esc(x.rsid)} (${num(x.r2,2)})</td><td><strong>${esc(x.target)}</strong></td><td class="mono">${esc(x.stat)}</td>`;
+      return tr;
+    };
+  }
+
+  document.getElementById('reg-count').textContent = `${arr.length.toLocaleString()} records`;
+  thead.innerHTML = `<tr>${cols.map(([c, cl]) => `<th class="${cl}">${c}</th>`).join('')}</tr>`;
+  const totalPages = Math.max(1, Math.ceil(arr.length / PAGE_SIZE));
+  regPage = Math.min(regPage, totalPages);
+  const slice = arr.slice((regPage - 1) * PAGE_SIZE, regPage * PAGE_SIZE);
+  tbody.innerHTML = '';
+  slice.forEach(x => tbody.appendChild(buildRow(x)));
+  renderPager('reg-pager', regPage, totalPages, arr.length, p => { regPage = p; renderRegSub(); });
+}
+
+// TAB 3: ALL DARK ORFS (7,391)
 function renderNcorfs() {
   const q = document.getElementById('nc-q').value.trim().toLowerCase();
   const track = document.getElementById('nc-track').value;
@@ -307,7 +441,7 @@ function exportFilteredNcorfsFasta() {
 function switchTeSub(sub) {
   activeTeSub = sub;
   tePage = 1;
-  document.querySelectorAll('.subnav button').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  document.querySelectorAll('#tab-transposons .subnav button').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
   buildTeControls();
   renderTeSub();
 }

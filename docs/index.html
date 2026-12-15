@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=1.2" />
+  <link rel="stylesheet" href="css/style.css?v=1.3" />
 </head>
 <body>
   <header class="site-header">
@@ -15,13 +15,14 @@
       <a class="wordmark" href="#search" onclick="switchTab('search')">
         <!-- Drop custom logo here: <img src="img/logo.svg" height="24" alt="" /> -->
         <span>PanDarkDB</span>
-        <span class="wordmark-tag">v1.1 · GRCh38</span>
+        <span class="wordmark-tag">v1.2 · GRCh38</span>
       </a>
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-tab="search">Search</button>
+        <button class="nav-btn" data-tab="noncoding">Non-Coding &amp; Regulatory</button>
         <button class="nav-btn" data-tab="ncorfs">Dark ORFs</button>
-        <button class="nav-btn" data-tab="transposons">Transposons</button>
-        <button class="nav-btn" data-tab="data">FASTA &amp; Downloads</button>
+        <button class="nav-btn" data-tab="transposons">Transposons &amp; SVs</button>
+        <button class="nav-btn" data-tab="data">Downloads</button>
         <span class="nav-sep"></span>
         <a class="nav-ext" href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi &nearr;</a>
       </nav>
@@ -36,7 +37,7 @@
       <div class="home-search">
         <h1>PanDarkDB</h1>
         <p>
-          Population genetic and structural variation across all 7,264 GENCODE Phase-I Ribo-seq ORFs, HPRC non-reference ORFs, and 16,013 Pfam-verified transposable element ORFs across up to 754 phased HPRC haplotypes (377 donors).
+          Population genetic, structural, and regulatory variation across the non-coding and coding human dark genome — covering non-coding transcripts, epigenomic &amp; solo-LTR elements, transposable element SVs, and all 7,264 GENCODE Phase-I Ribo-seq ORFs across up to 754 phased HPRC haplotypes.
         </p>
         <div class="search-row">
           <input id="global-q" type="text" placeholder="Gene, ORF, TE family, locus, chromosome, or rsID (e.g., RP4-718J7.4, c1norep1, L1HS, HML2)" />
@@ -100,7 +101,26 @@
       </div>
     </section>
 
-    <!-- TAB 2: DARK ORFS (ALL 7,264 GENCODE + AIM A + NUORFDB + RT) -->
+    <!-- TAB 2: NON-CODING & REGULATORY -->
+    <section id="tab-noncoding" class="tab-panel">
+      <div class="sec-head">
+        <h2>Non-Coding Transcripts, Solo-LTRs &amp; Epigenomic Regulation</h2>
+        <span class="sec-note" id="reg-count"></span>
+      </div>
+      <div class="subnav" id="reg-subnav">
+        <button class="active" data-rsub="transcripts" onclick="switchRegSub('transcripts')">Non-Coding Transcripts (1,992)</button>
+        <button data-rsub="epigenome" onclick="switchRegSub('epigenome')">Epigenome &amp; Chromatin (76)</button>
+        <button data-rsub="sololtr" onclick="switchRegSub('sololtr')">Polymorphic Solo-LTRs (217)</button>
+        <button data-rsub="gwas" onclick="switchRegSub('gwas')">GWAS &amp; eQTL / sQTL (441)</button>
+      </div>
+      <div class="controls" id="reg-controls"></div>
+      <div class="table-wrap">
+        <table id="reg-table"><thead></thead><tbody></tbody></table>
+      </div>
+      <div class="pager" id="reg-pager"></div>
+    </section>
+
+    <!-- TAB 3: DARK ORFS (ALL 7,264 GENCODE + AIM A + NUORFDB + RT) -->
     <section id="tab-ncorfs" class="tab-panel">
       <div class="sec-head">
         <h2>All Non-Canonical &amp; Non-Reference ORFs (462 HPRC R2 Haplotypes)</h2>
@@ -192,6 +212,8 @@
             <table>
               <thead><tr><th>Table</th><th class="num">Rows</th><th>File</th></tr></thead>
               <tbody>
+                <tr><td>Non-coding dark-genome transcripts</td><td class="num">1,992</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a></td></tr>
+                <tr><td>Epigenome, 5mC, FIRE, Hi-C &amp; Kinnex</td><td class="num">76</td><td><a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
                 <tr><td>All GENCODE Ribo-seq + non-ref ORFs</td><td class="num">7,391</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
                 <tr><td>All Pfam-verified TE ATG-ORFs</td><td class="num">16,013</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
                 <tr><td>Master TE &amp; retroelement loci</td><td class="num">9,988</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a></td></tr>
@@ -237,10 +259,10 @@ curl "http://127.0.0.1:8010/api/traits?min_fst=0.25&amp;tag_tier=UNTAGGED"</div>
   </aside>
 
   <footer class="site-footer">
-    <span>PanDarkDB v1.1 · Coffin Lab, Tufts University · MIT / CC-BY 4.0</span>
+    <span>PanDarkDB v1.2 · Coffin Lab, Tufts University · MIT / CC-BY 4.0</span>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=1.2"></script>
+  <script src="js/app.js?v=1.3"></script>
 </body>
 </html>

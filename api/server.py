@@ -112,6 +112,34 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             params.append(limit)
             return self._send_json({"results": query_db(sql, params)})
 
+        if u.path == "/api/noncoding":
+            bt = qs.get("biotype", [""])[0]
+            sql = "SELECT * FROM noncoding_genes WHERE 1=1"
+            params = []
+            if bt:
+                sql += " AND biotype = ?"
+                params.append(bt)
+            if q:
+                sql += " AND (sym LIKE ? OR ensg LIKE ? OR top_cancers LIKE ?)"
+                params.extend([f"%{q}%"] * 3)
+            sql += " ORDER BY best_pct DESC LIMIT ?"
+            params.append(limit)
+            return self._send_json({"results": query_db(sql, params)})
+
+        if u.path == "/api/epigenome":
+            mod = qs.get("modality", [""])[0]
+            sql = "SELECT * FROM epigenome WHERE 1=1"
+            params = []
+            if mod:
+                sql += " AND modality = ?"
+                params.append(mod)
+            if q:
+                sql += " AND (trait_id LIKE ? OR subfamily LIKE ? OR notes LIKE ?)"
+                params.extend([f"%{q}%"] * 3)
+            sql += " LIMIT ?"
+            params.append(limit)
+            return self._send_json({"results": query_db(sql, params)})
+
         if u.path == "/api/fasta":
             fasta_path = os.path.join(DATA_DIR, "pandark_hprc_proteomics.fasta")
             body = open(fasta_path, "rb").read()
