@@ -2406,10 +2406,12 @@ function renderLocalLocusTrackInto() {
   const curItem = (r.start > 0) ? r : { ...r, chrom: trackChrom, start: LOCUS_VIEW.origCenter, end: LOCUS_VIEW.origCenter };
   const isNonrefPoint = curItem.varTier === 'nonref' && ((curItem.end || curItem.start) - curItem.start) <= 10;
   const curSuffix = isNonrefPoint
-    ? ' · non-ref insertion site in GRCh38'
-    : (curItem.varTier === 'nonref' ? ' · non-ref ORF at GRCh38 host locus' : '') + (curItem.exons && curItem.exons.length > 1 ? ` · ${curItem.exons.length} exons` : '');
-  const curLabel = `${trimText(curItem.name, 26)}${curSuffix}`;
-  const curX = Math.max(20, Math.min(320, xOf(Math.max(winStart, curItem.start))));
+    ? ' · non-ref insertion (GRCh38)'
+    : (curItem.varTier === 'nonref' ? ' · non-ref ORF (GRCh38 locus)' : '') + (curItem.exons && curItem.exons.length > 1 ? ` · ${curItem.exons.length} exons` : '');
+  const curLabel = `${trimText(curItem.name, 22)}${curSuffix}`;
+  const estLblW = curLabel.length * 5.2;
+  const rawX = xOf(Math.max(winStart, curItem.start));
+  const curX = Math.max(20, Math.min(520 - estLblW, rawX));
   const curModel = drawGeneModelSvg(curItem, topY, xOf, winStart, winEnd, '#184e8a', 10, true);
   const curSvg = `<g>
     <title>${esc(curItem.name)} · ${esc(trackChrom)}:${curItem.start.toLocaleString()}-${(curItem.end || curItem.start).toLocaleString()} (current locus)</title>
