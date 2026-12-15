@@ -2060,7 +2060,7 @@ function renderHml2SchematicSvg(x, pt) {
   const n = rt.n;
   const pct = c => Math.round((c / n) * 100);
   const fillOf = p => p >= 75 ? '#1e3a5f' : (p >= 20 ? '#b45309' : (p > 0 ? '#78716c' : '#e7e5e0'));
-  const txtOf = p => p >= 20 ? '#ffffff' : '#57534e';
+  const txtOf = p => p > 0 ? '#ffffff' : '#57534e';
   const pGag = pct(rt.gag), pPro = pct(rt.gag_pro), pPol = pct(rt.gag_pro_pol);
   const pEnv = pt === 'Type 1' ? pct(rt.gag_pro_pol_env) : pct(rt.env);
   const envLbl = pt === 'Type 1' ? `Δ292 Env ${pEnv}%` : `Env ${pEnv}%`;
