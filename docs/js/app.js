@@ -1,4 +1,4 @@
-// PanDarkDB — Human Pangenome Variation of Dark-Genome & Transposon Elements
+// PanDarkDB — Human Dark-Genome Pangenome Variation Atlas
 const DB = {
   unified: [], fasta: [], donors: [], gwasAll: [], hapDiv: null,
   cytobands: [], cytoByName: {},
@@ -678,6 +678,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     let displayName = x.id;
     if (x.loc && firstAlias) displayName = `HML-2 ${canonicalShort} · ${firstAlias}`;
     else if (x.loc) displayName = `HML-2 ${canonicalShort}`;
+    else if (x.et === 'HML2_SOLO_LTR' && x.s > 0) displayName = `HML-2 Solo-LTR · ${band || x.c} (${(x.s / 1e6).toFixed(2)} Mb)`;
 
     let typeSub = x.frag ? 'Proviral fragment' : cleanClassLabel(x.et);
     if (x.pt === 'Type 1') typeSub = isArray ? 'Type 1 · Np9 · Array' : (x.frag ? 'Type 1 fragment · Np9' : 'Type 1 · Np9');
@@ -1318,10 +1319,10 @@ async function init() {
       fetchJsonMaybeGz('data/te_loci.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/te_orfs_16013.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/poly_traits.json.gz?v=4.2'),
-      fetchJsonMaybeGz('data/sololtr_217.json'),
+      fetchJsonMaybeGz('data/sololtr_217.json?v=4.6'),
       fetchJsonMaybeGz('data/epigenome_76.json'),
       fetchJsonMaybeGz('data/gwas_qtl_441.json'),
-      fetchJsonMaybeGz('data/hml2_322.json?v=4.4'),
+      fetchJsonMaybeGz('data/hml2_322.json?v=4.6'),
       fetchJsonMaybeGz('data/line1_catalog.json.gz'),
       fetchJsonMaybeGz('data/donors_377.json'),
       fetchJsonMaybeGz('data/fasta_catalog.json'),
@@ -1329,7 +1330,7 @@ async function init() {
       fetchJsonMaybeGz('data/mirnas_1918.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?v=4.4'),
       fetchJsonMaybeGz('data/pseudogenes_te.json.gz?v=4.4'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.5'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?v=4.6'),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -1478,31 +1479,64 @@ function renderRecordRows(tbodyId, rows) {
 // =====================================================================
 // AUTOSUGGEST (GNOMAD-STYLE OMNI-SEARCH) + SIDE-BY-SIDE COMPARE
 // =====================================================================
+let suggestActiveIdx = -1;
+
 function buildSuggestIndex() {
   const items = [];
+  DB.subfamSummary.slice(0, 120).forEach(s => {
+    items.push({
+      label: s.sub,
+      meta: `TE Subfamily · ${s.total.toLocaleString()} loci · ${s.cls}`,
+      key: `${s.sub} ${s.cls}`.toLowerCase(),
+      action: 'subfam', val: s.sub, prio: 0, chromOrd: 0, startPos: 0,
+    });
+  });
   DB.unified.forEach(r => {
+    const cOrd = chromNum(r.chrom);
+    const sPos = r.start || 0;
     if (r.kind === 'hml2') {
-      items.push({ label: r.name, meta: `HERV-K HML-2 · ${r.band || r.chrom}`, key: `${r.name} ${r.raw.loc || ''} ${r.raw.alias || ''} ${r.band || ''}`.toLowerCase(), action: 'uid', val: r.uid, prio: 0 });
+      const isCanon = Boolean(r.raw?.loc);
+      const posMb = sPos > 0 ? `${r.chrom}:${(sPos / 1e6).toFixed(2)} Mb` : (r.chrom || '');
+      items.push({
+        label: r.name,
+        meta: `${isCanon ? (r.hml2Type || 'HML-2 provirus') : 'HML-2 solo-LTR / site'} · ${posMb}`,
+        key: `${r.name} ${r.raw.id || ''} ${r.raw.loc || ''} ${r.raw.alias || ''} ${r.band || ''}`.toLowerCase(),
+        action: 'uid', val: r.uid, prio: isCanon ? 1 : 2, chromOrd: cOrd, startPos: sPos,
+      });
     } else if (r.kind === 'mirna') {
-      items.push({ label: r.name, meta: `miRNA · ${r.band || r.chrom}${r.raw.te_sub ? ' · ' + r.raw.te_sub.split(',')[0] : ''}`, key: `${r.name} ${r.name.replace(/^hsa-/,'')}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+      items.push({ label: r.name, meta: `miRNA · ${r.band || r.chrom}${r.raw.te_sub ? ' · ' + r.raw.te_sub.split(',')[0] : ''}`, key: `${r.name} ${r.name.replace(/^hsa-/, '')}`.toLowerCase(), action: 'uid', val: r.uid, prio: 3, chromOrd: cOrd, startPos: sPos });
     } else if (r.kind === 'lncrna' && !/^(ENSG|AC0|AC1|AL0|AL1|AL3|AL5|AP0)/.test(r.name)) {
-      items.push({ label: r.name, meta: `lncRNA · ${r.raw.te_pct || 0}% TE exon · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+      items.push({ label: r.name, meta: `lncRNA · ${r.raw.te_pct || 0}% TE exon · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 3, chromOrd: cOrd, startPos: sPos });
     } else if (r.kind === 'pseudogene' && (r.raw.tr || !/^(ENSG|AC0|AC1|AL0|AL1|AL3|AL5|AP0)/.test(r.name))) {
-      items.push({ label: r.name, meta: `${r.typeLabel} · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+      items.push({ label: r.name, meta: `${r.typeLabel} · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg}`.toLowerCase(), action: 'uid', val: r.uid, prio: 3, chromOrd: cOrd, startPos: sPos });
     } else if (r.kind === 'ncorf' && r.raw.cancer) {
-      items.push({ label: r.name, meta: `${r.typeLabel} · ${r.raw.aa} aa · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg || ''}`.toLowerCase(), action: 'uid', val: r.uid, prio: 1 });
+      items.push({ label: r.name, meta: `${r.typeLabel} · ${r.raw.aa} aa · ${r.band || r.chrom}`, key: `${r.name} ${r.ensg || ''}`.toLowerCase(), action: 'uid', val: r.uid, prio: 3, chromOrd: cOrd, startPos: sPos });
     }
   });
-  DB.subfamSummary.slice(0, 120).forEach(s => {
-    items.push({ label: s.sub, meta: `TE Subfamily · ${s.total.toLocaleString()} loci · ${s.cls}`, key: s.sub.toLowerCase(), action: 'subfam', val: s.sub, prio: 2 });
-  });
   DB.tfSummary.slice(0, 150).forEach(t => {
-    items.push({ label: t.tf, meta: `Bound TF · ${t.total.toLocaleString()} dark elements`, key: t.tf.toLowerCase(), action: 'tf', val: t.tf, prio: 2 });
+    items.push({ label: t.tf, meta: `Bound TF · ${t.total.toLocaleString()} dark elements`, key: t.tf.toLowerCase(), action: 'tf', val: t.tf, prio: 4, chromOrd: 99, startPos: 0 });
   });
   Object.keys(DB.cytoByName).forEach(b => {
-    items.push({ label: b, meta: `Cytoband · ${DB.cytoByName[b][0]}`, key: b, action: 'query', val: b, prio: 3 });
+    const cb = DB.cytoByName[b];
+    items.push({ label: b, meta: `Cytoband · ${cb[0]}`, key: b, action: 'query', val: b, prio: 5, chromOrd: chromNum(cb[0]), startPos: cb[1] || 0 });
   });
   DB.suggestItems = items;
+}
+
+function sortSuggestItems(arr, q) {
+  const ql = q.toLowerCase();
+  return arr.sort((a, b) => {
+    const aEx = a.label.toLowerCase() === ql ? 0 : 1;
+    const bEx = b.label.toLowerCase() === ql ? 0 : 1;
+    if (aEx !== bEx) return aEx - bEx;
+    if (a.prio !== b.prio) return a.prio - b.prio;
+    // Genomic chromosome order for HML-2 loci (prio 1 & 2) and cytobands (prio 5); alphabetical for genes & TFs
+    if (a.prio === 1 || a.prio === 2 || a.prio === 5) {
+      if (a.chromOrd !== b.chromOrd) return a.chromOrd - b.chromOrd;
+      if (a.startPos !== b.startPos) return a.startPos - b.startPos;
+    }
+    return a.label.localeCompare(b.label);
+  });
 }
 
 function updateSuggest() {
@@ -1510,34 +1544,76 @@ function updateSuggest() {
   const menu = document.getElementById('search-suggest');
   if (!inp || !menu) return;
   const q = inp.value.trim().toLowerCase();
+  suggestActiveIdx = -1;
   if (q.length < 2 || q.startsWith('chr')) { menu.style.display = 'none'; return; }
   const prefix = [];
   const substr = [];
   for (let i = 0; i < DB.suggestItems.length; i++) {
     const it = DB.suggestItems[i];
-    if (it.key.startsWith(q) || it.label.toLowerCase().startsWith(q)) prefix.push(it);
+    if (it.label.toLowerCase().startsWith(q) || it.key.startsWith(q)) prefix.push(it);
     else if (it.key.includes(q)) substr.push(it);
-    if (prefix.length >= 24 && substr.length >= 16) break;
   }
-  prefix.sort((a, b) => a.prio - b.prio || a.label.length - b.label.length);
-  substr.sort((a, b) => a.prio - b.prio || a.label.length - b.label.length);
-  const picks = [];
+  sortSuggestItems(prefix, q);
+  sortSuggestItems(substr, q);
+
+  const allPicks = [];
   const seen = new Set();
   for (const it of prefix.concat(substr)) {
-    const k = `${it.action}:${it.label}`;
-    if (!seen.has(k)) { seen.add(k); picks.push(it); }
-    if (picks.length >= 8) break;
+    const k = `${it.action}:${it.val}`;
+    if (!seen.has(k)) { seen.add(k); allPicks.push(it); }
   }
-  if (!picks.length) { menu.style.display = 'none'; return; }
-  menu.innerHTML = picks.map((it, idx) =>
-    `<button type="button" class="suggest-item" onmousedown="event.preventDefault();pickSuggest(${idx})"><span class="mono"><strong>${esc(it.label)}</strong></span><span class="suggest-meta">${esc(it.meta)}</span></button>`
+  if (!allPicks.length) { menu.style.display = 'none'; return; }
+
+  const MAX_SHOW = 60;
+  const picks = allPicks.slice(0, MAX_SHOW);
+  const hasGenomic = picks.some(p => p.prio === 1 || p.prio === 2 || p.prio === 5);
+  const orderNote = hasGenomic ? 'chromosome order' : 'alphabetical';
+  const headHtml = `<div class="suggest-head"><span>Showing ${picks.length} of ${allPicks.length.toLocaleString()} matches (${orderNote})</span><span>Scroll or press Enter for all</span></div>`;
+  menu.innerHTML = headHtml + picks.map((it, idx) =>
+    `<button type="button" class="suggest-item" data-sidx="${idx}" onmousedown="event.preventDefault();pickSuggest(${idx})"><span class="mono"><strong>${esc(it.label)}</strong></span><span class="suggest-meta">${esc(it.meta)}</span></button>`
   ).join('');
   menu._picks = picks;
+  menu.scrollTop = 0;
   menu.style.display = 'block';
+}
+
+function handleSearchKeydown(event) {
+  const menu = document.getElementById('search-suggest');
+  const isOpen = menu && menu.style.display === 'block' && menu._picks && menu._picks.length;
+  if (event.key === 'ArrowDown' && isOpen) {
+    event.preventDefault();
+    suggestActiveIdx = Math.min(menu._picks.length - 1, suggestActiveIdx + 1);
+    highlightSuggestItem();
+  } else if (event.key === 'ArrowUp' && isOpen) {
+    event.preventDefault();
+    suggestActiveIdx = Math.max(-1, suggestActiveIdx - 1);
+    highlightSuggestItem();
+  } else if (event.key === 'Escape') {
+    hideSuggest();
+  } else if (event.key === 'Enter') {
+    if (isOpen && suggestActiveIdx >= 0) {
+      event.preventDefault();
+      pickSuggest(suggestActiveIdx);
+    } else {
+      hideSuggest();
+      runHeaderSearch();
+    }
+  }
+}
+
+function highlightSuggestItem() {
+  const menu = document.getElementById('search-suggest');
+  if (!menu) return;
+  menu.querySelectorAll('.suggest-item').forEach(btn => {
+    const active = Number(btn.dataset.sidx) === suggestActiveIdx;
+    btn.classList.toggle('active', active);
+    if (active) btn.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 function hideSuggest() {
   const menu = document.getElementById('search-suggest');
+  suggestActiveIdx = -1;
   if (menu) menu.style.display = 'none';
 }
 
@@ -2590,7 +2666,7 @@ function exportOrfFaa(arr, filenameBase) {
 function exportUnifiedBed9(arr, filenameBase) {
   const withCoords = arr.filter(r => r.chrom && r.chrom.startsWith('chr') && r.start > 0);
   if (!withCoords.length) return;
-  const header = `track name="${filenameBase}" description="PanDarkDB dark-genome & transposon loci (hg38)" itemRgb="On"`;
+  const header = `track name="${filenameBase}" description="PanDarkDB dark-genome loci (hg38)" itemRgb="On"`;
   const lines = [header].concat(withCoords.map(r => {
     const s0 = Math.max(0, r.start - 1);
     const e0 = Math.max(r.start, r.end || r.start + 1);
@@ -3558,16 +3634,22 @@ function renderMeiOrSoloSchematicSvg(r) {
   }
   if (r.kind === 'sololtr') {
     const bpDisp = x.bp > 0 ? `${x.bp.toLocaleString()} bp solo-LTR` : `${cleanClassLabel(x.pur || 'polymorphic_ltr')} solo-LTR`;
+    const canZoomLtr = Boolean(x.c && x.c.startsWith('chr') && x.s > 0 && x.e > x.s);
     return `<div class="sheet-sec"><h4>Recombined Solo-LTR architecture</h4>
       <div class="svg-flat"><svg viewBox="0 0 540 66" width="100%" style="display:block;">
         <text x="2" y="13" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(x.sub)} · ${esc(bpDisp)} (5'/3' LTR recombination deleting internal viral genes)</text>
         <rect x="2" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="29" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">5' TSD</text>
-        <rect x="59" y="23" width="212" height="22" rx="1" fill="#0b57a4"/><text x="165" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U3 (Enhancer / Promoter · TFBS)</text>
-        <rect x="274" y="23" width="94" height="22" rx="1" fill="#2c4c76"/><text x="321" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">R (TSS / PolyA)</text>
-        <rect x="371" y="23" width="110" height="22" rx="1" fill="#525252"/><text x="426" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U5</text>
+        <g ${canZoomLtr ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'solo\')"' : ''}>
+          <title>${canZoomLtr ? 'Click to zoom into LTR TFBS & ENCODE cCREs' : 'Solo-LTR'}</title>
+          <rect x="59" y="23" width="212" height="22" rx="1" fill="#0b57a4"/><text x="165" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U3 (Enhancer / Promoter · TFBS)</text>
+          <rect x="274" y="23" width="94" height="22" rx="1" fill="#2c4c76"/><text x="321" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">R (TSS / PolyA)</text>
+          <rect x="371" y="23" width="110" height="22" rx="1" fill="#525252"/><text x="426" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U5</text>
+        </g>
         <rect x="484" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="511" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">3' TSD</text>
         <text x="270" y="59" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Non-coding regulatory element · retains retroviral U3 transcription-factor binding sites</text>
-      </svg></div></div>`;
+      </svg>
+      ${canZoomLtr ? `<div class="link-bar" style="margin-top:6px;"><span class="note-line">Inspect regulatory motifs:</span><button type="button" class="act-link" onclick="zoomLtrTfbs('solo')">Zoom into LTR TFBS &amp; ENCODE cCREs</button></div><div id="ltr-zoom-host" style="display:none;"></div>` : ''}
+      </div></div>`;
   }
   return '';
 }
@@ -4089,6 +4171,202 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
   return `<div class="sheet-sec"><h4>What varies here (allele &amp; state probabilities)</h4><div class="prob-list">${rows.join('')}</div></div>`;
 }
 
+// =====================================================================
+// INTERACTIVE LTR ZOOM VIEWER (U3 / R / U5 + ENCODE cCRE + ChIP-seq + JASPAR)
+// =====================================================================
+const LTR_ZOOM_CACHE = new Map();
+
+function closeLtrZoom() {
+  const host = document.getElementById('ltr-zoom-host');
+  if (host) { host.style.display = 'none'; host.innerHTML = ''; }
+}
+
+async function zoomLtrTfbs(which) {
+  const r = DB.byUid[currentSheetUid];
+  const host = document.getElementById('ltr-zoom-host');
+  if (!r || !host) return;
+  const x = r.raw || {};
+  const chrom = r.chrom;
+  const s = r.start || 0;
+  const e = r.end || 0;
+  if (!chrom || !chrom.startsWith('chr') || !s || e <= s) return;
+
+  const isMinus = (r.strand === '-');
+  const ltrLen = 970;
+  let ls = s, le = e, ltrTitle = 'Solo-LTR';
+  if (which === '5p') {
+    ltrTitle = `5' LTR (${isMinus ? 'minus' : 'plus'} strand)`;
+    if (isMinus) { ls = Math.max(s, e - ltrLen); le = e; }
+    else { ls = s; le = Math.min(e, s + ltrLen); }
+  } else if (which === '3p') {
+    ltrTitle = `3' LTR (${isMinus ? 'minus' : 'plus'} strand)`;
+    if (isMinus) { ls = s; le = Math.min(e, s + ltrLen); }
+    else { ls = Math.max(s, e - ltrLen); le = e; }
+  } else {
+    ltrTitle = `${x.sub || 'LTR'} (${(e - s).toLocaleString()} bp)`;
+  }
+
+  host.style.display = 'block';
+  host.className = 'ltr-zoom-panel';
+  host.innerHTML = `<div class="ltr-zoom-head"><strong>${esc(ltrTitle)} &middot; ${esc(chrom)}:${ls.toLocaleString()}–${le.toLocaleString()}</strong><button type="button" class="act-link" onclick="closeLtrZoom()">Close</button></div><div class="note-line">Loading ENCODE v3 cCREs, ChIP-seq TFBS, and JASPAR 2024 motifs from UCSC hg38...</div>`;
+
+  const cacheKey = `${chrom}:${ls}-${le}`;
+  let data = LTR_ZOOM_CACHE.get(cacheKey);
+  if (!data) {
+    try {
+      const base = 'https://api.genome.ucsc.edu/getData/track?genome=hg38';
+      const q = `;chrom=${chrom};start=${ls};end=${le}`;
+      const [rCcre, rChip, rJasp] = await Promise.all([
+        fetch(`${base};track=encodeCcreCombined${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+        fetch(`${base};track=encRegTfbsClustered${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+        fetch(`${base};track=jaspar2024${q};maxItemsOutput=160`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+      ]);
+      data = {
+        ccres: Array.isArray(rCcre.encodeCcreCombined) ? rCcre.encodeCcreCombined : [],
+        chips: Array.isArray(rChip.encRegTfbsClustered) ? rChip.encRegTfbsClustered : [],
+        jasp: Array.isArray(rJasp.jaspar2024) ? rJasp.jaspar2024 : [],
+      };
+      LTR_ZOOM_CACHE.set(cacheKey, data);
+    } catch (err) {
+      host.innerHTML = `<div class="ltr-zoom-head"><strong>${esc(ltrTitle)}</strong><button type="button" class="act-link" onclick="closeLtrZoom()">Close</button></div><div class="note-line" style="color:var(--warn);">Could not load UCSC LTR tracks: ${esc(err.message)}</div>`;
+      return;
+    }
+  }
+
+  // Map genomic bp -> LTR 5'->3' x-coordinate (16..524, flipping for minus strand so U3 is always on the left!)
+  const span = Math.max(1, le - ls);
+  const toLtrRel = (gs, ge) => {
+    const a = Math.max(ls, Math.min(le, gs));
+    const b = Math.max(ls, Math.min(le, ge));
+    if (isMinus) return [(le - b) / span, (le - a) / span];
+    return [(a - ls) / span, (b - ls) / span];
+  };
+  const xOfFrac = f => 16 + Math.max(0, Math.min(1, f)) * 508;
+
+  // Deduplicate top JASPAR 2024 motifs (score >= 450, keep best per TF family/position)
+  const jaspTop = [];
+  const seenTf = new Set();
+  [...data.jasp].filter(m => (m.score || 0) >= 440).sort((a, b) => (b.score || 0) - (a.score || 0)).forEach(m => {
+    const nm = String(m.TFName || m.name || '').replace(/\(var\.\d+\)/i, '');
+    if (!nm) return;
+    const key = `${nm}:${Math.round((m.chromStart - ls) / 25)}`;
+    if (seenTf.has(key)) return;
+    seenTf.add(key);
+    jaspTop.push({ ...m, cleanName: nm });
+  });
+  const jaspPlot = jaspTop.slice(0, 18);
+
+  const packBars = (items, getRange, getLbl, maxLanes) => {
+    const lanes = [];
+    const out = [];
+    items.forEach(it => {
+      const [f1, f2] = getRange(it);
+      const x1 = xOfFrac(f1);
+      const x2 = Math.max(x1 + 5, xOfFrac(f2));
+      const lbl = getLbl(it);
+      const occEnd = Math.min(524, Math.max(x2, x1 + lbl.length * 4.8 + 8));
+      let li = lanes.findIndex(iv => iv.every(([a, b]) => occEnd + 3 < a || x1 > b + 3));
+      if (li === -1) {
+        if (lanes.length >= maxLanes) return;
+        li = lanes.length;
+        lanes.push([]);
+      }
+      lanes[li].push([x1, occEnd]);
+      out.push({ it, li, x1, x2, lbl });
+    });
+    return { lanes: lanes.length, out };
+  };
+
+  const ccrePack = packBars(data.ccres, c => toLtrRel(c.chromStart, c.chromEnd), c => `${c.encodeLabel || c.ucscLabel || 'cCRE'} (${c.name || ''})`, 2);
+  const chipPack = packBars(data.chips, t => toLtrRel(t.chromStart, t.chromEnd), t => t.name || 'TF', 4);
+  const jaspPack = packBars(jaspPlot, m => toLtrRel(m.chromStart, m.chromEnd), m => m.cleanName, 4);
+
+  let y = 20;
+  let svgParts = [];
+  // LTR U3 / R / U5 reference bar (HML-2 LTR5_Hs proportions: U3 ~75%, R ~9%, U5 ~16%)
+  const u3W = 508 * 0.75, rW = 508 * 0.09, u5W = 508 * 0.16;
+  svgParts.push(`<text x="16" y="13" font-size="9" font-weight="600" fill="#4d4d4d">5' &rarr; 3' LTR orientation (${span.toLocaleString()} bp · ${esc(chrom)}:${ls.toLocaleString()}–${le.toLocaleString()} ${isMinus ? '−' : '+'})</text>`);
+  svgParts.push(`<rect x="16" y="${y}" width="${u3W.toFixed(1)}" height="18" rx="1" fill="#0b57a4"/><text x="${(16 + u3W / 2).toFixed(1)}" y="${y + 12}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#ffffff">U3 (Enhancer / Promoter)</text>`);
+  svgParts.push(`<rect x="${(16 + u3W + 1).toFixed(1)}" y="${y}" width="${(rW - 2).toFixed(1)}" height="18" rx="1" fill="#2c4c76"/><text x="${(16 + u3W + rW / 2).toFixed(1)}" y="${y + 12}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#ffffff">R</text>`);
+  svgParts.push(`<rect x="${(16 + u3W + rW + 1).toFixed(1)}" y="${y}" width="${(u5W - 1).toFixed(1)}" height="18" rx="1" fill="#525252"/><text x="${(16 + u3W + rW + u5W / 2).toFixed(1)}" y="${y + 12}" text-anchor="middle" font-size="8.5" font-weight="600" fill="#ffffff">U5</text>`);
+  y += 28;
+
+  // ENCODE cCREs track
+  svgParts.push(`<text x="16" y="${y}" font-size="8.5" font-weight="700" fill="#9a3412">ENCODE v3 cCREs (${data.ccres.length})</text>`);
+  y += 5;
+  if (ccrePack.out.length) {
+    ccrePack.out.forEach(({ it, li, x1, x2, lbl }) => {
+      const ry = y + li * 16;
+      const col = /PLS/i.test(it.encodeLabel) ? '#c92a2a' : (/CTCF/i.test(it.encodeLabel) ? '#0b7285' : '#d97706');
+      svgParts.push(`<g><title>${esc(it.name)} · ${esc(it.encodeLabel || it.ucscLabel)} · ${esc(chrom)}:${it.chromStart.toLocaleString()}-${it.chromEnd.toLocaleString()}</title>
+        <rect x="${x1.toFixed(1)}" y="${ry}" width="${Math.max(5, x2 - x1).toFixed(1)}" height="10" rx="1" fill="${col}"/>
+        <text x="${Math.min(430, x1 + 2).toFixed(1)}" y="${ry + 8.5}" font-size="7.5" font-weight="600" fill="${(x2 - x1) > 70 ? '#ffffff' : '#1a1a1a'}">${esc(trimText(lbl, 22))}</text>
+      </g>`);
+    });
+    y += Math.max(1, ccrePack.lanes) * 16 + 6;
+  } else {
+    svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">No ENCODE v3 cCRE overlapping this LTR span</text>`);
+    y += 18;
+  }
+
+  // ENCODE ChIP-seq TFBS track
+  svgParts.push(`<text x="16" y="${y}" font-size="8.5" font-weight="700" fill="#1e3a5f">ENCODE ChIP-seq bound TFs (${data.chips.length})</text>`);
+  y += 5;
+  if (chipPack.out.length) {
+    chipPack.out.forEach(({ it, li, x1, x2, lbl }) => {
+      const ry = y + li * 16;
+      svgParts.push(`<g><title>${esc(it.name)} (ENCODE ChIP-seq score ${it.score}) · ${esc(chrom)}:${it.chromStart.toLocaleString()}-${it.chromEnd.toLocaleString()}</title>
+        <rect x="${x1.toFixed(1)}" y="${ry + 2}" width="${Math.max(4, x2 - x1).toFixed(1)}" height="8" rx="1" fill="#1e3a5f"/>
+        <text x="${Math.min(485, x1).toFixed(1)}" y="${ry + 15}" font-size="7.5" font-family="Menlo,Consolas,monospace" fill="#1e3a5f">${esc(lbl)}</text>
+      </g>`);
+    });
+    y += Math.max(1, chipPack.lanes) * 16 + 8;
+  } else {
+    svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">0 uniquely mapped ENCODE ChIP-seq peaks (young LTR5_Hs copies often multi-map in short-read ChIP-seq)</text>`);
+    y += 18;
+  }
+
+  // JASPAR 2024 sequence motifs track
+  svgParts.push(`<text x="16" y="${y}" font-size="8.5" font-weight="700" fill="#1b7340">JASPAR 2024 high-scoring TF motifs (score &ge; 440; top ${jaspPlot.length} of ${jaspTop.length})</text>`);
+  y += 5;
+  if (jaspPack.out.length) {
+    jaspPack.out.forEach(({ it, li, x1, x2, lbl }) => {
+      const ry = y + li * 16;
+      svgParts.push(`<g><title>${esc(it.TFName)} (${esc(it.name)}, score ${it.score}, strand ${it.strand}) · ${esc(chrom)}:${it.chromStart.toLocaleString()}-${it.chromEnd.toLocaleString()}</title>
+        <rect x="${x1.toFixed(1)}" y="${ry + 2}" width="${Math.max(5, x2 - x1).toFixed(1)}" height="7" rx="1" fill="#1b7340"/>
+        <text x="${Math.min(480, x1).toFixed(1)}" y="${ry + 15}" font-size="7.5" font-family="Menlo,Consolas,monospace" fill="#1b5e36">${esc(lbl)}</text>
+      </g>`);
+    });
+    y += Math.max(1, jaspPack.lanes) * 16 + 8;
+  } else {
+    svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">No JASPAR 2024 motifs above score 440 in this span</text>`);
+    y += 18;
+  }
+
+  // bp ruler
+  svgParts.push(`<line x1="16" y1="${y}" x2="524" y2="${y}" stroke="#9aa5b4" stroke-width="1"/>`);
+  [0, 0.25, 0.5, 0.75, 1].forEach(f => {
+    const rx = xOfFrac(f);
+    const anc = f === 0 ? 'start' : (f === 1 ? 'end' : 'middle');
+    svgParts.push(`<text x="${rx.toFixed(1)}" y="${y + 11}" text-anchor="${anc}" font-size="8" font-family="Menlo,Consolas,monospace" fill="#6b6b6b">${Math.round(f * span)} bp</text>`);
+  });
+  const svgH = y + 18;
+
+  const chipNames = [...new Set(data.chips.map(t => t.name))].slice(0, 14);
+  const jaspNames = [...new Set(jaspTop.map(m => m.cleanName))].slice(0, 16);
+  const metaBits = [];
+  if (data.ccres.length) metaBits.push(`<strong>cCREs:</strong> ${data.ccres.map(c => `${esc(c.encodeLabel || c.ucscLabel)} (${esc(c.name)})`).join(', ')}`);
+  if (chipNames.length) metaBits.push(`<strong>ChIP-seq TFs:</strong> ${chipNames.map(esc).join(', ')}`);
+  if (jaspNames.length) metaBits.push(`<strong>Top JASPAR motifs:</strong> ${jaspNames.map(esc).join(', ')}`);
+
+  host.innerHTML = `<div class="ltr-zoom-head">
+      <strong>${esc(ltrTitle)} &middot; TFBS &amp; ENCODE cCRE zoom</strong>
+      <button type="button" class="act-link" onclick="closeLtrZoom()">Close zoom</button>
+    </div>
+    <svg viewBox="0 0 540 ${svgH}" width="100%" style="display:block;">${svgParts.join('')}</svg>
+    ${metaBits.length ? `<div class="note-line" style="margin-top:6px;line-height:1.5;">${metaBits.join(' &middot; ')}</div>` : ''}`;
+}
+
 function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   const rt = x.routes;
   const dis = getHml2DisruptMap(x) || {};
@@ -4099,6 +4377,7 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   const pct = c => n ? Math.round(((c || 0) / n) * 100) : 0;
   const fillOf = p => p >= 75 ? '#0b57a4' : (p >= 20 ? '#945200' : (p > 0 ? '#5c6670' : '#e6e6e6'));
   const txtOf = p => p > 0 ? '#ffffff' : '#525252';
+  const mutedFillOf = p => p >= 75 ? '#5b8cc2' : (p >= 20 ? '#b88b52' : '#d8d8d8');
 
   const pGag = rt ? pct(rt.gag) : Math.round((byFt.gag?.freq || 0) * 100);
   const pPro = rt ? pct(rt.gag_pro) : Math.round((byFt.pro?.freq || 0) * 100);
@@ -4110,29 +4389,42 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   const bp = (x.s > 0 && x.e > x.s) ? (x.e - x.s) : 0;
   const isFrag = Boolean(x.frag || rt?.frag || (bp > 50 && bp < 5500 && !(x.cnv?.prv > 0)));
   const isArray = Boolean(x.et === 'tandem_array' || x.et === 'array_bucket' || (x.cnv && (x.cnv.max_cp >= 3 || x.cnv.mc >= 5)));
+  const canZoomLtr = Boolean(x.c && x.c.startsWith('chr') && x.s > 0 && x.e > x.s);
+  const CANON_LEN = { gag: 666, pro: 334, pol: 956, env: 699, rec: 105, np9: 74 };
 
   const domainState = (gKey, pVal) => {
     const d = dis[gKey];
     if (d) {
       const tot = (d.ok || 0) + (d.stop || 0) + (d.fs || 0) + (d.del || 0) + (d.abs || 0) + (d.start || 0) + (d.ins || 0) + (d.miss || 0);
       if (tot > 0) {
-        if ((d.abs || 0) / tot >= 0.5 && pVal === 0) return { mode: 'abs', tag: 'Deleted' };
-        if ((d.del || 0) / tot >= 0.5 && pVal === 0) return { mode: 'del', tag: d.pos || 'Major del' };
+        const canon = d.canon || CANON_LEN[gKey] || 600;
+        if ((d.abs || 0) / tot >= 0.5 && pVal === 0) return { mode: 'abs', tag: 'Deleted', canon };
+        if ((d.del || 0) / tot >= 0.5 && pVal === 0) {
+          return { mode: 'del', tag: d.pos || 'Major del', dels: d.dels || null, canon };
+        }
         const disN = tot - (d.ok || 0);
         const disPct = Math.round((disN / tot) * 100);
         if (disPct >= 5) {
-          if ((d.del || 0) >= (d.fs || 0) && (d.del || 0) >= (d.stop || 0) && (d.del || 0) > 0) return { mode: 'solid', tag: `${d.pos || 'Del'} (${disPct}%)` };
-          if ((d.fs || 0) >= (d.stop || 0) && (d.fs || 0) > 0) return { mode: 'solid', tag: `${d.pos || 'FS'} (${disPct}%)` };
-          if ((d.stop || 0) > 0) return { mode: 'solid', tag: `${d.pos && !d.pos.startsWith('del') ? d.pos : 'Stop'} (${disPct}%)` };
-          if ((d.ins || 0) > 0) return { mode: 'solid', tag: `Ins (${disPct}%)` };
-          if ((d.start || 0) > 0) return { mode: 'solid', tag: 'Start lost' };
-          if ((d.abs || 0) > 0) return { mode: 'solid', tag: `Del (${disPct}%)` };
+          if ((d.del || 0) >= (d.fs || 0) && (d.del || 0) >= (d.stop || 0) && (d.del || 0) > 0) {
+            return { mode: 'del_part', tag: `${d.pos || 'Del'} (${disPct}%)`, dels: d.dels || null, canon };
+          }
+          if ((d.fs || 0) >= (d.stop || 0) && (d.fs || 0) > 0) {
+            return { mode: 'break', tag: `${d.fs_aa ? 'FS@' + d.fs_aa : (d.pos || 'FS')} (${disPct}%)`, breakAa: d.fs_aa || null, canon };
+          }
+          if ((d.stop || 0) > 0) {
+            // Only draw a positional break if we have a verified GRCh38 stop AA coordinate; otherwise label without misleading notch
+            if (d.stop_aa) return { mode: 'break', tag: `Stop@${d.stop_aa} (${disPct}%)`, breakAa: d.stop_aa, canon };
+            return { mode: 'unloc', tag: `Stop (${disPct}%)`, canon };
+          }
+          if ((d.ins || 0) > 0) return { mode: 'unloc', tag: `Ins (${disPct}%)`, canon };
+          if ((d.start || 0) > 0) return { mode: 'break', tag: 'Start lost', breakAa: 1, canon };
+          if ((d.abs || 0) > 0) return { mode: 'unloc', tag: `Del (${disPct}%)`, canon };
         }
-        return { mode: 'solid', tag: '' };
+        return { mode: 'solid', tag: '', canon };
       }
     }
-    if (isFrag && pVal === 0) return { mode: 'abs', tag: '' };
-    return { mode: 'solid', tag: '' };
+    if (isFrag && pVal === 0) return { mode: 'abs', tag: '', canon: CANON_LEN[gKey] || 600 };
+    return { mode: 'solid', tag: '', canon: CANON_LEN[gKey] || 600 };
   };
 
   const drawBox = (gKey, x0, w, pVal, lbl) => {
@@ -4141,20 +4433,89 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     if (st.mode === 'abs') {
       return `<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fafafa" stroke="#b5b5b5" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" fill="#767676">${esc(lbl)} deleted</text>`;
     }
+
+    // Exact proportional deletion gaps inside the box (e.g. 1q43 Env, Xq28a Gag/Pol)
+    if ((st.mode === 'del' || st.mode === 'del_part') && Array.isArray(st.dels) && st.dels.length) {
+      const canon = st.canon || 600;
+      const merged = [];
+      [...st.dels].sort((a, b) => a[0] - b[0]).forEach(([a, b]) => {
+        const sCl = Math.max(0, Math.min(canon, a - 1));
+        const eCl = Math.max(sCl, Math.min(canon, b));
+        if (merged.length && sCl <= merged[merged.length - 1][1] + 8) {
+          merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], eCl);
+        } else {
+          merged.push([sCl, eCl]);
+        }
+      });
+      // Retained complement segments
+      const retained = [];
+      let cur = 0;
+      merged.forEach(([a, b]) => {
+        if (a > cur + 4) retained.push([cur, a]);
+        cur = Math.max(cur, b);
+      });
+      if (canon - cur > 4) retained.push([cur, canon]);
+
+      let svg = '';
+      // Draw hollow broken gap(s) across the exact deleted AA spans
+      let biggestGap = merged[0];
+      merged.forEach(g => { if ((g[1] - g[0]) > (biggestGap[1] - biggestGap[0])) biggestGap = g; });
+      merged.forEach(([a, b]) => {
+        const gx1 = x0 + (a / canon) * w;
+        const gw = Math.max(5, ((b - a) / canon) * w);
+        svg += `<rect x="${gx1.toFixed(1)}" y="25" width="${gw.toFixed(1)}" height="25" fill="#fff8f8" stroke="#a61c1c" stroke-width="0.9" stroke-dasharray="2.5,2"/>`;
+        svg += `<line x1="${gx1.toFixed(1)}" y1="37.5" x2="${(gx1 + gw).toFixed(1)}" y2="37.5" stroke="#a61c1c" stroke-width="0.9" stroke-dasharray="2,2" opacity="0.7"/>`;
+      });
+      // Draw solid retained segments
+      const retCol = st.mode === 'del' ? '#d4d8dd' : fillOf(pVal);
+      retained.forEach(([a, b]) => {
+        const rx1 = x0 + (a / canon) * w;
+        const rw = Math.max(3, ((b - a) / canon) * w);
+        svg += `<rect x="${rx1.toFixed(1)}" y="25" width="${rw.toFixed(1)}" height="25" rx="0.5" fill="${retCol}" stroke="#767676" stroke-width="0.6"/>`;
+      });
+      const gapMidX = Math.max(x0 + 22, Math.min(x0 + w - 22, x0 + (((biggestGap[0] + biggestGap[1]) / 2) / canon) * w));
+      const delDesc = merged.length === 1 ? `del ${merged[0][0] + 1}–${merged[0][1]}aa` : st.tag;
+      svg += `<text x="${gapMidX.toFixed(1)}" y="18" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(delDesc)}</text>`;
+      svg += `<text x="${cx}" y="41" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(lbl)} ${st.mode === 'del' ? 'trunc.' : pVal + '%'}</text>`;
+      return `<g><title>${esc(lbl)}: ${esc(st.tag)} (breaks at AA ${merged.map(([a, b]) => `${a + 1}-${b}`).join(', ')} of ${canon} aa)</title>${svg}</g>`;
+    }
+
     if (st.mode === 'del') {
-      return `<line x1="${cx}" y1="20" x2="${cx}" y2="24" stroke="#a61c1c" stroke-width="1.5"/><text x="${cx}" y="18" text-anchor="middle" font-size="7.6" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
+      return `<text x="${cx}" y="18" text-anchor="middle" font-size="7.6" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
         <rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff7f7" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" font-weight="600" fill="#8b1a1a">${esc(lbl)} trunc.</text>`;
     }
-    const topMark = st.tag
-      ? `<line x1="${cx}" y1="20" x2="${cx}" y2="24" stroke="#a61c1c" stroke-width="1.5"/><text x="${cx}" y="18" text-anchor="middle" font-size="7.6" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>`
+
+    // Exact localized frameshift or stop break right through the box at proportional AA coordinate!
+    if (st.mode === 'break' && st.breakAa != null) {
+      const frac = Math.max(0.06, Math.min(0.94, st.breakAa / (st.canon || 600)));
+      const bx = x0 + frac * w;
+      const lblX = Math.max(x0 + 22, Math.min(x0 + w - 22, bx));
+      const leftW = Math.max(2, bx - x0 - 1.5);
+      const rightX = bx + 1.5;
+      const rightW = Math.max(2, (x0 + w) - rightX);
+      const colL = fillOf(pVal);
+      const colR = pVal < 50 ? mutedFillOf(pVal) : colL;
+      return `<g><title>${esc(lbl)}: ${esc(st.tag)} (at AA ${st.breakAa} of ${st.canon} aa)</title>
+        <text x="${lblX.toFixed(1)}" y="18" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
+        <rect x="${x0}" y="25" width="${leftW.toFixed(1)}" height="25" rx="1" fill="${colL}"/>
+        <rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}"/>
+        <line x1="${bx.toFixed(1)}" y1="21" x2="${bx.toFixed(1)}" y2="53" stroke="#a61c1c" stroke-width="1.8"/>
+        <text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="600" fill="${txtOf(pVal)}">${esc(lbl)} ${pVal}%</text>
+      </g>`;
+    }
+
+    // Unlocalized stop/disruption (no exact AA index in table): show clean status text above box, NO misleading center notch
+    const topTxt = st.tag
+      ? `<text x="${cx}" y="18" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>`
       : '';
-    return `${topMark}<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="${fillOf(pVal)}"/><text x="${cx}" y="41" text-anchor="middle" font-size="${w > 130 ? '9' : '9.2'}" font-weight="600" fill="${txtOf(pVal)}">${esc(lbl)} ${pVal}%</text>`;
+    return `${topTxt}<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="${fillOf(pVal)}"/><text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="600" fill="${txtOf(pVal)}">${esc(lbl)} ${pVal}%</text>`;
   };
 
-  const envLbl = pt === 'Type 1' ? 'T1 Env (theor.)' : 'Env';
-  const accKey = pt === 'Type 1' ? 'np9' : 'rec';
+  const isT1 = pt === 'Type 1';
+  const envLbl = isT1 ? 'T1 Env (theor.)' : 'Env';
+  const accKey = isT1 ? 'np9' : 'rec';
   const accSt = domainState(accKey, pAcc);
-  const accName = pt === 'Type 1' ? 'Np9' : 'Rec';
+  const accName = isT1 ? 'Np9' : 'Rec';
   const accLbl = accSt.mode === 'abs' ? `${accName} deleted` : `${accName} ${pAcc}% (spliced)`;
   const accCol = pAcc > 0 ? '#0b57a4' : '#767676';
   const ltr5Del = isFrag && bp > 0 && bp < 3500 && domainState('gag', pGag).mode === 'abs';
@@ -4163,24 +4524,42 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     : (isFrag ? `${pt || 'HML-2'} proviral fragment${bp ? ' (' + bp.toLocaleString() + ' bp)' : ''}` : `${pt || 'HML-2'} provirus architecture`);
   const subN = rt ? `${n} ${isFrag ? 'fragment' : 'provirus'} haplotypes` : (x.nh ? `${x.np}/${x.nh} HPRC haplotypes · Pfam ORFs` : 'GRCh38 HML-2 locus');
 
+  // Clean flush geometry: Type 1 inserts Δ292 as a flush 16px deletion gap at the Pol–Env junction (346..362)
+  const polW = isT1 ? 130 : 136;
+  const envX = isT1 ? 364 : 353;
+  const envW = isT1 ? 127 : 138;
+  const d292Svg = isT1
+    ? `<g><title>Type 1 Δ292 deletion at Pol–Env junction (deletes canonical Env ATG/signal peptide and Rec exon 1)</title>
+        <rect x="346" y="25" width="16" height="25" fill="#fff8f8" stroke="#a61c1c" stroke-width="1" stroke-dasharray="2.5,1.5"/>
+        <line x1="348" y1="48" x2="360" y2="27" stroke="#a61c1c" stroke-width="1.1"/>
+        <text x="354" y="64" text-anchor="middle" font-size="8.3" font-weight="600" fill="#a61c1c">Δ292</text>
+      </g>`
+    : '';
+
+  const ltr5Click = (canZoomLtr && !ltr5Del) ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'5p\')"' : '';
+  const ltr3Click = canZoomLtr ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'3p\')"' : '';
+  const ltrBtns = canZoomLtr
+    ? `<div class="link-bar" style="margin-top:6px;"><span class="note-line">Zoom into LTR TFBS &amp; ENCODE cCREs:</span>${!ltr5Del ? '<button type="button" class="act-link" onclick="zoomLtrTfbs(\'5p\')">5\' LTR</button><span class="sep-dot">&middot;</span>' : ''}<button type="button" class="act-link" onclick="zoomLtrTfbs('3p')">3' LTR</button></div><div id="ltr-zoom-host" style="display:none;"></div>`
+    : '';
+
   return `<div class="sheet-sec"><h4>${isFrag ? 'HML-2 proviral fragment architecture &amp; deletions' : 'HML-2 provirus architecture &amp; coding routes'}</h4>
     <div class="svg-flat">
     <svg viewBox="0 0 540 112" width="100%" style="display:block;">
-      <text x="2" y="11" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(headKind)} · intactness &amp; modal disruptions (${esc(subN)})</text>
+      <text x="2" y="11" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(headKind)} · intactness &amp; proportional breaks (${esc(subN)})</text>
       <g transform="translate(0,12)">
-      <rect x="2" y="25" width="44" height="25" rx="1" fill="${ltr5Del ? '#fafafa' : '#e0e0e0'}" stroke="${ltr5Del ? '#b5b5b5' : 'none'}" stroke-dasharray="${ltr5Del ? '3,2' : ''}"/><text x="24" y="41" text-anchor="middle" font-size="8.8" font-weight="600" fill="${ltr5Del ? '#767676' : '#1a1a1a'}">${ltr5Del ? '5\' del' : '5\' LTR'}</text>
+      <g ${ltr5Click}><title>${canZoomLtr && !ltr5Del ? 'Click to zoom into 5\' LTR TFBS & ENCODE cCREs' : '5\' LTR'}</title><rect x="2" y="25" width="44" height="25" rx="1" fill="${ltr5Del ? '#fafafa' : '#e0e0e0'}" stroke="${ltr5Del ? '#b5b5b5' : (canZoomLtr ? '#9aa5b4' : 'none')}" stroke-dasharray="${ltr5Del ? '3,2' : ''}"/><text x="24" y="41" text-anchor="middle" font-size="8.8" font-weight="600" fill="${ltr5Del ? '#767676' : '#1a1a1a'}">${ltr5Del ? '5\' del' : '5\' LTR'}</text></g>
       ${drawBox('gag', 49, 95, pGag, 'Gag')}
       ${drawBox('pro', 147, 64, pPro, 'Pro')}
-      ${drawBox('pol', 214, 136, pPol, 'Gag-Pro-Pol')}
-      ${drawBox('env', 353, 138, pEnv, envLbl)}
-      <rect x="494" y="25" width="44" height="25" rx="1" fill="#e0e0e0"/><text x="516" y="41" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">3' LTR</text>
-      ${pt === 'Type 1' ? `<rect x="353" y="23" width="11" height="29" rx="1" fill="#ffffff" stroke="#a61c1c" stroke-width="1.2" stroke-dasharray="2,1"/><text x="358" y="64" text-anchor="middle" font-size="8.5" fill="#a61c1c">Δ292</text>` : ''}
-      ${pt === 'Type 1' && pGppe > 0 ? `<text x="265" y="84" text-anchor="middle" font-size="8.5" fill="#4d4d4d">Gag-Pro-Pol-Env route: ${pGppe}%</text>` : ''}
-      ${pt ? `<path d="M 374 54 Q 438 76 494 54" fill="none" stroke="${accCol}" stroke-width="1.2" stroke-dasharray="3,2"/><text x="442" y="84" text-anchor="middle" font-size="9" font-weight="600" fill="${accCol}">${esc(accLbl)}</text>` : ''}
+      ${drawBox('pol', 214, polW, pPol, 'Gag-Pro-Pol')}
+      ${d292Svg}
+      ${drawBox('env', envX, envW, pEnv, envLbl)}
+      <g ${ltr3Click}><title>${canZoomLtr ? 'Click to zoom into 3\' LTR TFBS & ENCODE cCREs' : '3\' LTR'}</title><rect x="494" y="25" width="44" height="25" rx="1" fill="#e0e0e0" stroke="${canZoomLtr ? '#9aa5b4' : 'none'}"/><text x="516" y="41" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">3' LTR</text></g>
+      ${isT1 && pGppe > 0 ? `<text x="265" y="84" text-anchor="middle" font-size="8.5" fill="#4d4d4d">Gag-Pro-Pol-Env route: ${pGppe}%</text>` : ''}
+      ${pt ? `<path d="M 380 54 Q 440 76 494 54" fill="none" stroke="${accCol}" stroke-width="1.2" stroke-dasharray="3,2"/><text x="442" y="84" text-anchor="middle" font-size="9" font-weight="600" fill="${accCol}">${esc(accLbl)}</text>` : ''}
       <text x="145" y="64" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
       <text x="212" y="64" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
       </g>
-    </svg></div></div>`;
+    </svg>${ltrBtns}</div></div>`;
 }
 
 function renderHml2NonProvSchematicSvg(r) {
@@ -4206,16 +4585,22 @@ function renderHml2NonProvSchematicSvg(r) {
         <rect x="446" y="50" width="92" height="18" rx="1" fill="#e6e6e6"/><text x="492" y="62" text-anchor="middle" font-size="8.2" fill="#1a1a1a">3' flank</text>
       </svg></div></div>`;
   }
+  const canZoomLtr = Boolean(x.c && x.c.startsWith('chr') && x.s > 0 && x.e > x.s);
   return `<div class="sheet-sec"><h4>HML-2 Solo-LTR (${esc(ltrSub)}) regulatory architecture</h4>
     <div class="svg-flat"><svg viewBox="0 0 540 66" width="100%" style="display:block;">
       <text x="2" y="13" font-size="9.8" font-weight="600" fill="#4d4d4d">HML-2 ${esc(ltrSub)} Solo-LTR · ${bp ? bp.toLocaleString() + ' bp' : '~968 bp'} · ${esc(pct)}</text>
       <rect x="2" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="29" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">5' TSD</text>
-      <rect x="59" y="23" width="212" height="22" rx="1" fill="#0b57a4"/><text x="165" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U3 (Enhancer / Promoter${r.ntf ? ' · ' + r.ntf + ' TFs' : ''})</text>
-      <rect x="274" y="23" width="94" height="22" rx="1" fill="#2c4c76"/><text x="321" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">R (TSS / PolyA)</text>
-      <rect x="371" y="23" width="110" height="22" rx="1" fill="#525252"/><text x="426" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U5</text>
+      <g ${canZoomLtr ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'solo\')"' : ''}>
+        <title>${canZoomLtr ? 'Click to zoom into LTR TFBS & ENCODE cCREs' : 'Solo-LTR'}</title>
+        <rect x="59" y="23" width="212" height="22" rx="1" fill="#0b57a4"/><text x="165" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U3 (Enhancer / Promoter${r.ntf ? ' · ' + r.ntf + ' TFs' : ''})</text>
+        <rect x="274" y="23" width="94" height="22" rx="1" fill="#2c4c76"/><text x="321" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">R (TSS / PolyA)</text>
+        <rect x="371" y="23" width="110" height="22" rx="1" fill="#525252"/><text x="426" y="37" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">U5</text>
+      </g>
       <rect x="484" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="511" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">3' TSD</text>
       <text x="270" y="59" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Recombined solo-LTR lacking internal gag-pro-pol-env · retains ${esc(ltrSub)} U3 regulatory motifs</text>
-    </svg></div></div>`;
+    </svg>
+    ${canZoomLtr ? `<div class="link-bar" style="margin-top:6px;"><span class="note-line">Inspect regulatory motifs:</span><button type="button" class="act-link" onclick="zoomLtrTfbs('solo')">Zoom into LTR TFBS &amp; ENCODE cCREs</button></div><div id="ltr-zoom-host" style="display:none;"></div>` : ''}
+    </div></div>`;
 }
 
 function renderRnaTeBarSvg(r) {
@@ -4393,7 +4778,25 @@ function renderEpigenomeSchematicSvg(r) {
 }
 
 // Interactive zoomable & pannable local genomic neighborhood track
+// with live UCSC hg38 GENCODE genes (5'/3' UTR + CDS) & RepeatMasker TE layers
 let LOCUS_VIEW = { uid: '', chrom: '', origCenter: 0, center: 0, half: 50000 };
+const LOCUS_TRACKS = {
+  genes: true,
+  pandark: true,
+  herv: true,
+  line: true,
+  alu: true,
+  sine: true,
+  sva: true,
+};
+const UCSC_NEIGH_CACHE = new Map();
+let ucscNeighTimer = null;
+
+function toggleLocusTrackLayer(key, checked) {
+  LOCUS_TRACKS[key] = Boolean(checked);
+  renderLocalLocusTrackInto();
+  if (checked && key !== 'pandark') scheduleUcscNeighborhoodFetch();
+}
 
 function fmtWindowBp(half) {
   if (half >= 1000000) return `±${(half / 1000000).toFixed(1)} Mb`;
@@ -4404,6 +4807,7 @@ function zoomLocusTrack(factor) {
   if (!LOCUS_VIEW.uid) return;
   LOCUS_VIEW.half = Math.max(2000, Math.min(1000000, Math.round(LOCUS_VIEW.half * factor)));
   renderLocalLocusTrackInto();
+  scheduleUcscNeighborhoodFetch();
 }
 
 function resetLocusTrack() {
@@ -4411,6 +4815,198 @@ function resetLocusTrack() {
   LOCUS_VIEW.center = LOCUS_VIEW.origCenter;
   LOCUS_VIEW.half = LOCUS_VIEW.origHalf || 50000;
   renderLocalLocusTrackInto();
+  scheduleUcscNeighborhoodFetch();
+}
+
+function parseUcscKnownGenes(rows) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const byGene = new Map();
+  rows.forEach(g => {
+    const sym = String(g.geneName || '').trim();
+    if (!sym || /^ENSG\d+/.test(sym)) return;
+    const tag = String(g.tag || '');
+    const isProt = g.geneType === 'protein_coding';
+    const prio = (tag.includes('MANE_Select') ? 40 : 0)
+      + (tag.includes('Ensembl_canonical') ? 25 : 0)
+      + (tag.includes('GENCODE_Primary') ? 15 : 0)
+      + (isProt ? 10 : 0)
+      + Math.min(9, (g.blockCount || 1) / 5);
+    const prev = byGene.get(sym);
+    const span = (g.chromEnd || 0) - (g.chromStart || 0);
+    if (!prev || prio > prev.prio || (prio === prev.prio && span > prev.span)) {
+      const starts = String(g.chromStarts || '').split(',').filter(Boolean).map(Number);
+      const sizes = String(g.blockSizes || '').split(',').filter(Boolean).map(Number);
+      const exons = [];
+      for (let i = 0; i < Math.min(starts.length, sizes.length); i++) {
+        const es = g.chromStart + starts[i];
+        exons.push([es, es + sizes[i]]);
+      }
+      byGene.set(sym, {
+        sym,
+        txId: String(g.name || '').split('.')[0],
+        geneType: g.geneType || 'gene',
+        chrom: g.chrom,
+        start: g.chromStart,
+        end: g.chromEnd,
+        cdsStart: g.thickStart || g.chromStart,
+        cdsEnd: g.thickEnd || g.chromStart,
+        strand: g.strand || '+',
+        exons: exons.length ? exons : [[g.chromStart, g.chromEnd]],
+        prio,
+        span,
+      });
+    }
+  });
+  return [...byGene.values()].sort((a, b) => a.start - b.start);
+}
+
+function classifyGeneOverlap(g, curS, curE) {
+  if (!curS || !curE || g.end < curS || g.start > curE) return '';
+  const hasCds = g.cdsEnd > g.cdsStart;
+  const hits = new Set();
+  for (const [es, ee] of g.exons) {
+    if (ee < curS || es > curE) continue;
+    const os = Math.max(es, curS);
+    const oe = Math.min(ee, curE);
+    if (!hasCds) {
+      hits.add('Exon');
+    } else {
+      if (os < g.cdsStart) hits.add(g.strand === '-' ? "3' UTR" : "5' UTR");
+      if (oe > g.cdsEnd) hits.add(g.strand === '-' ? "5' UTR" : "3' UTR");
+      if (oe >= g.cdsStart && os <= g.cdsEnd) hits.add('CDS');
+    }
+  }
+  if (!hits.size) return 'Intron';
+  return [...hits].join(' / ');
+}
+
+function parseUcscRmsk(rows) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const out = [];
+  rows.forEach(x => {
+    const cls = x.repClass || '';
+    const fam = x.repFamily || '';
+    let bucket = '';
+    if (cls === 'LTR') bucket = 'herv';
+    else if (cls === 'LINE') bucket = 'line';
+    else if (cls === 'SINE' && fam === 'Alu') bucket = 'alu';
+    else if (cls === 'SINE') bucket = 'sine';
+    else if (cls === 'Retroposon' || cls === 'DNA') bucket = 'sva';
+    else return;
+    out.push({
+      bucket,
+      name: x.repName || fam || cls,
+      cls,
+      fam,
+      chrom: x.genoName,
+      start: x.genoStart,
+      end: x.genoEnd,
+      strand: x.strand || '.',
+    });
+  });
+  return out;
+}
+
+function getCachedUcscData(chrom, winStart, winEnd) {
+  for (const [, entry] of UCSC_NEIGH_CACHE.entries()) {
+    if (entry.chrom === chrom && entry.start <= winStart && entry.end >= winEnd) return entry;
+  }
+  return null;
+}
+
+function scheduleUcscNeighborhoodFetch(immediate = false) {
+  if (ucscNeighTimer) { clearTimeout(ucscNeighTimer); ucscNeighTimer = null; }
+  const run = () => fetchUcscNeighborhoodTracks();
+  if (immediate) run();
+  else ucscNeighTimer = setTimeout(run, 220);
+}
+
+async function fetchUcscNeighborhoodTracks() {
+  const { uid, chrom, center, half } = LOCUS_VIEW;
+  if (!uid || !chrom || !chrom.startsWith('chr')) return;
+  const needUcsc = LOCUS_TRACKS.genes || LOCUS_TRACKS.herv || LOCUS_TRACKS.line || LOCUS_TRACKS.alu || LOCUS_TRACKS.sine || LOCUS_TRACKS.sva;
+  if (!needUcsc || half > 150000) return;
+
+  const winStart = Math.max(0, center - half);
+  const winEnd = center + half;
+  if (getCachedUcscData(chrom, winStart, winEnd)) {
+    renderLocalLocusTrackInto();
+    return;
+  }
+
+  // Fetch with a slight pad so small pans/zooms stay instant from cache
+  const pad = Math.min(40000, Math.round(half * 0.5));
+  const fs = Math.max(0, winStart - pad);
+  const fe = winEnd + pad;
+  const cacheKey = `${chrom}:${fs}-${fe}`;
+  if (UCSC_NEIGH_CACHE.has(cacheKey)) return;
+
+  const statusEl = document.getElementById('locus-ucsc-status');
+  if (statusEl) statusEl.textContent = 'Loading GENCODE genes & RepeatMasker TEs...';
+
+  try {
+    const base = 'https://api.genome.ucsc.edu/getData/track?genome=hg38';
+    const q = `;chrom=${chrom};start=${fs};end=${fe}`;
+    const [rGenes, rRmsk] = await Promise.all([
+      fetch(`${base};track=knownGene${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+      fetch(`${base};track=rmsk${q};maxItemsOutput=800`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
+    ]);
+    const entry = {
+      chrom,
+      start: fs,
+      end: fe,
+      genes: parseUcscKnownGenes(rGenes.knownGene || []),
+      rmsk: parseUcscRmsk(rRmsk.rmsk || []),
+    };
+    if (UCSC_NEIGH_CACHE.size > 24) UCSC_NEIGH_CACHE.delete(UCSC_NEIGH_CACHE.keys().next().value);
+    UCSC_NEIGH_CACHE.set(cacheKey, entry);
+    if (LOCUS_VIEW.uid === uid) renderLocalLocusTrackInto();
+  } catch (_) {
+    if (statusEl) statusEl.textContent = '';
+  }
+}
+
+function drawGencodeGeneSvg(g, yMid, xOf, winStart, winEnd, color) {
+  const s = Math.max(winStart, g.start);
+  const e = Math.min(winEnd, g.end);
+  const x1 = Math.max(20, Math.min(520, xOf(s)));
+  const x2 = Math.max(x1 + 2, Math.min(520, xOf(e)));
+  let out = `<line x1="${x1.toFixed(1)}" y1="${yMid}" x2="${x2.toFixed(1)}" y2="${yMid}" stroke="${color}" stroke-width="1.2"/>`;
+  if ((x2 - x1) > 40 && (g.strand === '+' || g.strand === '-')) {
+    const dir = g.strand === '+' ? 1 : -1;
+    for (let tx = x1 + 18; tx < x2 - 12; tx += 32) {
+      out += `<polyline points="${(tx - dir * 2.4).toFixed(1)},${(yMid - 2.2).toFixed(1)} ${tx.toFixed(1)},${yMid} ${(tx - dir * 2.4).toFixed(1)},${(yMid + 2.2).toFixed(1)}" fill="none" stroke="${color}" stroke-width="0.85" opacity="0.72"/>`;
+    }
+  }
+  const hasCds = g.cdsEnd > g.cdsStart;
+  g.exons.forEach(([es, ee]) => {
+    if (ee < winStart || es > winEnd) return;
+    const cs = Math.max(winStart, es);
+    const ce = Math.min(winEnd, ee);
+    if (!hasCds) {
+      const ex1 = Math.max(20, Math.min(519, xOf(cs)));
+      const ex2 = Math.max(20, Math.min(520, xOf(ce)));
+      out += `<rect x="${ex1.toFixed(1)}" y="${(yMid - 2.8).toFixed(1)}" width="${Math.max(2, ex2 - ex1).toFixed(1)}" height="5.6" rx="0.4" fill="${color}"/>`;
+      return;
+    }
+    // Thin 5'/3' UTR segments + thick CDS segment (UCSC Genome Browser style)
+    if (cs < g.cdsStart) {
+      const us = cs, ue = Math.min(ce, g.cdsStart);
+      const ux1 = Math.max(20, Math.min(519, xOf(us))), ux2 = Math.max(20, Math.min(520, xOf(ue)));
+      out += `<rect x="${ux1.toFixed(1)}" y="${(yMid - 2.2).toFixed(1)}" width="${Math.max(1.8, ux2 - ux1).toFixed(1)}" height="4.4" rx="0.4" fill="${color}" opacity="0.72"/>`;
+    }
+    if (ce > g.cdsEnd) {
+      const us = Math.max(cs, g.cdsEnd), ue = ce;
+      const ux1 = Math.max(20, Math.min(519, xOf(us))), ux2 = Math.max(20, Math.min(520, xOf(ue)));
+      out += `<rect x="${ux1.toFixed(1)}" y="${(yMid - 2.2).toFixed(1)}" width="${Math.max(1.8, ux2 - ux1).toFixed(1)}" height="4.4" rx="0.4" fill="${color}" opacity="0.72"/>`;
+    }
+    const ds = Math.max(cs, g.cdsStart), de = Math.min(ce, g.cdsEnd);
+    if (de > ds) {
+      const dx1 = Math.max(20, Math.min(519, xOf(ds))), dx2 = Math.max(20, Math.min(520, xOf(de)));
+      out += `<rect x="${dx1.toFixed(1)}" y="${(yMid - 4.4).toFixed(1)}" width="${Math.max(2.2, dx2 - dx1).toFixed(1)}" height="8.8" rx="0.5" fill="${color}"/>`;
+    }
+  });
+  return out;
 }
 
 function drawGeneModelSvg(item, yMid, xOf, winStart, winEnd, color, exonH, isCurrent) {
@@ -4421,21 +5017,18 @@ function drawGeneModelSvg(item, yMid, xOf, winStart, winEnd, color, exonH, isCur
   const spanW = Math.max(isCurrent ? 6 : 4, x2 - x1);
   const halfH = exonH / 2;
 
-  // Non-reference insertion site (e.g. K113, AluYb8, SVA_F absent from GRCh38): draw crisp insertion caret + vertical pin
   const isNonrefPoint = item.varTier === 'nonref' && ((item.end || item.start) - item.start) <= 10;
   if (isNonrefPoint) {
     const cx = Math.max(22, Math.min(518, xOf(item.start)));
     if (isCurrent) {
       return `<polygon points="${(cx - 5).toFixed(1)},${(yMid - 6).toFixed(1)} ${(cx + 5).toFixed(1)},${(yMid - 6).toFixed(1)} ${cx.toFixed(1)},${(yMid + 4).toFixed(1)}" fill="${color}"/>
-        <line x1="${cx.toFixed(1)}" y1="${(yMid + 4).toFixed(1)}" x2="${cx.toFixed(1)}" y2="260" stroke="${color}" stroke-width="1.2" stroke-dasharray="3,2" opacity="0.55"/>`;
+        <line x1="${cx.toFixed(1)}" y1="${(yMid + 4).toFixed(1)}" x2="${cx.toFixed(1)}" y2="340" stroke="${color}" stroke-width="1.2" stroke-dasharray="3,2" opacity="0.5"/>`;
     }
     return `<polygon points="${(cx - 3.5).toFixed(1)},${(yMid - 4).toFixed(1)} ${(cx + 3.5).toFixed(1)},${(yMid - 4).toFixed(1)} ${cx.toFixed(1)},${(yMid + 3).toFixed(1)}" fill="${color}"/>`;
   }
 
   if (Array.isArray(item.exons) && item.exons.length > 1) {
-    // True UCSC/Ensembl-style exon-intron gene model
     let out = `<line x1="${x1.toFixed(1)}" y1="${yMid}" x2="${Math.max(x1 + 2, x2).toFixed(1)}" y2="${yMid}" stroke="${color}" stroke-width="${isCurrent ? '1.6' : '1.2'}"/>`;
-    // Subtle strand ticks along long introns
     if (spanW > 46 && (item.strand === '+' || item.strand === '-')) {
       const dir = item.strand === '+' ? 1 : -1;
       for (let tx = x1 + 20; tx < x2 - 14; tx += 34) {
@@ -4461,54 +5054,156 @@ function renderLocalLocusTrackInto() {
   const host = document.getElementById('locus-track-svg-host');
   const lbl = document.getElementById('locus-win-lbl');
   const listEl = document.getElementById('locus-near-list');
+  const statusEl = document.getElementById('locus-ucsc-status');
   if (!r || !host) return;
 
   const { center, half } = LOCUS_VIEW;
   const winStart = Math.max(0, center - half);
   const winEnd = center + half;
   const trackChrom = LOCUS_VIEW.chrom || r.chrom;
-  const nearAll = DB.unified
-    .filter(x => x.uid !== r.uid && x.cat !== 'teorf' && x.chrom === trackChrom && x.start > 0 && x.end >= winStart && x.start <= winEnd)
-    .sort((a, b) => {
-      // Prioritize multi-exon overlapping/nearby transcripts & TEs closest to center
-      const aOv = (a.end >= r.start && a.start <= r.end) ? 0 : 1;
-      const bOv = (b.end >= r.start && b.start <= r.end) ? 0 : 1;
-      if (aOv !== bOv) return aOv - bOv;
-      return Math.abs((a.start + (a.end || a.start)) / 2 - center) - Math.abs((b.start + (b.end || b.start)) / 2 - center);
-    });
-
-  if (lbl) lbl.textContent = `${fmtWindowBp(half)} · ${nearAll.length} element${nearAll.length === 1 ? '' : 's'} in view`;
-
+  const curItem = (r.start > 0) ? r : { ...r, chrom: trackChrom, start: LOCUS_VIEW.origCenter, end: LOCUS_VIEW.origCenter };
   const xOf = pos => 20 + ((pos - winStart) / Math.max(1, winEnd - winStart)) * 500;
 
-  // Pack up to 16 nearby features into non-overlapping UCSC-style horizontal lanes (multi-exon models get full span)
-  const plotted = nearAll.slice(0, 16);
-  const lanes = []; // each lane stores array of [x1, x2]
-  const placed = [];
-  plotted.forEach(n => {
-    const sx = Math.max(20, Math.min(516, xOf(Math.max(winStart, n.start))));
-    const ex = Math.max(sx + 6, Math.min(520, xOf(Math.min(winEnd, Math.max(n.end || n.start + 1, n.start + 1)))));
-    const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), 18) + (n.exons && n.exons.length > 1 ? ` (${n.exons.length} ex)` : '');
-    const lblW = Math.min(130, shortLbl.length * 5.2 + 8);
-    const occStart = Math.max(20, sx);
-    const occEnd = Math.max(ex + 6, Math.min(520, sx + lblW + 6));
-    let laneIdx = lanes.findIndex(intervals => intervals.every(([a, b]) => occEnd < a || occStart > b));
-    if (laneIdx === -1) {
-      if (lanes.length >= 6) return;
-      laneIdx = lanes.length;
-      lanes.push([]);
-    }
-    lanes[laneIdx].push([occStart, occEnd]);
-    placed.push({ n, laneIdx, sx, ex, shortLbl });
-  });
+  const nearPan = LOCUS_TRACKS.pandark
+    ? DB.unified
+      .filter(x => x.uid !== r.uid && x.cat !== 'teorf' && x.chrom === trackChrom && x.start > 0 && x.end >= winStart && x.start <= winEnd)
+      .sort((a, b) => {
+        const aOv = (a.end >= curItem.start && a.start <= curItem.end) ? 0 : 1;
+        const bOv = (b.end >= curItem.start && b.start <= curItem.end) ? 0 : 1;
+        if (aOv !== bOv) return aOv - bOv;
+        return Math.abs((a.start + (a.end || a.start)) / 2 - center) - Math.abs((b.start + (b.end || b.start)) / 2 - center);
+      })
+    : [];
 
-  const laneH = 22;
+  const cached = getCachedUcscData(trackChrom, winStart, winEnd);
+  const ucscGenes = (cached && LOCUS_TRACKS.genes)
+    ? cached.genes.filter(g => g.end >= winStart && g.start <= winEnd)
+    : [];
+  const ucscRmskAll = cached
+    ? cached.rmsk.filter(t => t.end >= winStart && t.start <= winEnd)
+    : [];
+  const ucscRmskVis = ucscRmskAll.filter(t => LOCUS_TRACKS[t.bucket]);
+
+  if (statusEl) {
+    if (half > 150000) statusEl.textContent = 'Zoom in (≤±150 kb) to load full GENCODE genes & RepeatMasker TEs';
+    else if (!cached) statusEl.textContent = 'Loading GENCODE genes & RepeatMasker TEs...';
+    else statusEl.textContent = '';
+  }
+
+  const totalVis = nearPan.length + ucscGenes.length + ucscRmskVis.length;
+  if (lbl) lbl.textContent = `${fmtWindowBp(half)} · ${totalVis} feature${totalVis === 1 ? '' : 's'}`;
+
+  let curY = 24;
   const topY = 24;
-  const neighStartY = 50;
-  const axisY = neighStartY + Math.max(1, lanes.length) * laneH + 6;
-  const svgH = axisY + 20;
+  let bodySvg = '';
 
-  // Grid ticks
+  // 1. Current focused locus
+  const isNonrefPoint = curItem.varTier === 'nonref' && ((curItem.end || curItem.start) - curItem.start) <= 10;
+  const curSuffix = isNonrefPoint
+    ? ' · non-ref insertion (GRCh38)'
+    : (curItem.varTier === 'nonref' ? ' · non-ref ORF (GRCh38 locus)' : '') + (curItem.exons && curItem.exons.length > 1 ? ` · ${curItem.exons.length} exons` : '');
+  const curLabel = `${trimText(curItem.name, 26)}${curSuffix}`;
+  const rawX = xOf(Math.max(winStart, curItem.start));
+  const curX = Math.max(20, Math.min(520 - curLabel.length * 5.1, rawX));
+  const curModel = drawGeneModelSvg(curItem, topY, xOf, winStart, winEnd, '#0b57a4', 10, true);
+  bodySvg += `<g>
+    <title>${esc(curItem.name)} · ${esc(trackChrom)}:${curItem.start.toLocaleString()}-${(curItem.end || curItem.start).toLocaleString()} (current locus)</title>
+    <text x="${curX.toFixed(1)}" y="14" font-size="8.5" font-weight="700" font-family="Menlo,Consolas,monospace" fill="#0b57a4">${esc(curLabel)}</text>
+    ${curModel}
+  </g>`;
+  curY = 44;
+
+  // 2. GENCODE / RefSeq normal genes track (common symbol, thin 5'/3' UTR, thick CDS, ENST on hover, Ensembl on click)
+  if (LOCUS_TRACKS.genes && ucscGenes.length) {
+    bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
+    bodySvg += `<text x="20" y="${curY + 5}" font-size="7.6" font-weight="700" fill="#1e3a5f">GENCODE Genes (thin = 5'/3' UTR, thick = CDS)</text>`;
+    curY += 12;
+    const gLanes = [];
+    ucscGenes.slice(0, 14).forEach(g => {
+      const sx = Math.max(20, Math.min(514, xOf(Math.max(winStart, g.start))));
+      const ex = Math.max(sx + 6, Math.min(520, xOf(Math.min(winEnd, g.end))));
+      const ovTag = classifyGeneOverlap(g, curItem.start, curItem.end || curItem.start);
+      const lblTxt = ovTag ? `${g.sym} (${ovTag})` : g.sym;
+      const occEnd = Math.max(ex + 6, Math.min(520, sx + lblTxt.length * 5.0 + 10));
+      let li = gLanes.findIndex(iv => iv.every(([a, b]) => occEnd < a || sx > b));
+      if (li === -1) { if (gLanes.length >= 4) return; li = gLanes.length; gLanes.push([]); }
+      gLanes[li].push([sx, occEnd]);
+      const yMid = curY + li * 21 + 9;
+      const col = g.geneType === 'protein_coding' ? '#1e3a5f' : '#2f6f4e';
+      const lx = Math.max(20, Math.min(440, sx));
+      const ensUrl = `https://www.ensembl.org/Homo_sapiens/Transcript/Summary?t=${encodeURIComponent(g.txId)}`;
+      const tip = `${g.sym} (${g.txId}) · ${g.geneType} · ${g.chrom}:${g.start.toLocaleString()}-${g.end.toLocaleString()} (${g.strand})${ovTag ? ' · Current locus overlaps ' + ovTag : ''} · Click for Ensembl`;
+      bodySvg += `<g style="cursor:pointer" onclick="window.open('${esc(ensUrl)}','_blank','noopener')">
+        <title>${esc(tip)}</title>
+        <text x="${lx.toFixed(1)}" y="${(yMid - 5.5).toFixed(1)}" font-size="8" font-weight="600" font-family="Menlo,Consolas,monospace" fill="${col}">${esc(lblTxt)}</text>
+        ${drawGencodeGeneSvg(g, yMid, xOf, winStart, winEnd, col)}
+      </g>`;
+    });
+    curY += Math.max(1, gLanes.length) * 21 + 4;
+  }
+
+  // 3. PanDarkDB catalog neighbors (polymorphic TEs, lncRNAs, pseudogenes, miRNAs, ncORFs)
+  if (LOCUS_TRACKS.pandark && nearPan.length) {
+    bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
+    bodySvg += `<text x="20" y="${curY + 5}" font-size="7.6" font-weight="700" fill="#4b5563">PanDarkDB Catalog Loci (${nearPan.length})</text>`;
+    curY += 12;
+    const pLanes = [];
+    nearPan.slice(0, 14).forEach(n => {
+      const sx = Math.max(20, Math.min(516, xOf(Math.max(winStart, n.start))));
+      const ex = Math.max(sx + 6, Math.min(520, xOf(Math.min(winEnd, Math.max(n.end || n.start + 1, n.start + 1)))));
+      const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), 18) + (n.exons && n.exons.length > 1 ? ` (${n.exons.length} ex)` : '');
+      const occEnd = Math.max(ex + 6, Math.min(520, sx + Math.min(130, shortLbl.length * 5.0 + 8) + 6));
+      let li = pLanes.findIndex(iv => iv.every(([a, b]) => occEnd < a || sx > b));
+      if (li === -1) { if (pLanes.length >= 4) return; li = pLanes.length; pLanes.push([]); }
+      pLanes[li].push([sx, occEnd]);
+      const yMid = curY + li * 21 + 9;
+      const isRna = n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' || n.cat === 'noncoding';
+      const color = isRna ? '#1b7340' : (n.hasCcre ? '#dc6803' : '#52606d');
+      const lx = Math.max(20, Math.min(430, sx));
+      bodySvg += `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
+        <title>${esc(n.name)} · ${esc(n.typeLabel)}${n.exons && n.exons.length > 1 ? ` (${n.exons.length} exons)` : ''} · ${esc(n.varLabel)}</title>
+        <text x="${lx.toFixed(1)}" y="${(yMid - 5.5).toFixed(1)}" font-size="8" font-family="Menlo,Consolas,monospace" fill="#374151">${esc(shortLbl)}</text>
+        ${drawGeneModelSvg(n, yMid, xOf, winStart, winEnd, color, isRna ? 8 : 7, false)}
+      </g>`;
+    });
+    curY += Math.max(1, pLanes.length) * 21 + 4;
+  }
+
+  // 4. RepeatMasker GRCh38 Transposable Elements (compact grouped lanes by class)
+  const rmskTrackDefs = [
+    ['herv', 'HERVs & LTRs', '#9a5b13'],
+    ['line', 'LINEs (L1/L2)', '#2f6d7a'],
+    ['alu',  'Alu SINEs',     '#6b5b95'],
+    ['sine', 'MIR / SINEs',   '#8f6088'],
+    ['sva',  'SVA & DNA TEs', '#b5543c'],
+  ];
+  const activeRmskTracks = rmskTrackDefs.filter(([k]) => LOCUS_TRACKS[k] && ucscRmskVis.some(t => t.bucket === k));
+  if (activeRmskTracks.length) {
+    bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
+    activeRmskTracks.forEach(([key, title, col]) => {
+      const items = ucscRmskVis.filter(t => t.bucket === key);
+      bodySvg += `<text x="20" y="${curY + 6}" font-size="7.5" font-weight="700" fill="${col}">${esc(title)} (${items.length})</text>`;
+      const barY = curY + 9;
+      let lastLblX = -99;
+      items.forEach(t => {
+        const x1 = Math.max(20, Math.min(519, xOf(Math.max(winStart, t.start))));
+        const x2 = Math.max(x1 + 1.8, Math.min(520, xOf(Math.min(winEnd, t.end))));
+        const bw = x2 - x1;
+        const bpLen = Math.max(1, t.end - t.start);
+        const showLbl = bw >= 22 || (items.length <= 16 && x1 > lastLblX + 38);
+        if (showLbl) lastLblX = x1;
+        bodySvg += `<g>
+          <title>${esc(t.name)} · ${esc(t.cls)}/${esc(t.fam)} · ${esc(t.chrom)}:${t.start.toLocaleString()}-${t.end.toLocaleString()} (${t.strand}) · ${bpLen.toLocaleString()} bp</title>
+          <rect x="${x1.toFixed(1)}" y="${barY}" width="${bw.toFixed(1)}" height="8" rx="0.5" fill="${col}" opacity="0.86"/>
+          ${showLbl ? `<text x="${Math.min(488, x1).toFixed(1)}" y="${barY + 16}" font-size="7" font-family="Menlo,Consolas,monospace" fill="#4b5563">${esc(trimText(t.name, 11))}</text>` : ''}
+        </g>`;
+      });
+      curY += 27;
+    });
+  }
+
+  const axisY = curY + 6;
+  const svgH = axisY + 20;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => {
     const x = 20 + f * 500;
     const bp = winStart + f * (winEnd - winStart);
@@ -4519,61 +5214,64 @@ function renderLocalLocusTrackInto() {
       <text x="${x.toFixed(1)}" y="${axisY + 14}" text-anchor="${anc}" font-size="8.5" font-family="Menlo,Consolas,monospace" fill="#6b6b6b">${tStr}</text>`;
   }).join('');
 
-  // Lane 0: Current focused locus (with separated exons if multi-exon, or insertion caret if non-ref!)
-  const curItem = (r.start > 0) ? r : { ...r, chrom: trackChrom, start: LOCUS_VIEW.origCenter, end: LOCUS_VIEW.origCenter };
-  const isNonrefPoint = curItem.varTier === 'nonref' && ((curItem.end || curItem.start) - curItem.start) <= 10;
-  const curSuffix = isNonrefPoint
-    ? ' · non-ref insertion (GRCh38)'
-    : (curItem.varTier === 'nonref' ? ' · non-ref ORF (GRCh38 locus)' : '') + (curItem.exons && curItem.exons.length > 1 ? ` · ${curItem.exons.length} exons` : '');
-  const curLabel = `${trimText(curItem.name, 22)}${curSuffix}`;
-  const estLblW = curLabel.length * 5.2;
-  const rawX = xOf(Math.max(winStart, curItem.start));
-  const curX = Math.max(20, Math.min(520 - estLblW, rawX));
-  const curModel = drawGeneModelSvg(curItem, topY, xOf, winStart, winEnd, '#0b57a4', 10, true);
-  const curSvg = `<g>
-    <title>${esc(curItem.name)} · ${esc(trackChrom)}:${curItem.start.toLocaleString()}-${(curItem.end || curItem.start).toLocaleString()} (current locus)</title>
-    <text x="${curX.toFixed(1)}" y="14" font-size="8.5" font-weight="700" font-family="Menlo,Consolas,monospace" fill="#0b57a4">${esc(curLabel)}</text>
-    ${curModel}
-  </g>`;
-
-  // Neighbor packed lanes
-  const itemsSvg = placed.map(({ n, laneIdx, sx, shortLbl }) => {
-    const yMid = neighStartY + laneIdx * laneH + 10;
-    const isRna = n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' || n.cat === 'noncoding';
-    const color = isRna ? '#1b7340' : (n.hasCcre ? '#dc6803' : '#52606d');
-    const model = drawGeneModelSvg(n, yMid, xOf, winStart, winEnd, color, isRna ? 8 : 7, false);
-    const lx = Math.max(20, Math.min(430, sx));
-    return `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
-      <title>${esc(n.name)} · ${esc(n.typeLabel)}${n.exons && n.exons.length > 1 ? ` (${n.exons.length} exons)` : ''} · ${esc(n.varLabel)}</title>
-      <text x="${lx.toFixed(1)}" y="${(yMid - 5.5).toFixed(1)}" font-size="8" font-family="Menlo,Consolas,monospace" fill="#374151">${esc(shortLbl)}</text>
-      ${model}
-    </g>`;
-  }).join('');
-
   host.innerHTML = `<svg id="locus-track-svg" viewBox="0 0 540 ${svgH}" width="100%" style="display:block;cursor:grab;user-select:none;">
     ${ticks}
-    <line x1="20" y1="${topY + 13}" x2="520" y2="${topY + 13}" stroke="#e2e7ed" stroke-width="1" stroke-dasharray="2,2"/>
-    ${curSvg}
-    ${itemsSvg}
+    ${bodySvg}
     <line x1="20" y1="${axisY}" x2="520" y2="${axisY}" stroke="#9aa5b4" stroke-width="1"/>
   </svg>`;
 
   if (listEl) {
-    const shown = nearAll.slice(0, 8);
-    listEl.innerHTML = shown.length
-      ? shown.map(n => {
-          const kb = Math.round((n.start - r.start) / 1000);
-          const ov = n.end >= r.start && n.start <= r.end;
-          const distLbl = ov ? 'overlaps' : `${kb > 0 ? '+' : ''}${kb} kb`;
-          const exTag = n.exons && n.exons.length > 1 ? ` · ${n.exons.length} exons` : '';
-          return `<button class="near-item" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
-            <span><strong class="mono">${esc(n.name)}</strong> <span class="note-line">· ${esc(n.typeLabel)}${exTag} · ${esc(n.varLabel)}</span></span>
-            <span class="mono note-line" style="white-space:nowrap;">${distLbl}</span>
-          </button>`;
-        }).join('')
-      : `<div class="note-line">No other elements in ${fmtWindowBp(half)}. Scroll out to widen the window.</div>`;
+    const listRows = [];
+    // Show GENCODE normal genes (highlighting 5'/3' UTR, CDS, or intron overlaps!)
+    ucscGenes.slice(0, 6).forEach(g => {
+      const ov = classifyGeneOverlap(g, curItem.start, curItem.end || curItem.start);
+      const kb = Math.round((g.start - curItem.start) / 1000);
+      const distLbl = ov ? `overlaps ${ov}` : `${kb > 0 ? '+' : ''}${kb} kb`;
+      const ensUrl = `https://www.ensembl.org/Homo_sapiens/Transcript/Summary?t=${encodeURIComponent(g.txId)}`;
+      listRows.push(`<a class="near-item" href="${esc(ensUrl)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;">
+        <span><strong class="mono">${esc(g.sym)}</strong> <span class="note-line">· ${esc(g.geneType.replace(/_/g, ' '))} · ${esc(g.txId)} (${g.strand}) · ${g.exons.length} ex</span></span>
+        <span class="mono note-line" style="white-space:nowrap;${ov ? 'color:var(--accent);font-weight:700;' : ''}">${esc(distLbl)}</span>
+      </a>`);
+    });
+    nearPan.slice(0, 6).forEach(n => {
+      const kb = Math.round((n.start - curItem.start) / 1000);
+      const ov = n.end >= curItem.start && n.start <= (curItem.end || curItem.start);
+      const distLbl = ov ? 'overlaps' : `${kb > 0 ? '+' : ''}${kb} kb`;
+      const exTag = n.exons && n.exons.length > 1 ? ` · ${n.exons.length} exons` : '';
+      listRows.push(`<button class="near-item" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
+        <span><strong class="mono">${esc(n.name)}</strong> <span class="note-line">· ${esc(n.typeLabel)}${exTag} · ${esc(n.varLabel)}</span></span>
+        <span class="mono note-line" style="white-space:nowrap;">${distLbl}</span>
+      </button>`);
+    });
+    if (ucscRmskAll.length) {
+      const cnts = { herv: 0, line: 0, alu: 0, sine: 0, sva: 0 };
+      ucscRmskAll.forEach(t => { cnts[t.bucket]++; });
+      const sumParts = rmskTrackDefs.filter(([k]) => cnts[k] > 0).map(([k, title]) => `${cnts[k]} ${title}`);
+      if (sumParts.length) {
+        listRows.push(`<div class="note-line" style="padding:6px 4px 0;font-size:12px;"><strong>RepeatMasker in window:</strong> ${esc(sumParts.join(' · '))}</div>`);
+      }
+    }
+    listEl.innerHTML = listRows.length
+      ? listRows.join('')
+      : `<div class="note-line">No features in ${fmtWindowBp(half)}. Toggle tracks above or scroll out to widen the window.</div>`;
   }
 }
+
+let locusDragState = { active: false, startX: 0, startCenter: 0, card: null };
+window.addEventListener('mousemove', e => {
+  if (!locusDragState.active || !locusDragState.card) return;
+  const rect = locusDragState.card.getBoundingClientRect();
+  const dxFrac = (e.clientX - locusDragState.startX) / Math.max(200, rect.width);
+  LOCUS_VIEW.center = Math.max(0, Math.round(locusDragState.startCenter - dxFrac * (2 * LOCUS_VIEW.half)));
+  renderLocalLocusTrackInto();
+});
+window.addEventListener('mouseup', () => {
+  if (locusDragState.active) {
+    locusDragState.active = false;
+    locusDragState.card = null;
+    scheduleUcscNeighborhoodFetch();
+  }
+});
 
 function initLocusTrackControls() {
   const card = document.getElementById('locus-track-card');
@@ -4585,21 +5283,11 @@ function initLocusTrackControls() {
     zoomLocusTrack(factor);
   }, { passive: false });
 
-  let dragStartX = null;
-  let dragStartCenter = 0;
   card.addEventListener('mousedown', e => {
-    if (e.target.closest('button, g')) return;
-    dragStartX = e.clientX;
-    dragStartCenter = LOCUS_VIEW.center;
+    if (e.target.closest('button, g, input, label, a')) return;
+    locusDragState = { active: true, startX: e.clientX, startCenter: LOCUS_VIEW.center, card };
   });
-  window.addEventListener('mousemove', e => {
-    if (dragStartX === null) return;
-    const rect = card.getBoundingClientRect();
-    const dxFrac = (e.clientX - dragStartX) / Math.max(200, rect.width);
-    LOCUS_VIEW.center = Math.max(0, Math.round(dragStartCenter - dxFrac * (2 * LOCUS_VIEW.half)));
-    renderLocalLocusTrackInto();
-  });
-  window.addEventListener('mouseup', () => { dragStartX = null; });
+  scheduleUcscNeighborhoodFetch(true);
 }
 
 function renderNearbyHtml(r) {
@@ -4617,9 +5305,21 @@ function renderNearbyHtml(r) {
     contextNote = ` (${r.band} cytoband context)`;
   }
   const span = Math.max(1000, end - start);
-  const initHalf = Math.max(25000, Math.min(250000, Math.round(span * 1.4)));
+  const initHalf = Math.max(20000, Math.min(100000, Math.round(span * 2.2)));
   const center = Math.round((start + end) / 2);
   LOCUS_VIEW = { uid: r.uid, chrom, origCenter: center, center, half: initHalf, origHalf: initHalf };
+  const toggleSpecs = [
+    ['genes',   'Genes (GENCODE)', '#1e3a5f'],
+    ['pandark', 'PanDarkDB',       '#1b7340'],
+    ['herv',    'HERVs / LTRs',    '#9a5b13'],
+    ['line',    'LINEs',           '#2f6d7a'],
+    ['alu',     'Alu',             '#6b5b95'],
+    ['sine',    'MIR / SINE',      '#8f6088'],
+    ['sva',     'SVA / DNA',       '#b5543c'],
+  ];
+  const togglesHtml = toggleSpecs.map(([k, lbl, col]) =>
+    `<label><input type="checkbox" ${LOCUS_TRACKS[k] ? 'checked' : ''} onchange="toggleLocusTrackLayer('${k}', this.checked)" /><span class="track-swatch" style="background:${col};"></span>${esc(lbl)}</label>`
+  ).join('');
   return `<div class="sheet-sec">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
       <h4 style="margin:0;border:none;padding:0;">Local genomic neighborhood · ${esc(chrom)}${esc(contextNote)}</h4>
@@ -4631,9 +5331,13 @@ function renderNearbyHtml(r) {
         <button class="act-link" onclick="resetLocusTrack()">Reset</button>
       </div>
     </div>
+    <div class="track-toggles" aria-label="Neighborhood tracks"><strong>Tracks:</strong> ${togglesHtml}</div>
     <div id="locus-track-card" class="svg-flat" title="Scroll wheel to zoom · drag to pan">
       <div id="locus-track-svg-host"></div>
-      <div class="note-line" style="margin-top:4px;">Blue = current (▼ = non-ref insertion site) · Green = lncRNA / pseudogene / miRNA (bars = exons, lines = introns) · Orange = ENCODE cCRE · Gray = TE · Scroll to zoom, drag to pan</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;flex-wrap:wrap;">
+        <span class="note-line">Hover any gene/TE for coordinates, ENST ID &amp; UTR/CDS overlap · Click genes for Ensembl · Scroll to zoom, drag to pan</span>
+        <span id="locus-ucsc-status" class="note-line" style="color:var(--accent);"></span>
+      </div>
     </div>
     <div id="locus-near-list" class="near-list"></div>
   </div>`;

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PanDarkDB — Human Pangenome Variation of Dark-Genome &amp; Transposon Loci</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.5" />
-  <link rel="stylesheet" href="css/style.css?v=4.5" />
+  <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.6" />
+  <link rel="stylesheet" href="css/style.css?v=4.6" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -55,7 +55,7 @@
 
       <div class="hdr-search">
         <svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-search"></use></svg>
-        <input id="single-q" type="text" autocomplete="off" placeholder="Gene, HERV, TE, cytoband, rsID, or chr:start-end" oninput="handleHeaderSearchInput()" onkeydown="if(event.key==='Enter'){hideSuggest();runHeaderSearch();}" />
+        <input id="single-q" type="text" autocomplete="off" placeholder="Gene, HERV, TE, cytoband, rsID, or chr:start-end" oninput="handleHeaderSearchInput()" onkeydown="handleSearchKeydown(event)" />
         <button class="hdr-search-btn" onclick="hideSuggest();runHeaderSearch()">Search</button>
         <div id="search-suggest" class="suggest-menu" style="display:none;"></div>
       </div>
@@ -190,7 +190,7 @@
           <div class="ctx-strip">
             <div class="ctx-top">
               <div>
-                <h1 id="portal-title">Dark-Genome &amp; Transposon Pangenome Catalog</h1>
+                <h1 id="portal-title">Human Dark-Genome Pangenome Catalog</h1>
                 <div class="ctx-meta">
                   <span id="load-note">Pre-alpha build &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 + HGSVC3 + ENCODE v3 &middot; Coffin Lab, Tufts</span>
                   <span class="sep-dot">&middot;</span>
@@ -628,6 +628,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.5"></script>
+  <script src="js/app.js?v=4.6"></script>
 </body>
 </html>

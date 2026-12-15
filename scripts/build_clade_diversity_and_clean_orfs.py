@@ -179,6 +179,8 @@ with gzip.open(HML2_ORF_PATH, "rt") as f:
 hml2_counts = defaultdict(Counter)
 hml2_disrupt = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", "env", "rec", "np9")})
 hml2_mut_pos = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", "env", "rec", "np9")})
+hml2_fs_aa = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", "env", "rec", "np9")})
+hml2_del_spans = defaultdict(lambda: {g: Counter() for g in ("gag", "pro", "pol", "env", "rec", "np9")})
 hml2_routes_from_tsv = defaultdict(Counter)
 hml2_struct_from_tsv = defaultdict(Counter)
 hml2_sample_carriers = defaultdict(lambda: defaultdict(int))  # loc_feature -> sample -> dosage
@@ -216,10 +218,11 @@ for (loc, sid, hap), (_, r) in best_hap.items():
                 gene_codes.append("-")
                 continue
             mtxt = r.get(f"missense_{g}") or ""
-            dels = [int(b) - int(a) + 1 for a, b in _re.findall(r"(\d+)-(\d+)del", mtxt)]
-            tot_del = sum(dels)
+            del_pairs = [(int(a), int(b)) for a, b in _re.findall(r"(\d+)-(\d+)del", mtxt) if int(b) >= int(a)]
+            tot_del = sum(b - a + 1 for a, b in del_pairs)
             canon_len = CANON_HML2_AA[g]
             has_nterm_del = bool(_re.search(r"\b1-\d+del\b", mtxt))
+            big_dels = tuple(sorted([(a, b) for a, b in del_pairs if (b - a + 1) >= 15], key=lambda x: -(x[1] - x[0]))[:3])
 
             if raw_st in INTACT_STATES:
                 cat = "ok"
@@ -241,17 +244,21 @@ for (loc, sid, hap), (_, r) in best_hap.items():
                 cat = "miss"
             gene_codes.append(CAT_TO_CODE.get(cat, "M"))
             hml2_disrupt[loc][g][cat] += 1
+            if cat != "ok" and big_dels:
+                hml2_del_spans[loc][g][tuple(sorted(big_dels))] += 1
             if cat in ("fs", "stop"):
                 # Prefer real internal frameshift position (>1) over alignment-edge FS@1 caused by 1-Ndel
                 fs_positions = [int(p) for p in _re.findall(r"Frameshift_at_(\d+)", mtxt)]
                 real_fs = [p for p in fs_positions if p > 1]
                 if cat == "fs" and real_fs:
                     hml2_mut_pos[loc][g][f"FS@{real_fs[0]}"] += 1
+                    hml2_fs_aa[loc][g][real_fs[0]] += 1
                 elif cat == "fs" and has_nterm_del:
                     m_nd = _re.search(r"\b1-(\d+)del\b", mtxt)
                     hml2_mut_pos[loc][g][f"N-del({m_nd.group(1)}aa)" if m_nd else "N-term trunc."] += 1
                 elif cat == "fs" and fs_positions:
                     hml2_mut_pos[loc][g][f"FS@{fs_positions[0]}"] += 1
+                    hml2_fs_aa[loc][g][fs_positions[0]] += 1
                 else:
                     m_st = _re.search(r"\b([A-Z]\d+\*|Stop_at_\d+)\b", mtxt)
                     if m_st:
@@ -279,6 +286,18 @@ for (loc, sid, hap), (_, r) in best_hap.items():
         if st == "P":
             hml2_sample_carriers[f"{loc}|Provirus"][sid] += 1
 
+# Map GRCh38 ref_aa from te_orfs for HML-2 loci (used ONLY to locate confirmed GRCh38 Nonsense stop coordinates)
+hml2_ref_aa = defaultdict(dict)
+for x in hml2_json:
+    loc = x.get("loc") or ""
+    if not loc:
+        continue
+    for o in orfs_by_lid.get(x["id"], []):
+        ft = o.get("ft") or ""
+        ra = o.get("ref_aa") or 0
+        if ft in CANON_HML2_AA and 0 < ra < int(0.88 * CANON_HML2_AA[ft]):
+            hml2_ref_aa[loc][ft] = ra
+
 hml2_div = {}
 for loc, ctr in hml2_counts.items():
     pt = hml2_pt_by_loc.get(loc, "Type 2")
@@ -291,8 +310,17 @@ for loc, ctr in hml2_counts.items():
             if sum(c.values()) > 0:
                 top_m = hml2_mut_pos[loc][g].most_common(1)
                 obj = dict(c)
+                obj["canon"] = CANON_HML2_AA[g]
                 if top_m:
                     obj["pos"] = top_m[0][0]
+                top_fs = hml2_fs_aa[loc][g].most_common(1)
+                if top_fs:
+                    obj["fs_aa"] = top_fs[0][0]
+                top_del = hml2_del_spans[loc][g].most_common(1)
+                if top_del:
+                    obj["dels"] = [[a, b] for a, b in top_del[0][0]]
+                if c.get("stop", 0) > 0 and g in hml2_ref_aa.get(loc, {}):
+                    obj["stop_aa"] = hml2_ref_aa[loc][g]
                 dis[g] = obj
         entry = {"pt": pt, "n": total, "rows": rows, "dis": dis}
         hml2_div[loc] = entry
@@ -472,6 +500,62 @@ for x in merged_hml2:
         continue
     clean_hml2.append(x)
 
+# Absorb any non-canonical HML-2 LTR slice overlapping a canonical HML-2 provirus (e.g. HML2_SCAN_00101 on 21q21.1)
+canon_provs = [x for x in clean_hml2 if x.get("loc") and (x.get("s") or 0) > 0 and (x.get("e") or 0) > (x.get("s") or 0)]
+dedup_hml2 = []
+ltr_slices_merged = 0
+for x in clean_hml2:
+    if not x.get("loc") and (x.get("s") or 0) > 0 and (x.get("e") or 0) > (x.get("s") or 0):
+        parent = None
+        for p in canon_provs:
+            if x["c"] == p["c"] and x["e"] >= p["s"] - 200 and x["s"] <= p["e"] + 200:
+                parent = p
+                break
+        if parent is not None:
+            ltr_slices_merged += 1
+            merged_id_remap[x["id"]] = parent["id"]
+            parent.setdefault("alt_ids", [])
+            if x["id"] not in parent["alt_ids"]:
+                parent["alt_ids"].append(x["id"])
+            for rk in ("ccre", "tfbs", "rna", "gwas"):
+                if x.get(rk) and not parent.get(rk):
+                    parent[rk] = x[rk]
+            if (x.get("ntf") or 0) > (parent.get("ntf") or 0):
+                parent["ntf"] = x["ntf"]
+            continue
+    dedup_hml2.append(x)
+clean_hml2 = dedup_hml2
+
+# Also absorb any sololtr_217.json LTR slice that overlaps a canonical HML-2 provirus (4q32.1, 5q33.3, 12q13.2)
+sololtr_path = PAN_DATA / "sololtr_217.json"
+sololtr_list = json.load(open(sololtr_path))
+clean_sololtr = []
+sololtr_merged = 0
+for s in sololtr_list:
+    parent = None
+    if (s.get("s") or 0) > 0 and (s.get("e") or 0) > (s.get("s") or 0):
+        for p in canon_provs:
+            if s["c"] == p["c"] and s["e"] >= p["s"] - 200 and s["s"] <= p["e"] + 200:
+                parent = p
+                break
+    if parent is not None:
+        sololtr_merged += 1
+        sid_l = s.get("lid") or ""
+        if sid_l:
+            parent.setdefault("alt_ids", [])
+            if sid_l not in parent["alt_ids"]:
+                parent["alt_ids"].append(sid_l)
+        for rk in ("ccre", "tfbs", "gwas"):
+            if s.get(rk) and not parent.get(rk):
+                parent[rk] = s[rk]
+        if (s.get("ntf") or 0) > (parent.get("ntf") or 0):
+            parent["ntf"] = s["ntf"]
+        continue
+    clean_sololtr.append(s)
+if sololtr_merged:
+    with open(sololtr_path, "w") as f:
+        json.dump(clean_sololtr, f, separators=(",", ":"))
+
 # Refresh hml2_div alias map after deduplication
 for x in clean_hml2:
     loc = x.get("loc") or ""
@@ -480,6 +564,7 @@ for x in clean_hml2:
 
 with open(PAN_DATA / "hml2_322.json", "w") as f:
     json.dump(clean_hml2, f, separators=(",", ":"))
+print(f"Overlapping HML-2 LTR slices merged into parent proviruses: hml2={ltr_slices_merged}, sololtr={sololtr_merged} (hml2={len(clean_hml2)}, sololtr={len(clean_sololtr)})")
 
 clean_loci = []
 for loc_obj in loci:
