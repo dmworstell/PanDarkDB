@@ -31,6 +31,9 @@ TABLE_S5 = pathlib.Path(
 TABLE_S7 = pathlib.Path(
     '/Users/Daniel/Documents/HML-2 manuscript work/project/manuscript/supplement/Table_S7_array_copy_number_distributions.tsv'
 )
+TABLE_S8 = pathlib.Path(
+    '/Users/Daniel/Documents/HML-2 manuscript work/project/manuscript/supplement/Table_S8_artifact_filtered_orf_coding_potential.tsv'
+)
 
 KNOWN_ALIASES = {
     'HML-2_1q22': 'K102, ERVK-7',
@@ -152,7 +155,9 @@ def main():
                 'dist': s7_dist.get(loc, []),
             }
 
-    # Load Rec / Np9 primary-record calls
+    # Load Table S8 artifact-filtered canonical frameshift coding routes + catalog_reclassified per-haplotype routes
+    ok_states = {'Intact', 'Intact_FS_End'}
+    cat_routes = defaultdict(Counter)
     acc_calls = defaultdict(lambda: {'rec': Counter(), 'np9': Counter(), 'pt': Counter()})
     with open(CATALOG_RECL) as f:
         for row in csv.DictReader(f, delimiter='\t'):
@@ -167,6 +172,47 @@ def main():
                     v = row.get(g) or ''
                     if v and v != 'NA':
                         acc_calls[loc][g][v] += 1
+                g_ok = row.get('gag') in ok_states
+                p_ok = row.get('pro') in ok_states
+                po_ok = row.get('pol') in ok_states
+                e_ok = row.get('env') in ok_states
+                cat_routes[loc]['n'] += 1
+                if g_ok: cat_routes[loc]['gag'] += 1
+                if g_ok and p_ok: cat_routes[loc]['gag_pro'] += 1
+                if g_ok and p_ok and po_ok: cat_routes[loc]['gag_pro_pol'] += 1
+                if pt == 'type1' and g_ok and p_ok and po_ok and e_ok: cat_routes[loc]['gag_pro_pol_env'] += 1
+                if pt == 'type2' and e_ok: cat_routes[loc]['env'] += 1
+                if row.get('rec') in ok_states: cat_routes[loc]['rec'] += 1
+                if row.get('np9') in ok_states: cat_routes[loc]['np9'] += 1
+
+    routes_map = {}
+    with open(TABLE_S8) as f:
+        for row in csv.DictReader(f, delimiter='\t'):
+            loc = row['locus']
+            pt = row.get('provirus_type', '')
+            n = int(row.get('proviral_copy_rows') or 0)
+            g = int(row.get('gag_compatible') or 0)
+            gp = int(row.get('gag_pro_route_compatible') or 0)
+            gpp = int(row.get('gag_pro_pol_route_compatible') or 0)
+            env_c = int(row.get('env_compatible') or 0)
+            acc_c = int(row.get('accessory_compatible') or 0)
+            # For Type 1, Gag-Pro-Pol-Env is true only when Gag-Pro-Pol frameshift route AND Δ292 Env frame are open together
+            gppe = min(gpp, env_c) if pt == 'type1' else 0
+            if loc in cat_routes and pt == 'type1':
+                gppe = min(gpp, cat_routes[loc]['gag_pro_pol_env']) if gpp else 0
+            routes_map[loc] = {
+                'n': n, 'gag': g, 'gag_pro': gp, 'gag_pro_pol': gpp,
+                'gag_pro_pol_env': gppe,
+                'env': env_c if pt == 'type2' else 0,
+                'rec': acc_c if pt == 'type2' else 0,
+                'np9': acc_c if pt == 'type1' else 0,
+            }
+    for loc, cr in cat_routes.items():
+        if loc not in routes_map and cr['n'] > 0:
+            routes_map[loc] = {
+                'n': cr['n'], 'gag': cr['gag'], 'gag_pro': cr['gag_pro'], 'gag_pro_pol': cr['gag_pro_pol'],
+                'gag_pro_pol_env': cr['gag_pro_pol_env'], 'env': cr['env'], 'rec': cr['rec'], 'np9': cr['np9'],
+            }
 
     orfs_by_lid = defaultdict(list)
     for o in teorfs:
@@ -257,6 +303,7 @@ def main():
         x['chm13'] = chm13
         x['up'] = uniprot
         x['cnv'] = cnv
+        x['routes'] = routes_map.get(loc_name) if loc_name else None
         if pt_label:
             pt_by_lid[x['id']] = pt_label
             counts[pt_label] += 1
@@ -311,6 +358,7 @@ def main():
             'chm13': chm13_by_loc.get(loc, ''),
             'up': '; '.join(sp_map[LOCUS_UNIPROT_GENE[loc].upper()][:3]) if loc in LOCUS_UNIPROT_GENE and LOCUS_UNIPROT_GENE[loc].upper() in sp_map else '',
             'cnv': cnv,
+            'routes': routes_map.get(loc),
         })
         added_s5 += 1
 

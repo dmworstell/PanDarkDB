@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3.3" />
+  <link rel="stylesheet" href="css/style.css?v=3.4" />
 </head>
 <body>
   <header class="site-header">
@@ -33,7 +33,7 @@
       <div class="page-head">
         <h1>Check population variation in dark-genome elements</h1>
         <p>
-          Look up a HERV, tandem array, LINE-1, solo-LTR, non-canonical ORF, gene, cancer type (CRC, GBM, AML), GWAS rsID, or hg38 region — or upload a BED, peak, VCF, or gene list — to see how loci vary across 754 HPRC haplotypes, in whom, and pull their amino acid and DNA sequences.
+          Look up HERVs, Alus, SVAs, LINE-1s, solo-LTRs, tandem arrays, miRNAs, lncRNAs, non-canonical ORFs, enhancers, TF binding sites, GWAS rsIDs, or hg38 regions — or upload a BED, peak, VCF, or gene list — across HPRC and HGSVC3 long-read haplotypes.
         </p>
       </div>
 
@@ -53,26 +53,26 @@
                 <option value="250000">&plusmn;250 kb</option>
               </select>
             </label>
-            <span id="load-note" class="note-line">Loading HPRC variation atlas...</span>
+            <span id="load-note" class="note-line">Loading pangenome atlas...</span>
           </div>
         </div>
 
         <div id="lookup-single-box">
           <div class="search-row">
-            <input id="single-q" type="text" placeholder="HML-2 1q22, 7p22.1 array, K113, ERVV-2, CRC, rs12030596, or chr1:155625000-155636000..." />
+            <input id="single-q" type="text" placeholder="HML-2 1q22, AluYa5, SVA_F, BANCR, hsa-mir-548, CTCF, dELS, CRC, rs12030596, or chr1:155625000-155636000..." />
             <button class="btn btn-primary" onclick="runLookup()">Check variation</button>
           </div>
         </div>
 
         <div id="lookup-batch-box" style="display:none;">
           <div id="bed-dropzone" class="upload-bar">
-            <span>Drop a <code>.bed</code>, <code>.narrowPeak</code>, <code>.vcf</code>, <code>.txt</code>, <code>.tsv</code>, or <code>.csv</code> file here (parsed locally in your browser)</span>
+            <span>Drop a <code>.bed</code>, <code>.narrowPeak</code>, <code>.vcf</code>, <code>.txt</code>, <code>.tsv</code>, or <code>.csv</code> file here · parsed locally</span>
             <label class="btn btn-sm" style="margin:0;">
               Choose file
               <input id="batch-file" type="file" accept=".bed,.narrowPeak,.broadPeak,.vcf,.txt,.tsv,.csv,.list" style="display:none;" onchange="handleBatchFile(this.files[0])" />
             </label>
           </div>
-          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line — BED intervals (chr1 155627000 155636000), Telescope IDs (HML2_1q22), HERV/TE names (K113, K108, L1HS), gene symbols, Ensembl IDs (ENSG...), or GWAS rsIDs (rs12030596)..."></textarea>
+          <textarea id="batch-q" class="batch-box" placeholder="Paste one item per line: BED intervals, HERV/TE names, Alu/SVA IDs, miRNAs, lncRNAs, gene symbols, Ensembl IDs, TF names, or GWAS rsIDs..."></textarea>
           <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-primary" onclick="runLookup()">Check all items</button>
             <span id="batch-note" class="note-line"></span>
@@ -81,12 +81,13 @@
 
         <div class="examples">
           <span>Try:</span>
-          <button onclick="loadExampleSet('hml2_1q22')">HML-2 1q22 (Type 1)</button>
+          <button onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button>
           <button onclick="loadExampleSet('arrays')">Tandem arrays &amp; CNV</button>
-          <button onclick="loadExampleSet('hml2_t1_t2')">Type 1 vs. Type 2 HML-2</button>
-          <button onclick="loadExampleSet('bed')">BED regions (3 loci)</button>
+          <button onclick="loadExampleSet('alu_sva_reg')">Alu &amp; SVA enhancers</button>
+          <button onclick="loadExampleSet('rna_te')">TE-exon lncRNAs &amp; miRNAs</button>
+          <button onclick="loadExampleSet('hml2_t1_t2')">HML-2 Type 1 vs. Type 2</button>
+          <button onclick="loadExampleSet('bed')">BED regions</button>
           <button onclick="loadExampleSet('gwas')">GWAS rsIDs</button>
-          <button onclick="loadExampleSet('cancer')">Cancer &amp; non-ref ORFs</button>
         </div>
       </div>
 
@@ -95,7 +96,7 @@
           <h2 id="lookup-res-title">Matched elements</h2>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <button class="btn btn-sm" onclick="exportLookup('tsv')">Export TSV</button>
-            <button class="btn btn-sm" onclick="exportLookup('csv')">CSV (Excel)</button>
+            <button class="btn btn-sm" onclick="exportLookup('csv')">CSV</button>
             <button class="btn btn-sm" onclick="exportLookup('bed')">BED6</button>
             <button class="btn btn-sm" id="btn-export-orfs" onclick="exportLookupOrfs()">Per-ORF TSV</button>
             <button class="btn btn-sm" id="btn-export-faa" onclick="exportLookupFasta()">AA FASTA</button>
@@ -106,11 +107,13 @@
         <div id="lookup-alert" class="confound-note" style="display:none;"></div>
         <div id="lookup-filter-bar" class="chip-bar" style="display:none;">
           <button class="chip-btn active" data-lf="all" onclick="setLookupSubFilter('all')">All matched</button>
-          <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic / divergent</button>
-          <button class="chip-btn" data-lf="cnv" onclick="setLookupSubFilter('cnv')">Tandem array / multi-copy CNV</button>
-          <button class="chip-btn" data-lf="nonref" onclick="setLookupSubFilter('nonref')">Absent or rescued vs. GRCh38</button>
+          <button class="chip-btn" data-lf="poly" onclick="setLookupSubFilter('poly')">Polymorphic</button>
+          <button class="chip-btn" data-lf="ccre" onclick="setLookupSubFilter('ccre')">Enhancer / Promoter</button>
+          <button class="chip-btn" data-lf="tfbs" onclick="setLookupSubFilter('tfbs')">TF binding site</button>
+          <button class="chip-btn" data-lf="te_exon" onclick="setLookupSubFilter('te_exon')">Overlaps TE exon</button>
+          <button class="chip-btn" data-lf="cnv" onclick="setLookupSubFilter('cnv')">Tandem array / CNV</button>
+          <button class="chip-btn" data-lf="nonref" onclick="setLookupSubFilter('nonref')">Absent vs. GRCh38</button>
           <button class="chip-btn" data-lf="untagged" onclick="setLookupSubFilter('untagged')">Long-read only</button>
-          <button class="chip-btn" data-lf="gwas" onclick="setLookupSubFilter('gwas')">GWAS / eQTL linked</button>
         </div>
         <div class="table-surface">
           <table>
@@ -121,7 +124,7 @@
                 <th class="sortable" data-sort="type" onclick="toggleSort('lookup','type')">Type<span class="sort-ico"></span></th>
                 <th class="sortable" data-sort="var" onclick="toggleSort('lookup','var')">Population Variability<span class="sort-ico"></span></th>
                 <th>How It Varies &amp; In Whom</th>
-                <th class="sortable" data-sort="note" onclick="toggleSort('lookup','note')">Tagging &amp; Context<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="note" onclick="toggleSort('lookup','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
               </tr>
             </thead>
             <tbody id="lookup-tbody"></tbody>
@@ -132,8 +135,8 @@
 
       <div id="featured-section">
         <div class="sec-head">
-          <h2>Examples of human dark-genome variation</h2>
-          <span class="note-line">Click column headers to sort · click any row for ancestry frequencies, CNV/arrays, and AA/DNA sequences</span>
+          <h2>Examples across dark-genome classes</h2>
+          <span class="note-line">Click headers to sort · click any row for ancestry frequencies, enhancers, TFBS, CNV, and sequences</span>
         </div>
         <div class="table-surface">
           <table>
@@ -144,7 +147,7 @@
                 <th class="sortable" data-sort="type" onclick="toggleSort('featured','type')">Type<span class="sort-ico"></span></th>
                 <th class="sortable" data-sort="var" onclick="toggleSort('featured','var')">Population Variability<span class="sort-ico"></span></th>
                 <th>How It Varies &amp; In Whom</th>
-                <th class="sortable" data-sort="note" onclick="toggleSort('featured','note')">Tagging &amp; Context<span class="sort-ico"></span></th>
+                <th class="sortable" data-sort="note" onclick="toggleSort('featured','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
               </tr>
             </thead>
             <tbody id="featured-tbody"></tbody>
@@ -158,44 +161,51 @@
       <div class="page-head">
         <h1>Browse dark-genome &amp; transposon variation</h1>
         <p>
-          Filter across coding and non-coding elements, tandem arrays and copy-number variants, HML-2 Type 1/Type 2, and active LINE-1s, then export any slice directly to TSV, Excel CSV, or hg38 BED.
+          Filter coding and non-coding elements — HERVs, Alus, SVAs, LINE-1s, solo-LTRs, miRNAs, lncRNAs, enhancers, TF binding sites, and tandem arrays — and export any slice to TSV, CSV, or hg38 BED.
         </p>
       </div>
 
       <div class="toolbar">
-        <div class="toolbar-row">
-          <input id="b-q" type="text" placeholder="Filter cytoband (1q22, 7p22.1), gene, array, CRC, Type 1/2, rsID..." oninput="bPage=1;renderBrowse()" />
-          <select id="b-feat" onchange="bPage=1;renderBrowse()">
-            <option value="">Any subtype / annotation</option>
-            <option value="cnv">Tandem array / multi-copy CNV</option>
-            <option value="hml2_t1">HML-2 Type 1 (&Delta;292 / Np9)</option>
-            <option value="hml2_t2">HML-2 Type 2 (canonical Env / Rec)</option>
-            <option value="l1_active">Active dual-intact LINE-1 (ORF1 + ORF2)</option>
-            <option value="untagged">Long-read only (missed by SNPs)</option>
-            <option value="gwas">GWAS or eQTL / sQTL linked</option>
-            <option value="quiet">Quiet in healthy organs</option>
-          </select>
+        <div class="toolbar-row" style="grid-template-columns:1fr auto;">
+          <input id="b-q" type="text" placeholder="Filter by cytoband, HERV, AluYa5, SVA_F, TF name (CTCF, TP53, STAT1), enhancer (dELS, PLS), miRNA, lncRNA, cancer, or rsID..." oninput="bPage=1;renderBrowse()" />
           <button class="btn btn-sm" id="btn-reset-browse" onclick="resetBrowseFilters()" style="display:none;">Reset filters</button>
         </div>
 
         <div class="filter-matrix" aria-label="Multi-select catalog filters">
           <div class="fgroup">
             <span class="fgroup-lbl">Element class</span>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="bPage=1;renderBrowse()" /> HERVs &amp; HML-2</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="herv" checked onchange="bPage=1;renderBrowse()" /> HERVs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="bPage=1;renderBrowse()" /> LINE-1</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="alu" checked onchange="bPage=1;renderBrowse()" /> Alu</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="sva" checked onchange="bPage=1;renderBrowse()" /> SVA</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="sololtr" checked onchange="bPage=1;renderBrowse()" /> Solo-LTRs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="other_te" checked onchange="bPage=1;renderBrowse()" /> Other TEs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="bPage=1;renderBrowse()" /> Epigenome</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="mirna" checked onchange="bPage=1;renderBrowse()" /> miRNAs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="lncrna" checked onchange="bPage=1;renderBrowse()" /> lncRNAs</label>
             <label class="fbox"><input type="checkbox" class="b-cat-box" value="ncorf" checked onchange="bPage=1;renderBrowse()" /> Non-canonical ORFs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Non-coding RNAs</label>
-            <label class="fbox"><input type="checkbox" class="b-cat-box" value="teorf" onchange="bPage=1;renderBrowse()" /> Per-ORF TE records (16k)</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Other ncRNAs</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="epigenome" checked onchange="bPage=1;renderBrowse()" /> Epigenome</label>
+            <label class="fbox"><input type="checkbox" class="b-cat-box" value="teorf" onchange="bPage=1;renderBrowse()" /> Per-ORF TE records</label>
+          </div>
+          <div class="fgroup">
+            <span class="fgroup-lbl">Regulatory &amp; features</span>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="ccre" onchange="bPage=1;renderBrowse()" /> Enhancer / Promoter</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="bPage=1;renderBrowse()" /> TF binding site</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="bPage=1;renderBrowse()" /> Overlaps TE exon</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="poly_te" onchange="bPage=1;renderBrowse()" /> Polymorphic TE overlap</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="cnv" onchange="bPage=1;renderBrowse()" /> Tandem array / CNV</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="hml2_t1" onchange="bPage=1;renderBrowse()" /> HML-2 Type 1</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="hml2_t2" onchange="bPage=1;renderBrowse()" /> HML-2 Type 2</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="l1_active" onchange="bPage=1;renderBrowse()" /> Active LINE-1</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="untagged" onchange="bPage=1;renderBrowse()" /> Long-read only</label>
+            <label class="fbox"><input type="checkbox" class="b-feat-box" value="gwas" onchange="bPage=1;renderBrowse()" /> GWAS / eQTL</label>
           </div>
           <div class="fgroup">
             <span class="fgroup-lbl">Variability</span>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="nonref" checked onchange="bPage=1;renderBrowse()" /> Absent / rescued vs. GRCh38</label>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="nonref" checked onchange="bPage=1;renderBrowse()" /> Absent / rescued</label>
             <label class="fbox"><input type="checkbox" class="b-var-box" value="divergent" checked onchange="bPage=1;renderBrowse()" /> Ancestry-divergent</label>
             <label class="fbox"><input type="checkbox" class="b-var-box" value="variable" checked onchange="bPage=1;renderBrowse()" /> Polymorphic / CNV</label>
-            <label class="fbox"><input type="checkbox" class="b-var-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Non-coding</label>
+            <label class="fbox"><input type="checkbox" class="b-var-box" value="noncoding" checked onchange="bPage=1;renderBrowse()" /> Reference RNA</label>
             <label class="fbox"><input type="checkbox" class="b-var-box" value="conserved" checked onchange="bPage=1;renderBrowse()" /> Conserved</label>
           </div>
         </div>
@@ -205,7 +215,7 @@
         <span id="browse-count"></span>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button class="btn btn-sm" onclick="exportBrowse('tsv')">Export TSV</button>
-          <button class="btn btn-sm" onclick="exportBrowse('csv')">CSV (Excel)</button>
+          <button class="btn btn-sm" onclick="exportBrowse('csv')">CSV</button>
           <button class="btn btn-sm" onclick="exportBrowse('bed')">BED6</button>
           <button class="btn btn-sm" onclick="exportBrowseFasta()">AA FASTA</button>
         </div>
@@ -220,7 +230,7 @@
               <th class="sortable" data-sort="type" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></th>
               <th class="sortable" data-sort="var" onclick="toggleSort('browse','var')">Population Variability<span class="sort-ico"></span></th>
               <th>How It Varies &amp; In Whom</th>
-              <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Tagging &amp; Context<span class="sort-ico"></span></th>
+              <th class="sortable" data-sort="note" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></th>
             </tr>
           </thead>
           <tbody id="browse-tbody"></tbody>
@@ -234,7 +244,7 @@
       <div class="page-head">
         <h1>Per-donor retroelement &amp; dark-ORF burden</h1>
         <p>
-          Compare individual HPRC Release 2+3 donors (377 individuals; 754 phased haplotypes) across superpopulations — how many intact HERV ORFs, rescued ORFs, active LINE-1s, and polymorphic proviruses or solo-LTRs each genome carries.
+          Compare 377 HPRC Release 2+3 donors across superpopulations by intact HERV ORFs, rescued ORFs, active LINE-1s, and polymorphic proviruses or solo-LTRs.
         </p>
       </div>
 
@@ -244,7 +254,7 @@
             <tr>
               <th>Superpopulation</th>
               <th>Donors</th>
-              <th>Intact HERV ORFs (median)</th>
+              <th>Intact HERV ORFs</th>
               <th>Rescued HERV ORFs</th>
               <th>Dual-Intact Active L1s</th>
               <th>Poly Proviruses</th>
@@ -257,19 +267,19 @@
 
       <div class="toolbar">
         <div class="toolbar-row" style="grid-template-columns:1.5fr 1fr 1fr auto auto;">
-          <input id="d-q" type="text" placeholder="Search sample ID or population (e.g., HG002, NA19240, YRI, CEU, CHB)..." oninput="dPage=1;renderDonors()" />
+          <input id="d-q" type="text" placeholder="Search sample ID or population, e.g. HG002, NA19240, YRI, CEU..." oninput="dPage=1;renderDonors()" />
           <select id="d-sp" onchange="dPage=1;renderDonors()">
             <option value="">All superpopulations</option>
-            <option value="AFR">AFR (African)</option>
-            <option value="AMR">AMR (Admixed American)</option>
-            <option value="EAS">EAS (East Asian)</option>
-            <option value="EUR">EUR (European)</option>
-            <option value="SAS">SAS (South Asian)</option>
+            <option value="AFR">AFR — African</option>
+            <option value="AMR">AMR — Admixed American</option>
+            <option value="EAS">EAS — East Asian</option>
+            <option value="EUR">EUR — European</option>
+            <option value="SAS">SAS — South Asian</option>
           </select>
           <select id="d-sex" onchange="dPage=1;renderDonors()">
             <option value="">Any karyotype</option>
-            <option value="F">XX (Female)</option>
-            <option value="M">XY (Male)</option>
+            <option value="F">XX</option>
+            <option value="M">XY</option>
           </select>
           <button class="btn btn-sm" onclick="exportDonors('tsv')">TSV</button>
           <button class="btn btn-sm" onclick="exportDonors('csv')">CSV</button>
@@ -305,30 +315,48 @@
       <div class="page-head">
         <h1>Export ready-to-use tables, sequences &amp; API</h1>
         <p>
-          Download clean, publication- and Excel-ready tables showing how dark-genome elements vary and in whom — with GRCh38 and T2T-CHM13 coordinates, UniProt/Ensembl IDs, ancestry frequencies, and copy-number / array calls — or build custom HPRC proteomics FASTAs.
+          Download publication- and Excel-ready tables showing how dark-genome elements vary and in whom — including GRCh38 and CHM13 coordinates, ENCODE enhancers and TFBS, TE-exon overlaps, UniProt/Ensembl IDs, and copy-number distributions.
         </p>
       </div>
 
       <div class="sec-head">
         <h2>Ready-to-use variation tables</h2>
-        <span class="note-line">TSV for R/Python · CSV for Excel · BED6 for IGV/UCSC (CC-BY 4.0, no login)</span>
+        <span class="note-line">TSV for R/Python · CSV for Excel · BED6 for IGV/UCSC · CC-BY 4.0</span>
       </div>
       <div class="table-surface" style="margin-bottom:28px;">
         <table>
           <thead><tr><th>Curated Table</th><th>What It Contains</th><th style="width:230px;">Download</th></tr></thead>
           <tbody>
             <tr>
-              <td><strong>All polymorphic &amp; ancestry-divergent elements</strong></td>
-              <td class="note-line">How each element varies, AFR/AMR/EAS/EUR/SAS frequencies, highest/lowest ancestry, Fst, SNP tagging &amp; GWAS</td>
+              <td><strong>Polymorphic Alu &amp; SVA elements</strong></td>
+              <td class="note-line">13,192 HGSVC3 Alu and SVA insertions/deletions with AFR–SAS frequencies, Fst, ENCODE cCREs, TFBS &amp; RNA-exon hits</td>
               <td style="white-space:nowrap;">
-                <button class="btn btn-sm" onclick="exportSlice('poly','tsv')">TSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('poly','csv')">CSV</button>
-                <button class="btn btn-sm" onclick="exportSlice('poly','bed')">BED6</button>
+                <button class="btn btn-sm" onclick="exportSlice('alu_sva','tsv')">TSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('alu_sva','csv')">CSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('alu_sva','bed')">BED6</button>
               </td>
             </tr>
             <tr>
-              <td><strong>HML-2 catalog (349 loci, Type 1 vs. Type 2)</strong></td>
-              <td class="note-line">Type 1 (&Delta;292/Np9) vs. Type 2 (Rec), GRCh38 + T2T-CHM13 coords, UniProt refs, structural spectra &amp; CNV</td>
+              <td><strong>Enhancer &amp; TFBS-overlapping TEs</strong></td>
+              <td class="note-line">HERVs, Alus, SVAs, LINE-1s, and solo-LTRs overlapping ENCODE v3 promoters/enhancers and 340-TF ChIP-seq clusters</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" onclick="exportSlice('reg_te','tsv')">TSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('reg_te','csv')">CSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('reg_te','bed')">BED6</button>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>miRNAs &amp; lncRNAs overlapping TE exons</strong></td>
+              <td class="note-line">Human miRNAs and GENCODE v46 lncRNAs with exonic TE families, exonic TE %, polymorphic TE hits, cCREs &amp; TFBS</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" onclick="exportSlice('rna_te','tsv')">TSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('rna_te','csv')">CSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('rna_te','bed')">BED6</button>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>HML-2 catalog — Type 1 vs. Type 2</strong></td>
+              <td class="note-line">349 loci with canonical frameshift routes, Gag-Pro-Pol-Env, Type 1/2 classification, CHM13 coords, UniProt &amp; CNV</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('herv','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('herv','csv')">CSV</button>
@@ -336,8 +364,8 @@
               </td>
             </tr>
             <tr>
-              <td><strong>Tandem arrays &amp; multi-copy CNV loci (51)</strong></td>
-              <td class="note-line">7p22.1 (1–6 copies), 1p31.1b (1–4 copies), acrocentric arrays (13p/15p/21p/22p), 8p23.1, Yq11.23 &amp; copy distributions</td>
+              <td><strong>Tandem arrays &amp; multi-copy CNV loci</strong></td>
+              <td class="note-line">51 multi-copy HML-2 loci including 7p22.1, 1p31.1b, acrocentric arrays, 8p23.1, and Yq11.23 copy distributions</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('cnv','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('cnv','csv')">CSV</button>
@@ -345,8 +373,17 @@
               </td>
             </tr>
             <tr>
-              <td><strong>Non-reference &amp; rescued ORFs absent from GRCh38</strong></td>
-              <td class="note-line">Who carries them (AFR–SAS), defining HPRC edits, transcript IDs, provenance &amp; translated AA sequences</td>
+              <td><strong>All polymorphic &amp; ancestry-divergent elements</strong></td>
+              <td class="note-line">AFR/AMR/EAS/EUR/SAS frequencies, highest/lowest ancestry, Fst, SNP tagging, enhancers, TFBS &amp; GWAS</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" onclick="exportSlice('poly','tsv')">TSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('poly','csv')">CSV</button>
+                <button class="btn btn-sm" onclick="exportSlice('poly','bed')">BED6</button>
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Non-reference &amp; rescued ORFs</strong></td>
+              <td class="note-line">Absent or disrupted in GRCh38; AFR–SAS carrier frequencies, haplotype edits, transcript IDs &amp; AA sequences</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('nonref','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('nonref','csv')">CSV</button>
@@ -354,8 +391,8 @@
               </td>
             </tr>
             <tr>
-              <td><strong>All 7,391 non-canonical &amp; Ribo-seq ORFs</strong></td>
-              <td class="note-line">GRCh38 coords, Ensembl/transcript/UniProt IDs, source PMIDs, ancestry intactness &amp; AA sequences</td>
+              <td><strong>Non-canonical &amp; Ribo-seq ORFs</strong></td>
+              <td class="note-line">7,391 ORFs with GRCh38 coords, Ensembl/UniProt IDs, cCREs/TFBS, ancestry intactness &amp; AA sequences</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('ncorf','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('ncorf','csv')">CSV</button>
@@ -363,8 +400,8 @@
               </td>
             </tr>
             <tr>
-              <td><strong>Active dual-intact LINE-1s (1,341)</strong></td>
-              <td class="note-line">Retrotransposition-competent L1HS/L1PA2 with ORF1 + ORF2 haplotype counts, ancestry frequencies &amp; SNP r&sup2;</td>
+              <td><strong>Active dual-intact LINE-1s</strong></td>
+              <td class="note-line">1,341 retrotransposition-competent L1HS/L1PA2 with ORF1/ORF2 haplotype counts, ancestry frequencies &amp; SNP r&sup2;</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('l1_active','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('l1_active','csv')">CSV</button>
@@ -372,8 +409,8 @@
               </td>
             </tr>
             <tr>
-              <td><strong>Long-read-only loci missed by short reads (r&sup2; &lt; 0.5)</strong></td>
-              <td class="note-line">Polymorphic dark-genome elements and TEs that short-read SNP arrays/imputation fail to tag</td>
+              <td><strong>Long-read-only loci missed by SNPs</strong></td>
+              <td class="note-line">Polymorphic dark-genome elements with short-read SNP tag r&sup2; &lt; 0.5</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportSlice('untagged','tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportSlice('untagged','csv')">CSV</button>
@@ -381,8 +418,8 @@
               </td>
             </tr>
             <tr>
-              <td><strong>GWAS &amp; MAGE eQTL/sQTL links (441)</strong></td>
-              <td class="note-line">Lead rsIDs, LD r&sup2;, GWAS traits / eQTL target genes, P-values/PIPs, and tagged retroelements</td>
+              <td><strong>GWAS &amp; MAGE eQTL/sQTL links</strong></td>
+              <td class="note-line">441 lead rsIDs, LD r&sup2;, GWAS traits, eQTL target genes, P-values/PIPs, and tagged retroelements</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportGwas('tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportGwas('csv')">CSV</button>
@@ -390,7 +427,7 @@
             </tr>
             <tr>
               <td><strong>377 HPRC individual donor burdens</strong></td>
-              <td class="note-line">Per-sample superpopulation, 1KGP pop, karyotype, intact/rescued HERV ORFs, active L1s, proviruses &amp; solo-LTRs</td>
+              <td class="note-line">Per-sample superpopulation, population, karyotype, intact/rescued HERV ORFs, active L1s, proviruses &amp; solo-LTRs</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-sm" onclick="exportDonors('tsv')">TSV</button>
                 <button class="btn btn-sm" onclick="exportDonors('csv')">CSV</button>
@@ -424,12 +461,14 @@
             <table>
               <thead><tr><th>Dataset</th><th>File</th></tr></thead>
               <tbody>
-                <tr><td>HML-2 catalog incl. arrays &amp; CNV (349)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
+                <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,793)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
+                <tr><td>miRNAs (1,918) &amp; TE-exon lncRNAs (17,277)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> · <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a></td></tr>
+                <tr><td>HML-2 catalog incl. frameshifts &amp; CNV (349)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
                 <tr><td>Non-canonical &amp; Ribo-seq ORFs + AA/exons (7,391)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
                 <tr><td>All Pfam-verified TE ORFs (16,013)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
                 <tr><td>TE structural loci (9,988) &amp; traits (2,489)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> · <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
                 <tr><td>LINE-1 catalog (4,913) &amp; Solo-LTRs (217)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a> · <a href="data/sololtr_217.json" download>sololtr_217.json</a></td></tr>
-                <tr><td>Non-coding dark transcripts (1,992) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> · <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
+                <tr><td>Other ncRNAs (1,992) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> · <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
               </tbody>
             </table>
           </div>
@@ -443,7 +482,7 @@ curl "http://127.0.0.1:8010/api/noncoding?biotype=lincRNA&amp;limit=20"
 curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"
 curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
             <p style="font-size:13.5px;color:var(--muted);margin:0;line-height:1.6;">
-              Worstell D., Coffin Lab (Tufts University), 2026.<br/>
+              Worstell D., Coffin Lab, Tufts University, 2026.<br/>
               Source: <a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">github.com/dmworstell/PanDarkDB</a> ·
               Retroelement reference: <a href="https://github.com/dmworstell/pan-herv-pangenome" target="_blank" rel="noopener">pan-herv-pangenome</a> ·
               Epitope finder: <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a>.
@@ -455,14 +494,14 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
   </main>
 
   <div id="backdrop" class="backdrop" onclick="closeSheet()"></div>
-  <aside id="sheet" class="sheet" aria-label="Locus variation detail">
+  <aside id="sheet" class="sheet" aria-label="Element details">
     <div class="sheet-head">
       <div>
-        <h3 id="sheet-title">Locus</h3>
+        <h3 id="sheet-title">Element</h3>
         <div id="sheet-sub" class="note-line" style="margin-top:3px;"></div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button class="btn btn-sm" onclick="exportCurrentSheetRecord()">Export TSV</button>
+        <button class="btn btn-sm" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">Export TSV</button>
         <button class="btn btn-sm" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button>
         <button class="btn btn-sm" onclick="closeSheet()">Close</button>
       </div>
@@ -475,6 +514,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> · <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=3.3"></script>
+  <script src="js/app.js?v=3.4"></script>
 </body>
 </html>
