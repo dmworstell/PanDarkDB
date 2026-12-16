@@ -392,6 +392,65 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
 .fiber-cell.is-open .fc-dot { background: #0f766e; }
 .fiber-cell .fc-cnt { font-family: var(--mono); font-size: 11px; }
 
+/* Instant floating hover popover (replaces slow native tooltips & de-crams dense UI) */
+.pan-tip {
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 9999;
+  max-width: 340px;
+  padding: 7px 10px;
+  background: #16202a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 3px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
+  font-size: 11.5px;
+  line-height: 1.42;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.08s ease;
+}
+.pan-tip.open { opacity: 1; visibility: visible; }
+.pan-tip .pt-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 3px;
+  word-break: break-word;
+}
+.pan-tip .pt-line {
+  color: #cbd5e1;
+  margin-top: 2px;
+  word-break: break-word;
+}
+.pan-tip .pt-k { color: #94a3b8; font-weight: 600; }
+.pan-tip .pt-m { font-family: var(--mono); color: #f8fafc; }
+
+/* Quiet inline (?) help indicator for section methodology on hover */
+.info-dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; margin-left: 5px;
+  border-radius: 50%; border: 1px solid #cbd5e1;
+  background: #f8fafc; color: #64748b;
+  font-size: 9.5px; font-weight: 700; font-family: var(--sans);
+  cursor: help; vertical-align: middle; line-height: 1;
+}
+.info-dot:hover, .info-dot:focus { border-color: var(--accent); color: var(--accent); outline: none; }
+
+/* Compact color-coded RepeatMasker element chips in per-exon RNA breakdown */
+.te-chip-wrap { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.te-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 6px; border-radius: 2px;
+  border: 1px solid var(--line); background: #fafafa;
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  color: #1e293b; cursor: help; line-height: 1.45;
+}
+.te-chip i { width: 6px; height: 6px; border-radius: 1px; display: inline-block; flex-shrink: 0; }
+.te-chip:hover { border-color: #94a3b8; background: #f1f5f9; }
+.hover-hint { border-bottom: 1px dotted #cbd5e1; cursor: help; }
+
 /* Accessible keyboard & touch ancestry mini-bars */
 .anc-mini-btn {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;

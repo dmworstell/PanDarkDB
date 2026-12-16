@@ -1375,7 +1375,131 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
   DB.unified = unified;
 }
 
+function initPanTip() {
+  const tipEl = document.getElementById('pan-tip');
+  if (!tipEl || tipEl._bound) return;
+  tipEl._bound = true;
+  let activeTarget = null;
+  let hideTimer = null;
+  let lastX = 0, lastY = 0;
+
+  const formatTipHtml = (raw) => {
+    const str = String(raw || '').trim();
+    if (!str) return '';
+    // Split on explicit `||` line breaks, or neatly chunk long ` · ` SVG titles into title + structured lines
+    let parts = str.includes('||') ? str.split('||') : str.split(/\s+·\s+/);
+    parts = parts.map(s => s.trim()).filter(Boolean);
+    if (!parts.length) return '';
+    const title = parts[0];
+    const rest = parts.slice(1);
+    let html = `<div class="pt-title">${esc(title)}</div>`;
+    rest.forEach(line => {
+      const m = line.match(/^([^:]{2,26}):\s+(.+)$/);
+      if (m) {
+        html += `<div class="pt-line"><span class="pt-k">${esc(m[1])}:</span> ${esc(m[2])}</div>`;
+      } else {
+        html += `<div class="pt-line">${esc(line)}</div>`;
+      }
+    });
+    return html;
+  };
+
+  const positionTip = (x, y) => {
+    const pad = 12;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = tipEl.getBoundingClientRect();
+    let left = x + 14;
+    let top = y + 14;
+    if (left + rect.width > vw - pad) left = Math.max(pad, x - rect.width - 12);
+    if (top + rect.height > vh - pad) top = Math.max(pad, y - rect.height - 12);
+    tipEl.style.left = `${Math.round(left)}px`;
+    tipEl.style.top = `${Math.round(top)}px`;
+  };
+
+  const getTipForNode = (startNode) => {
+    let el = startNode;
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (el.getAttribute) {
+        const dt = el.getAttribute('data-tip');
+        if (dt) return { node: el, text: dt };
+        const st = el.getAttribute('data-svg-tip');
+        if (st) return { node: el, text: st };
+        // Intercept SVG <title> children on hover so slow native browser tooltips never collide
+        if (el.namespaceURI === 'http://www.w3.org/2000/svg') {
+          const tChild = el.querySelector(':scope > title');
+          if (tChild && tChild.textContent && tChild.textContent.trim()) {
+            const txt = tChild.textContent.trim();
+            el.setAttribute('data-svg-tip', txt);
+            tChild.remove();
+            return { node: el, text: txt };
+          }
+        }
+      }
+      el = el.parentNode;
+    }
+    return null;
+  };
+
+  const show = (node, text, x, y) => {
+    clearTimeout(hideTimer);
+    if (activeTarget !== node) {
+      activeTarget = node;
+      tipEl.innerHTML = formatTipHtml(text);
+    }
+    tipEl.classList.add('open');
+    tipEl.setAttribute('aria-hidden', 'false');
+    positionTip(x, y);
+  };
+
+  const hide = (immediate = false) => {
+    clearTimeout(hideTimer);
+    if (immediate) {
+      activeTarget = null;
+      tipEl.classList.remove('open');
+      tipEl.setAttribute('aria-hidden', 'true');
+    } else {
+      hideTimer = setTimeout(() => {
+        activeTarget = null;
+        tipEl.classList.remove('open');
+        tipEl.setAttribute('aria-hidden', 'true');
+      }, 60);
+    }
+  };
+
+  document.addEventListener('mouseover', e => {
+    lastX = e.clientX; lastY = e.clientY;
+    const hit = getTipForNode(e.target);
+    if (hit) show(hit.node, hit.text, e.clientX, e.clientY);
+    else if (activeTarget) hide(false);
+  });
+  document.addEventListener('mousemove', e => {
+    if (!activeTarget) return;
+    lastX = e.clientX; lastY = e.clientY;
+    positionTip(e.clientX, e.clientY);
+  });
+  document.addEventListener('mouseout', e => {
+    if (activeTarget && (!e.relatedTarget || !activeTarget.contains(e.relatedTarget))) {
+      const next = e.relatedTarget ? getTipForNode(e.relatedTarget) : null;
+      if (next) show(next.node, next.text, lastX, lastY);
+      else hide(false);
+    }
+  });
+  document.addEventListener('focusin', e => {
+    const hit = getTipForNode(e.target);
+    if (hit) {
+      const r = hit.node.getBoundingClientRect();
+      show(hit.node, hit.text, r.left + r.width / 2, r.bottom);
+    }
+  });
+  document.addEventListener('focusout', () => hide(true));
+  document.addEventListener('mousedown', () => hide(true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', () => hide(true), true);
+}
+
 async function init() {
+  initPanTip();
   initDropzone();
   updateSortHeaders('featured');
   updateSortHeaders('lookup');
@@ -1473,10 +1597,13 @@ function renderAncSpark(r) {
   if (vals.length < 3) return '';
   const exact = vals.map(([k, , v]) => `${k} ${Math.round(Number(v) * 100)}%`).join(' · ');
   const fullLabel = r.freqWhat ? `${r.freqWhat}: ${exact}` : exact;
+  const fstVal = r.trait?.fst ?? r.raw?.fst ?? null;
+  const tipParts = [r.freqWhat || 'Population frequency by ancestry', exact];
+  if (fstVal != null && Number(fstVal) > 0) tipParts.push(`Global Fst: ${Number(fstVal).toFixed(3)}`);
   const bars = vals.map(([, , v]) => `<span><i style="height:${Math.max(2, Math.round(Math.min(1, Math.max(0, Number(v))) * 12))}px"></i></span>`).join('');
   const lbls = vals.map(([k]) => `<span>${k[0]}</span>`).join('');
   return `<div>
-    <button type="button" class="anc-mini-btn" aria-expanded="false" aria-label="${esc(fullLabel)}. Activate to show values" title="${esc(fullLabel)}" onclick="event.stopPropagation();toggleAncReadout(this)">
+    <button type="button" class="anc-mini-btn" aria-expanded="false" aria-label="${esc(fullLabel)}" data-tip="${esc(tipParts.join('||'))}" onclick="event.stopPropagation();toggleAncReadout(this)">
       <span class="anc-mini-bars" aria-hidden="true">${bars}</span>
       <span class="anc-mini-lbls" aria-hidden="true">${lbls}</span>
     </button>
@@ -1486,38 +1613,65 @@ function renderAncSpark(r) {
 
 function renderContextCellHtml(r) {
   const topBits = [];
+  const tipLines = [];
   if (r.fire && (r.fire.nh > 0 || (r.fire.h2 && r.fire.h2[2] > 0))) {
     const fPct = r.fire.nh > 0 ? Math.round(r.fire.pa) : r.fire.h2[2].toFixed(0);
-    topBits.push(`<span class="ccre-item" title="HPRC Rel. 2 Fiber-seq FIRE single-molecule open chromatin"><span class="ccre-dot ccre-fire"></span>FIRE ${fPct}%</span>`);
+    topBits.push(`<span class="ccre-item"><span class="ccre-dot ccre-fire"></span>FIRE ${fPct}%</span>`);
+    if (r.fire.nh > 0) {
+      const hTot = DB.fireMeta?.total_haps || 78;
+      tipLines.push(`HPRC Rel. 2 Fiber-seq FIRE: ${r.fire.pa.toFixed(1)}% pooled · ${r.fire.nh}/${hTot} haps (${r.fire.nd} donors)`);
+      if (r.fire.hsca) tipLines.push(`Haplotype-selective (HSCA): ${r.fire.hsca} donors (max |Δ| ${r.fire.hd.toFixed(1)}%)`);
+    } else if (r.fire.h2) {
+      tipLines.push(`HPRC HML-2 Fiber-seq: ${r.fire.h2[2].toFixed(1)}% pooled (${r.fire.h2[7].toFixed(0)}% haps ≥10% open, ${r.fire.h2[0]} donors)`);
+    }
+  }
+  if (r.fire?.mc5) {
+    tipLines.push(`PacBio 5mC flank shift: ${r.fire.mc5[0] > 0 ? '+' : ''}${r.fire.mc5[0].toFixed(2)}% CpG`);
   }
   if (r.ccre) {
-    r.ccre.split(',').slice(0, 2).forEach(t => {
+    const maxCcre = topBits.length ? 2 : 2;
+    r.ccre.split(',').slice(0, maxCcre).forEach(t => {
       const tok = t.trim();
       topBits.push(`<span class="ccre-item"><span class="ccre-dot ${ccreDotClass(tok)}"></span>${esc(tok)}</span>`);
     });
-  }
-  const subBits = [];
-  if (r.fire && r.fire.nh > 0) {
-    const hTot = DB.fireMeta?.total_haps || '';
-    subBits.push(`${r.fire.nh}${hTot ? '/' + hTot : ''} FIRE haps${r.fire.hsca ? ' · HSCA (' + r.fire.hsca + ')' : ''}`);
-  } else if (r.fire && r.fire.h2) {
-    subBits.push(`${r.fire.h2[7].toFixed(0)}% haps ≥10% open (${r.fire.h2[0]} donors)`);
+    tipLines.push(`ENCODE cCRE: ${ccreHuman(r.ccre)}`);
   }
   if (r.ntf > 0) {
-    const tfPreview = (r.tfbs || '').split(',').slice(0, 3).join(', ');
-    subBits.push(`${r.ntf} TF${r.ntf === 1 ? '' : 's'}${tfPreview ? ' · ' + tfPreview : ''}`);
+    tipLines.push(`Bound TFs (${r.ntf}): ${r.tfbs || 'ENCODE ChIP-seq'}`);
   }
   if ((r.kind === 'lncrna' || r.kind === 'pseudogene') && r.raw.te_nx > 0) {
-    subBits.push(`${r.raw.te_pct}% TE exon`);
+    tipLines.push(`TE-exon overlap: ${r.raw.te_nx}/${r.raw.nx} exons (${r.raw.te_pct}%) · ${trimText(r.raw.te_sub || r.raw.te_cls || '', 60)}`);
   } else if (r.kind === 'mirna' && r.raw.te_pct > 0) {
+    tipLines.push(`TE overlap: ${r.raw.te_pct}% · ${r.raw.te_sub || r.raw.te_cls || ''}`);
+  } else if (r.teExonInfo) {
+    tipLines.push(`Overlaps RNA: ${trimText(r.teExonInfo, 60)}`);
+  }
+
+  // Keep visible subline compact (max 2 short metrics) — full breakdown appears instantly on hover!
+  const subBits = [];
+  if (r.fire && r.fire.hsca > 0) {
+    subBits.push(`HSCA (${r.fire.hsca})`);
+  } else if (r.fire && r.fire.nh > 0) {
+    subBits.push(`${r.fire.nh}/${DB.fireMeta?.total_haps || 78} haps`);
+  }
+  if (r.ntf > 0) {
+    subBits.push(`${r.ntf} TF${r.ntf === 1 ? '' : 's'}`);
+  }
+  if ((r.kind === 'lncrna' || r.kind === 'pseudogene') && r.raw.te_nx > 0 && subBits.length < 2) {
+    subBits.push(`${r.raw.te_pct}% TE exon`);
+  } else if (r.kind === 'mirna' && r.raw.te_pct > 0 && subBits.length < 2) {
     subBits.push(`${r.raw.te_pct}% TE`);
   }
+
+  const tipAttr = tipLines.length ? ` data-tip="${esc(['Regulatory & Chromatin Context', ...tipLines].join('||'))}"` : '';
   if (topBits.length || subBits.length) {
     const line1 = topBits.length ? `<div class="reg-inline">${topBits.join('')}</div>` : '';
-    const line2 = subBits.length ? `<span class="sub">${esc(subBits.join(' · '))}</span>` : '';
-    return line1 + line2;
+    const line2 = subBits.length ? `<span class="sub">${esc(subBits.slice(0, 2).join(' · '))}</span>` : '';
+    return `<div${tipAttr}>${line1}${line2}</div>`;
   }
-  return `<span style="color:var(--muted);font-size:12.5px;">${esc(r.note)}</span>`;
+  const shortNote = trimText(r.note, 34);
+  const noteTip = r.note && r.note.length > 34 ? ` data-tip="${esc(`Context||${r.note}`)}"` : '';
+  return `<span style="color:var(--muted);font-size:12.5px;"${noteTip}>${esc(shortNote)}</span>`;
 }
 
 function renderRecordRows(tbodyId, rows) {
@@ -1547,12 +1701,38 @@ function renderRecordRows(tbodyId, rows) {
       : '';
     const pinned = compareMap.has(r.uid);
     const recHref = `#browse?uid=${encodeURIComponent(r.uid)}`;
+
+    // Build crisp rich hover tooltips for table cells so visible rows stay scannable & uncrowded
+    const spanBp = (r.start > 0 && r.end > r.start) ? (r.end - r.start) : 0;
+    const nameTip = [
+      r.name,
+      r.subId && r.subId !== r.name ? `ID: ${r.subId}` : '',
+      r.raw?.alias ? `Aliases: ${r.raw.alias}` : '',
+      r.origin ? `Source: ${r.origin}` : '',
+      'Click row to open full detail sheet',
+    ].filter(Boolean).join('||');
+    const posTip = r.start > 0
+      ? [`GRCh38 ${r.band || r.chrom}`, `Coords: ${r.chrom}:${r.start.toLocaleString()}–${(r.end || r.start).toLocaleString()} (${r.strand || '.'})`, spanBp ? `Span: ${spanBp.toLocaleString()} bp` : '', r.chm13 ? `T2T-CHM13: ${r.chm13}` : ''].filter(Boolean).join('||')
+      : (r.chm13 ? `Not in GRCh38||T2T-CHM13: ${r.chm13}` : '');
+    const typeTip = [
+      `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''}`,
+      r.routesStr ? `Routes: ${r.routesStr}` : '',
+      r.uniprot ? `UniProt: ${r.uniprot}` : '',
+    ].filter(Boolean).join('||');
+    const howShort = trimText(r.how, 56);
+    const howTipParts = [
+      r.varLabel || 'Variation summary',
+      r.how,
+      r.tagSnp ? `Short-read tag: ${r.tagSnp}${r.tagR2 != null ? ' (r²=' + Number(r.tagR2).toFixed(2) + ')' : ''}` : (r.untagged ? 'Tagging: Long-read only (untagged in 1KGP)' : ''),
+      r.hasCnv && r.cnv ? `Copy number: ${r.cnv.mc}/${r.cnv.el || r.cnv.kn} multi-copy (max ${r.cnv.max_cp}x)` : '',
+    ].filter(Boolean);
+
     tr.innerHTML = `
-      <td><a class="cell-link" href="${recHref}" onclick="event.preventDefault();event.stopPropagation();openRecordSheet(DB.byUid['${esc(r.uid)}'])">${esc(r.name)}</a><span class="sub mono">${esc(subTag)}</span>${reasonHtml}</td>
-      <td class="pos-cell"><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
-      <td class="col-type"><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(r.typeSub)}</span></td>
+      <td data-tip="${esc(nameTip)}"><a class="cell-link" href="${recHref}" onclick="event.preventDefault();event.stopPropagation();openRecordSheet(DB.byUid['${esc(r.uid)}'])">${esc(r.name)}</a><span class="sub mono">${esc(trimText(subTag, 38))}</span>${reasonHtml}</td>
+      <td class="pos-cell"${posTip ? ` data-tip="${esc(posTip)}"` : ''}><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
+      <td class="col-type"${r.routesStr || r.uniprot ? ` data-tip="${esc(typeTip)}"` : ''}><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(trimText(r.typeSub, 28))}</span></td>
       <td class="col-var">${statusDot(r.varTier, r.varLabel)}${renderAncSpark(r)}</td>
-      <td>${esc(r.how)}</td>
+      <td data-tip="${esc(howTipParts.join('||'))}">${esc(howShort)}</td>
       <td class="col-reg">${renderContextCellHtml(r)}</td>
       <td style="text-align:right;vertical-align:middle;"><button type="button" class="pin-btn ${pinned ? 'pinned' : ''}" aria-label="${pinned ? 'Unpin ' + esc(r.name) + ' from comparison' : 'Pin ' + esc(r.name) + ' to compare'}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')">${pinned ? bi('check2', 12) + ' Pinned' : bi('plus-lg', 13)}</button></td>
     `;
@@ -3411,31 +3591,50 @@ function renderFiberSeqBlock(r) {
 
   const rows = [];
   if (f && f.nh > 0) {
-    const hapStr = `${f.nh}${totHap ? ' / ' + totHap : ''} HPRC haplotypes (${f.nd}${totDon ? '/' + totDon : ''} donors)`;
-    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><strong>${f.pa.toFixed(1)}% pooled accessible fibers</strong> &middot; called in ${esc(hapStr)}<span class="sub">Median ${f.ma.toFixed(1)}% &middot; Max ${f.xa.toFixed(1)}% &middot; ${f.npk} consensus FIRE element${f.npk === 1 ? '' : 's'} (peak rule: &ge;20% open, &ge;4 FIRE reads, primary LCL runs)</span></dd>`);
+    const hapStr = `${f.nh}${totHap ? '/' + totHap : ''} haps · ${f.nd}${totDon ? '/' + totDon : ''} donors`;
+    const fireTip = [
+      'HPRC Release 2 Fiber-seq FIRE (LCLs)',
+      `Pooled open fibers: ${f.pa.toFixed(1)}%`,
+      `Median / Max haplotype: ${f.ma.toFixed(1)}% / ${f.xa.toFixed(1)}%`,
+      `Called carriers: ${f.nh}/${totHap || 78} haplotypes (${f.nd}/${totDon || 39} primary donors)`,
+      `Consensus FIRE elements: ${f.npk} (rule: ≥20% open, ≥4 FIRE reads)`,
+    ].join('||');
+    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><span class="hover-hint" data-tip="${esc(fireTip)}"><strong>${f.pa.toFixed(1)}% open</strong> (${esc(hapStr)})</span><span class="sub">Med ${f.ma.toFixed(1)}% &middot; Max ${f.xa.toFixed(1)}% &middot; ${f.npk} peak${f.npk === 1 ? '' : 's'}</span></dd>`);
   } else {
-    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><span class="note-line">0 called FIRE peaks (&ge;20% fibers open) in HPRC Rel. 2 LCLs${totDon ? ' (' + totDon + ' primary donors)' : ''}</span></dd>`);
+    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><span class="note-line">0 peaks in HPRC LCLs${totDon ? ' (' + totDon + ' donors)' : ''}</span></dd>`);
   }
 
   if (f && f.h2) {
     const [nd, nh, pooled, med, q1, q3, mx, pctAct, fcov, tcov] = f.h2;
-    rows.push(`<dt>All-fiber HML-2</dt><dd><strong>${pooled.toFixed(1)}% pooled actuation</strong> (${fcov.toLocaleString()}/${tcov.toLocaleString()} fibers across ${nd} HPRC donors, ${nh} haps)<span class="sub">Median ${med.toFixed(1)}% (IQR ${q1.toFixed(1)}&ndash;${q3.toFixed(1)}%, max ${mx.toFixed(1)}%) &middot; ${pctAct.toFixed(1)}% of haplotypes &ge;10% accessible</span></dd>`);
+    const h2Tip = [
+      'All-fiber HML-2 primary reanalysis',
+      `Pooled actuation: ${pooled.toFixed(1)}% (${fcov.toLocaleString()}/${tcov.toLocaleString()} fibers)`,
+      `Cohort: ${nd} HPRC donors (${nh} haplotypes, coverage ≥10)`,
+      `Haplotype median: ${med.toFixed(1)}% (IQR ${q1.toFixed(1)}–${q3.toFixed(1)}%, max ${mx.toFixed(1)}%)`,
+      `Active haplotypes (≥10% open): ${pctAct.toFixed(1)}%`,
+    ].join('||');
+    rows.push(`<dt>All-fiber HML-2</dt><dd><span class="hover-hint" data-tip="${esc(h2Tip)}"><strong>${pooled.toFixed(1)}% pooled</strong> &middot; ${pctAct.toFixed(0)}% haps &ge;10% open (${nd} donors)</span></dd>`);
   }
 
   if (f && f.hsca > 0) {
     const hBits = [];
     if (f.hg) hBits.push(`${f.hg} genetically haplotype-specific`);
     if (f.he) hBits.push(`${f.he} epigenetically selective`);
-    const hDetail = hBits.length ? ` (${hBits.join(', ')})` : (f.hv ? ' · cis-het variant present' : '');
-    rows.push(`<dt>Haplotype-selective</dt><dd><strong>${f.hsca} HPRC donor${f.hsca === 1 ? '' : 's'} with allele-specific FIRE (HSCA)</strong> &middot; max |H1&minus;H2| = ${f.hd.toFixed(1)}%${esc(hDetail)}</dd>`);
+    const hTip = [
+      'Haplotype-Selective Chromatin Accessibility (HSCA)',
+      `Donors with Hap1 vs. Hap2 FIRE asymmetry: ${f.hsca}`,
+      `Max |H1 − H2| difference: ${f.hd.toFixed(1)}%`,
+      hBits.length ? `Mechanism: ${hBits.join(', ')}` : (f.hv ? 'Cis-het variant overlaps peak' : ''),
+    ].filter(Boolean).join('||');
+    rows.push(`<dt>Haplotype-selective</dt><dd><span class="hover-hint" data-tip="${esc(hTip)}"><strong>${f.hsca} donor${f.hsca === 1 ? '' : 's'}</strong> &middot; max |&Delta;| ${f.hd.toFixed(1)}%${f.hg ? ' (genetic)' : (f.he ? ' (epigenetic)' : '')}</span></dd>`);
   }
   if (f && f.fq != null) {
-    rows.push(`<dt>Polymorphic FIRE-QTL</dt><dd class="mono">BH q = ${esc(String(f.fq))}${f.fq < 0.05 ? ' <strong style="color:var(--accent);">(significant)</strong>' : ''}</dd>`);
+    rows.push(`<dt>Polymorphic FIRE-QTL</dt><dd class="mono">BH q = ${esc(String(f.fq))}${f.fq < 0.05 ? ' <strong style="color:var(--accent);">(sig.)</strong>' : ''}</dd>`);
   }
   if (f && f.mc5) {
     const [md, mp] = f.mc5;
-    const dir = md < 0 ? 'hypomethylation' : 'hypermethylation';
-    rows.push(`<dt>PacBio 5mC (flank)</dt><dd><strong>${md > 0 ? '+' : ''}${md.toFixed(2)}% CpG ${dir}</strong> in heterozygotes${mp ? ` (p = ${esc(mp)})` : ''}</dd>`);
+    const dir = md < 0 ? 'hypo' : 'hyper';
+    rows.push(`<dt>PacBio 5mC (flank)</dt><dd data-tip="${esc(`HPRC PacBio 5mC flanking CpG shift||Delta: ${md > 0 ? '+' : ''}${md.toFixed(2)}% CpG ${dir}methylation in heterozygotes||p-value: ${mp || 'NA'}`)}"><span class="hover-hint"><strong>${md > 0 ? '+' : ''}${md.toFixed(2)}%</strong> (${dir}methylation${mp ? ', p=' + esc(mp) : ''})</span></dd>`);
   }
 
   let peakHtml = '';
@@ -3445,27 +3644,29 @@ function renderFiberSeqBlock(r) {
       let rel = (mid - r.start) / span;
       if (isMinus) rel = 1 - rel;
       const where = rel <= 0.18 ? "5' end / LTR" : (rel >= 0.82 ? "3' end / LTR" : 'Internal');
-      return `<tr>
+      const pkTip = `Consensus FIRE Peak||Coords: ${r.chrom}:${ps.toLocaleString()}–${pe.toLocaleString()} (${(pe - ps).toLocaleString()} bp)||Position: ${where}||Pooled open: ${pa.toFixed(1)}% in ${nh}/${totHap || 78} HPRC haps${nhsca ? '||HSCA donors: ' + nhsca : ''}`;
+      return `<tr data-tip="${esc(pkTip)}">
         <td class="mono">${esc(r.chrom)}:${ps.toLocaleString()}&ndash;${pe.toLocaleString()}</td>
         <td>${esc(where)}</td>
-        <td class="mono"><strong>${pa.toFixed(1)}%</strong> (${nh}${totHap ? '/' + totHap : ''} haps)</td>
-        <td class="mono">${nhsca ? nhsca + ' HSCA' : '&mdash;'}</td>
+        <td class="mono"><strong>${pa.toFixed(1)}%</strong> (${nh}${totHap ? '/' + totHap : ''})</td>
+        <td class="mono">${nhsca ? nhsca : '&mdash;'}</td>
       </tr>`;
     }).join('');
     peakHtml = `<div class="table-surface" style="margin-top:8px;"><table>
-      <thead><tr><th>Consensus FIRE Peak (hg38)</th><th>Position</th><th>Actuation &amp; Carriers</th><th>HSCA</th></tr></thead>
+      <thead><tr><th>Consensus FIRE Peak</th><th>Region</th><th>Open (Haps)</th><th>HSCA</th></tr></thead>
       <tbody>${pkRows}</tbody>
     </table></div>`;
   }
 
   const lineageBox = hasCoords
-    ? `<div style="margin-top:10px;">
-        <div class="note-line" style="font-weight:600;color:var(--ink);">Multi-cell-line Fiber-seq FIRE compendium (live from UCSC Fiber-seq Hub)</div>
-        <div id="fiberseq-lineage-box" class="fiber-lineage-grid"><span class="note-line">Checking 9 human lineages (hESC, LCL, liver, colon, pancreas, lung, breast, myeloid, T-cell)...</span></div>
+    ? `<div style="margin-top:9px;">
+        <div class="note-line" style="font-weight:600;color:var(--ink);">Multi-lineage FIRE compendium <span class="info-dot" tabindex="0" data-tip="UCSC Fiber-seq Compendium Hub||Live single-molecule FIRE peaks across 9 human lineages (hESC, LCL, liver, colon, pancreas, lung, breast, myeloid, T-cell). Hover any lineage chip for hg38 peak coordinates.">?</span></div>
+        <div id="fiberseq-lineage-box" class="fiber-lineage-grid"><span class="note-line">Checking 9 lineages...</span></div>
       </div>`
     : '';
 
-  return `<div class="sheet-sec"><h4>Fiber-seq single-molecule chromatin (HPRC Rel. 2 FIRE)</h4>
+  const secTip = 'HPRC Rel. 2 Fiber-seq FIRE||Single-molecule chromatin accessibility called on 39 primary HPRC LCL donors (78 haplotypes; fire_coverage ≥ 4 and ≥20% open fibers). Hover metrics or lineage chips for full details.';
+  return `<div class="sheet-sec"><h4>Fiber-seq single-molecule chromatin (HPRC Rel. 2 FIRE)<span class="info-dot" tabindex="0" data-tip="${esc(secTip)}">?</span></h4>
     <dl class="kv">${rows.join('')}</dl>${peakHtml}${lineageBox}</div>`;
 }
 
@@ -3504,11 +3705,18 @@ async function fetchLiveFiberSeqLineages(r) {
   target.innerHTML = FIBER_LINEAGES.map(([id, lbl, desc]) => {
     const pks = resMap[id] || [];
     const n = pks.length;
-    const tip = n
-      ? `${lbl} (${desc}): ${n} Fiber-seq FIRE peak${n === 1 ? '' : 's'} · ${pks.slice(0, 3).map(p => `${r.chrom}:${p.chromStart.toLocaleString()}-${p.chromEnd.toLocaleString()}`).join(', ')}`
-      : `${lbl} (${desc}): 0 called FIRE peaks in locus window`;
-    return `<span class="fiber-cell ${n ? 'is-open' : ''}" title="${esc(tip)}"><span class="fc-dot"></span>${esc(lbl)} <span class="fc-cnt">${n ? n + ' pk' : '0'}</span></span>`;
-  }).join('') + `<div class="note-line" style="width:100%;margin-top:4px;font-size:11.5px;">Open in <strong>${nOpen} / ${FIBER_LINEAGES.length}</strong> compendium lineages (hover any cell type for hg38 peak coords) &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${Math.max(1, s - 500)}-${e + 500}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">View single-molecule fibers in UCSC</a></div>`;
+    const tipParts = [
+      `${lbl} (${desc})`,
+      n ? `${n} Fiber-seq FIRE peak${n === 1 ? '' : 's'} in locus` : '0 called FIRE peaks in locus',
+    ];
+    if (n) {
+      pks.slice(0, 4).forEach((p, idx) => {
+        tipParts.push(`Peak ${idx + 1}: ${r.chrom}:${p.chromStart.toLocaleString()}–${p.chromEnd.toLocaleString()} (${(p.chromEnd - p.chromStart).toLocaleString()} bp)`);
+      });
+      if (n > 4) tipParts.push(`+${n - 4} additional peaks`);
+    }
+    return `<span class="fiber-cell ${n ? 'is-open' : ''}" data-tip="${esc(tipParts.join('||'))}"><span class="fc-dot"></span>${esc(lbl)} <span class="fc-cnt">${n ? n + ' pk' : '0'}</span></span>`;
+  }).join('') + `<div class="note-line" style="width:100%;margin-top:4px;font-size:11.5px;">Open in <strong>${nOpen}/${FIBER_LINEAGES.length}</strong> lineages &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${Math.max(1, s - 500)}-${e + 500}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">View fibers in UCSC</a></div>`;
 }
 
 function renderFrameshiftRoutesTable(rt, pt) {
@@ -4137,7 +4345,14 @@ function resetLocusStratifier() {
 function renderProbRow(title, denomNote, segments, extraRightHtml = '') {
   const cleanSegs = segments.filter(s => s.pct > 0.05);
   if (!cleanSegs.length) return '';
-  const bars = cleanSegs.map(s => `<div class="prob-seg ${s.cls}" style="width:${s.pct.toFixed(1)}%" title="${esc(s.lbl)} (${s.pct.toFixed(1)}%)"></div>`).join('');
+  const bars = cleanSegs.map(s => {
+    const segTip = [
+      `${title} — ${s.lbl}`,
+      `Share: ${s.pct.toFixed(1)}%${s.cnt ? ' (' + s.cnt + ' haplotypes)' : ''}`,
+      denomNote ? `Cohort: ${denomNote}` : '',
+    ].filter(Boolean).join('||');
+    return `<div class="prob-seg ${s.cls}" style="width:${s.pct.toFixed(1)}%" data-tip="${esc(segTip)}"></div>`;
+  }).join('');
   const legend = cleanSegs.map(s =>
     `<span><i class="prob-swatch ${s.cls}"></i><strong>${s.pct.toFixed(1)}%</strong> ${esc(s.lbl)}${s.cnt ? ' <span class="mono">(' + esc(s.cnt) + ')</span>' : ''}${s.deltaHtml ? ' ' + s.deltaHtml : ''}</span>`
   ).join('');
@@ -4281,8 +4496,8 @@ function updateLocusStratifier() {
     }
 
     const statusLine = hasFilter
-      ? `<div class="note-line" style="margin:0 0 10px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub} / ${totalAll}</span> haplotypes (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; Showing how structure, remaining ORFs, and ancestry break down under this selection</div>`
-      : `<div class="note-line" style="margin:0 0 10px;">Showing all <span class="mono">${totalAll}</span> HPRC haplotypes. Pick any ancestry, structure, or ORF filter above (for example, <strong>Gag: Intact</strong>) — or click <strong>Intact</strong> / <strong>Disrupted</strong> on any bar — to see how the rest break down.</div>`;
+      ? `<div class="note-line" style="margin:0 0 8px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub}/${totalAll}</span> (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; showing conditional breakdown &amp; &Delta; vs. baseline</div>`
+      : `<div class="note-line" style="margin:0 0 8px;"><span class="mono">${totalAll}</span> HPRC haplotypes &middot; select filters above or click <strong>Intact</strong>/<strong>Disrupted</strong> on any bar</div>`;
 
     const probRows = [];
     // 1. Structural state bar (live!)
@@ -4439,8 +4654,8 @@ function updateLocusStratifier() {
     }
 
     const statusLine = hasFilter
-      ? `<div class="note-line" style="margin:0 0 10px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub} / ${totalAll}</span> HPRC haplotypes (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; Showing conditional breakdown vs. all ${totalAll}</div>`
-      : `<div class="note-line" style="margin:0 0 10px;">Showing all <span class="mono">${totalAll}</span> HPRC haplotypes. Pick any ancestry or feature filter above to see how the remaining features and ancestries break down.</div>`;
+      ? `<div class="note-line" style="margin:0 0 8px;color:var(--ink);"><strong>Matched:</strong> <span class="mono">${totalSub}/${totalAll}</span> (${((totalSub / totalAll) * 100).toFixed(1)}%) &middot; conditional breakdown vs. all ${totalAll}</div>`
+      : `<div class="note-line" style="margin:0 0 8px;"><span class="mono">${totalAll}</span> HPRC haplotypes &middot; filter above or click any bar to stratify</div>`;
 
     const locOrfs = DB.orfsByLocus[r.raw?.id] || [];
     const findBrkForTrait = (lbl) => {
@@ -5401,15 +5616,26 @@ async function loadRnaTeArchitecture(r) {
     `<line x1="${dx.toFixed(1)}" y1="98" x2="${dx.toFixed(1)}" y2="117" stroke="#1e3a5f" stroke-width="1.2" stroke-dasharray="2,1"/>`
   ).join('');
 
-  // Compact per-exon & intron breakdown table (shows ACTUAL named TEs + inter-element space!)
+  // Compact per-exon & intron breakdown table (crisp color-coded TE chips — full class, bp, % & hg38 coords on instant hover!)
   const tblRows = perExonTe.slice(0, 12).map(({ ex, hits, teCov, nonTe }) => {
     const teDesc = hits.length
-      ? hits.map(({ t, ovBp }) => `<span class="mono" style="color:${TE_BUCKET_STYLE[t.bucket]?.color || '#374151'};font-weight:600;">${esc(t.name)}</span> <span class="note-line">(${esc(TE_BUCKET_STYLE[t.bucket]?.label || t.fam)}, ${ovBp.toLocaleString()} bp)</span>`).join(' &middot; ')
-      : '<span class="note-line">None (100% unique sequence)</span>';
+      ? `<div class="te-chip-wrap">${hits.map(({ t, os, oe, ovBp }) => {
+          const st = TE_BUCKET_STYLE[t.bucket] || { label: t.fam || t.cls, color: '#52606d' };
+          const pctEx = ((ovBp / ex.bp) * 100).toFixed(1);
+          const chipTip = [
+            `${t.name} (${st.label})`,
+            `Class / Family: ${t.cls} / ${t.fam}`,
+            `Exon ${ex.txIdx} overlap: ${ovBp.toLocaleString()} bp (${pctEx}% of exon)`,
+            `RepeatMasker coords: ${t.chrom}:${t.start.toLocaleString()}–${t.end.toLocaleString()} (${t.strand})`,
+            `Overlap span: ${t.chrom}:${os.toLocaleString()}–${oe.toLocaleString()}`,
+          ].join('||');
+          return `<span class="te-chip" data-tip="${esc(chipTip)}"><i style="background:${st.color};"></i>${esc(t.name)}</span>`;
+        }).join('')}</div>`
+      : '<span class="note-line">None (unique sequence)</span>';
     return `<tr>
-      <td class="mono"><strong>Exon ${ex.txIdx}</strong><span class="sub">${ex.bp.toLocaleString()} bp</span></td>
+      <td class="mono" data-tip="${esc(`Exon ${ex.txIdx} (${ex.bp.toLocaleString()} bp)||GRCh38: ${r.chrom}:${ex.s.toLocaleString()}–${ex.e.toLocaleString()} (${r.strand || '+'})||TE overlap: ${teCov.toLocaleString()} bp · Non-TE: ${nonTe.toLocaleString()} bp`)}"><strong>Exon ${ex.txIdx}</strong><span class="sub">${ex.bp.toLocaleString()} bp</span></td>
       <td>${teDesc}</td>
-      <td class="mono">${nonTe.toLocaleString()} bp<span class="sub">${((nonTe / ex.bp) * 100).toFixed(0)}% non-TE</span></td>
+      <td class="mono">${nonTe.toLocaleString()} bp<span class="sub">${((nonTe / ex.bp) * 100).toFixed(0)}%</span></td>
     </tr>`;
   }).join('');
 
@@ -5423,19 +5649,21 @@ async function loadRnaTeArchitecture(r) {
     const lbl = TE_BUCKET_STYLE[t.bucket]?.label || t.cls;
     intrByClass[lbl] = (intrByClass[lbl] || 0) + 1;
   });
+  const intrTopNames = intronicTes.slice(0, 8).map(t => t.name).join(', ') + (intronicTes.length > 8 ? ` (+${intronicTes.length - 8} more)` : '');
+  const intrTip = `Intronic RepeatMasker composition||Total intron span: ${(intronBpTot / 1000).toFixed(1)} kb||TE elements: ${intronicTes.length} (${(intronTeCovBp / 1000).toFixed(1)} kb)||Inter-element non-TE space: ${(intronInterBp / 1000).toFixed(1)} kb (${intronBpTot ? ((intronInterBp / intronBpTot) * 100).toFixed(1) : 0}%)${intrTopNames ? '||Examples: ' + intrTopNames : ''}`;
   const intrSummary = intronBpTot > 0
-    ? `<div class="note-line" style="margin-top:6px;font-size:12px;"><strong>Introns (${(intronBpTot / 1000).toFixed(1)} kb):</strong> ${intronicTes.length ? Object.entries(intrByClass).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(' · ') : '0 RepeatMasker TEs'} &middot; <strong>${(intronInterBp / 1000).toFixed(1)} kb</strong> non-TE inter-element space (${intronBpTot ? ((intronInterBp / intronBpTot) * 100).toFixed(0) : 0}%)</div>`
+    ? `<div class="note-line" style="margin-top:6px;font-size:12px;" data-tip="${esc(intrTip)}"><span class="hover-hint"><strong>Introns (${(intronBpTot / 1000).toFixed(1)} kb):</strong> ${intronicTes.length ? Object.entries(intrByClass).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(' · ') : '0 TEs'} &middot; <strong>${(intronInterBp / 1000).toFixed(1)} kb</strong> inter-element space (${intronBpTot ? ((intronInterBp / intronBpTot) * 100).toFixed(0) : 0}%)</span></div>`
     : '';
 
   const splicedPctTe = splicedTotalBp ? ((splicedTeBp / splicedTotalBp) * 100).toFixed(0) : 0;
   target.innerHTML = `<svg viewBox="0 0 540 132" width="100%" style="display:block;">
-    <text x="10" y="12" font-size="9.2" font-weight="600" fill="#4d4d4d">Genomic span (${(gSpan / 1000).toFixed(1)} kb · ${exMeta.length} exon${exMeta.length === 1 ? '' : 's'} · ${stLbl}) — ${teList.length} TEs · ${(genInterBp / 1000).toFixed(1)} kb inter-element space</text>
+    <text x="10" y="12" font-size="9.2" font-weight="600" fill="#4d4d4d">Genomic span · ${(gSpan / 1000).toFixed(1)} kb · ${exMeta.length} exon${exMeta.length === 1 ? '' : 's'} (${stLbl}) · ${teList.length} TEs · ${(genInterBp / 1000).toFixed(1)} kb non-TE</text>
     <line x1="10" y1="30" x2="530" y2="30" stroke="#94a3b8" stroke-width="1.4"/>
     ${exSvg}
     <rect x="10" y="43" width="520" height="10" rx="0.5" fill="#edf0f4" stroke="#d6dce4" stroke-width="0.7"/>
     ${genBarsSvg || `<text x="270" y="51" text-anchor="middle" font-size="7.5" fill="#6b6b6b">No RepeatMasker TEs in genomic span</text>`}
     <line x1="10" y1="70" x2="530" y2="70" stroke="#e5e9ef" stroke-width="0.9"/>
-    <text x="10" y="83" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced mature RNA (${splicedTotalBp.toLocaleString()} bp, 5' &rarr; 3') — ${splicedTeBp.toLocaleString()} bp TE (${splicedPctTe}%) &middot; ${splicedNonTeBp.toLocaleString()} bp non-TE space</text>
+    <text x="10" y="83" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced RNA · ${splicedTotalBp.toLocaleString()} bp (5'&rarr;3') · ${splicedPctTe}% TE · ${splicedNonTeBp.toLocaleString()} bp non-TE</text>
     ${splicedExSvg}
     <rect x="10" y="100" width="520" height="15" rx="1" fill="#edf0f4" stroke="#cbd5e1" stroke-width="0.8"/>
     ${splicedTeSvg || `<text x="270" y="110.5" text-anchor="middle" font-size="8" fill="#6b6b6b">0% exonic RepeatMasker TE overlap (100% unique sequence)</text>`}
@@ -5443,8 +5671,8 @@ async function loadRnaTeArchitecture(r) {
     ${splicedLblSvg}
   </svg>${legendHtml}
   ${exMeta.length ? `<div class="table-surface" style="margin-top:8px;"><table>
-    <colgroup><col style="width:18%" /><col style="width:62%" /><col style="width:20%" /></colgroup>
-    <thead><tr><th>Exon (5'&rarr;3')</th><th>Overlapping RepeatMasker Elements</th><th>Non-TE Space</th></tr></thead>
+    <colgroup><col style="width:18%" /><col style="width:64%" /><col style="width:18%" /></colgroup>
+    <thead><tr><th>Exon</th><th>RepeatMasker Elements (hover for bp &amp; coords)</th><th>Non-TE</th></tr></thead>
     <tbody>${tblRows}</tbody>
   </table></div>${exMeta.length > 12 ? `<div class="note-line" style="margin-top:4px;">Showing first 12 of ${exMeta.length} exons</div>` : ''}` : ''}${intrSummary}`;
 }
@@ -6199,7 +6427,7 @@ function renderNearbyHtml(r) {
     <div id="locus-track-card" class="svg-flat" title="Scroll wheel to zoom · drag to pan">
       <div id="locus-track-svg-host"></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;flex-wrap:wrap;">
-        <span class="note-line">Hover any gene/TE for coordinates, ENST ID &amp; UTR/CDS overlap · Click genes for Ensembl · Scroll to zoom, drag to pan</span>
+        <span class="note-line">Hover features for details · Click genes for Ensembl · Scroll to zoom, drag to pan</span>
         <span id="locus-ucsc-status" class="note-line" style="color:var(--accent);"></span>
       </div>
     </div>
@@ -6461,21 +6689,27 @@ function openRecordSheet(r, pushUrl = true) {
 
     if (linkedOrfs.length) {
       const orfNhHdr = linkedOrfs[0]?.nh || (r.chrom === 'chrX' ? 562 : (r.chrom === 'chrY' ? 192 : 754));
-      body += `<div class="sheet-sec"><h4>Reading-frame coding intactness (${orfNhHdr} HPRC haplotypes)</h4>
-        <p class="note-line" style="margin:0 0 8px;">Share of HPRC haplotypes carrying an uninterrupted coding ORF matching canonical retroelement protein domains inside this locus (GRCh38 reference length &rarr; modal HPRC haplotype length).</p>
+      const orfSecTip = `Reading-frame coding intactness||Share of ${orfNhHdr} phased HPRC haplotypes carrying an uninterrupted Pfam-verified ORF matching canonical retroelement protein domains (GRCh38 reference length → modal HPRC haplotype length). Hover any row for raw Pfam domains & causal break coordinates.`;
+      body += `<div class="sheet-sec"><h4>Reading-frame coding intactness (${orfNhHdr} HPRC haps)<span class="info-dot" tabindex="0" data-tip="${esc(orfSecTip)}">?</span></h4>
         <div class="table-surface"><table>
           <colgroup><col style="width:46%" /><col style="width:30%" /><col style="width:24%" /></colgroup>
-          <thead><tr><th>Reading Frame &amp; Protein Domains</th><th>Ref &rarr; Modal / Break</th><th>Intact</th></tr></thead>
+          <thead><tr><th>Reading Frame &amp; Domains</th><th>Ref &rarr; Modal</th><th>Intact</th></tr></thead>
           <tbody>${linkedOrfs.map(o => {
             const fl = formatOrfLabel(o, hml2Pt);
             const nh = o.nh || orfNhHdr;
             const brkNote = o.brk
-              ? `<span class="sub" style="color:var(--warn);font-weight:600;">${esc(formatBreakMechanism(o.brk))} · ${esc(o.brk.v)}</span>`
+              ? `<span class="sub" style="color:var(--warn);font-weight:600;">${esc(formatBreakMechanism(o.brk))}</span>`
               : '';
-            return `<tr>
-              <td><strong class="mono">${esc(fl.title)}</strong>${fl.note ? `<span class="sub" style="color:var(--warn);">${esc(fl.note)}</span>` : ''}${brkNote}<span class="sub">${esc(humanizePfamDomains(o.dom))}</span></td>
-              <td class="mono">${o.ref_aa} &rarr; ${o.mod_aa} aa<span class="sub">max ${o.max_aa} aa${o.n_res ? ' · ' + o.n_res + ' restored' : ''}</span></td>
-              <td class="mono">${((o.freq ?? 0) * 100).toFixed(1)}%<span class="sub">${o.n_int}/${nh} haps</span></td>
+            const rowTip = [
+              `${fl.title} (${o.ref_aa} → ${o.mod_aa} aa, max ${o.max_aa} aa)`,
+              `Intact: ${o.n_int}/${nh} haps (${((o.freq ?? 0) * 100).toFixed(1)}%)${o.n_res ? ' · ' + o.n_res + ' restored vs. GRCh38' : ''}`,
+              o.brk ? `Causal break: ${formatBreakMechanism(o.brk)} at AA ${o.brk.p}/${o.brk.o} (${o.brk.v})` : '',
+              `Pfam: ${(o.dom || '—').replace(/;/g, ', ')}`,
+            ].filter(Boolean).join('||');
+            return `<tr data-tip="${esc(rowTip)}">
+              <td><strong class="mono">${esc(fl.title)}</strong>${brkNote}<span class="sub">${esc(trimText(humanizePfamDomains(o.dom), 38))}</span></td>
+              <td class="mono">${o.ref_aa} &rarr; ${o.mod_aa} aa${o.n_res ? `<span class="sub">${o.n_res} restored</span>` : ''}</td>
+              <td class="mono">${((o.freq ?? 0) * 100).toFixed(1)}%<span class="sub">${o.n_int}/${nh}</span></td>
             </tr>`;
           }).join('')}</tbody>
         </table></div></div>`;

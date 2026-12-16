@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.6" />
-  <link rel="stylesheet" href="css/style.css?v=4.8" />
+  <link rel="stylesheet" href="css/style.css?v=4.9" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -134,9 +134,9 @@
               <span class="facet-title">HERV / TE structure</span>
               <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-struct-all" checked onchange="toggleFacetGroup('.b-struct-box', this.checked)" /> All</label>
             </summary>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="internal" checked onchange="onFacetChange()" /> Internal region (HERV)</span><span class="facet-right"><button type="button" class="facet-only" onclick="event.preventDefault();event.stopPropagation();selectOnlyStruct('internal')" title="Show only HERVs with internal sequence (exclude solo-LTRs)">Only</button><span class="facet-cnt" id="cnt-struct-internal"></span></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="solo_ltr" checked onchange="onFacetChange()" /> Solo-LTR only</span><span class="facet-cnt" id="cnt-struct-solo_ltr"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="empty_site" checked onchange="onFacetChange()" /> Pre-integration / empty</span><span class="facet-cnt" id="cnt-struct-empty_site"></span></label>
+            <label class="facet-row" data-tip="HERVs with internal sequence||Includes full-length proviruses, tandem arrays, and internal proviral fragments. Excludes solo-LTRs and empty pre-integration sites."><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="internal" checked onchange="onFacetChange()" /> Internal region (HERV)</span><span class="facet-right"><button type="button" class="facet-only" onclick="event.preventDefault();event.stopPropagation();selectOnlyStruct('internal')" title="Show only HERVs with internal sequence (exclude solo-LTRs)">Only</button><span class="facet-cnt" id="cnt-struct-internal"></span></span></label>
+            <label class="facet-row" data-tip="Solo-LTR only||Recombined single LTR elements lacking internal gag/pro/pol/env sequence."><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="solo_ltr" checked onchange="onFacetChange()" /> Solo-LTR only</span><span class="facet-cnt" id="cnt-struct-solo_ltr"></span></label>
+            <label class="facet-row" data-tip="Pre-integration / empty site||Polymorphic non-reference insertions absent from GRCh38 (present in HPRC/HGSVC3 haplotypes)."><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="empty_site" checked onchange="onFacetChange()" /> Pre-integration / empty</span><span class="facet-cnt" id="cnt-struct-empty_site"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="non_ltr" checked onchange="onFacetChange()" /> Non-LTR TE (L1 / Alu / SVA)</span><span class="facet-cnt" id="cnt-struct-non_ltr"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-struct-box" value="non_te" checked onchange="onFacetChange()" /> Non-TE (RNA / ncORF)</span><span class="facet-cnt" id="cnt-struct-non_te"></span></label>
           </details>
@@ -173,9 +173,9 @@
               <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-feat-all" onchange="toggleFacetGroup('.b-feat-box', this.checked)" /> All</label>
             </summary>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="provirus" onchange="onFacetChange()" /> Proviruses / coding TEs</span><span class="facet-cnt" id="cnt-feat-provirus"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="fire" onchange="onFacetChange()" /> Fiber-seq FIRE open (HPRC)</span><span class="facet-cnt" id="cnt-feat-fire"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hsca" onchange="onFacetChange()" /> Haplotype-selective FIRE (HSCA)</span><span class="facet-cnt" id="cnt-feat-hsca"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="ccre" onchange="onFacetChange()" /> Enhancer / Promoter</span><span class="facet-cnt" id="cnt-feat-ccre"></span></label>
+            <label class="facet-row" data-tip="HPRC Rel. 2 Fiber-seq FIRE open chromatin||Elements overlapping called single-molecule FIRE peaks (fire_coverage ≥ 4, ≥20% accessible fibers) across 39 primary HPRC LCL donors (78 haplotypes)."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="fire" onchange="onFacetChange()" /> Fiber-seq FIRE open (HPRC)</span><span class="facet-cnt" id="cnt-feat-fire"></span></label>
+            <label class="facet-row" data-tip="Haplotype-Selective Chromatin Accessibility (HSCA)||Loci where one parental haplotype is significantly more open than the homologous chromosome in HPRC Rel. 2 Fiber-seq (genetically or epigenetically selective)."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hsca" onchange="onFacetChange()" /> Haplotype-selective FIRE (HSCA)</span><span class="facet-cnt" id="cnt-feat-hsca"></span></label>
+            <label class="facet-row" data-tip="ENCODE v3 cCRE||Overlaps candidate cis-regulatory element: Promoter (PLS), Proximal/Distal Enhancer (pELS/dELS), or CTCF-bound site."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="ccre" onchange="onFacetChange()" /> Enhancer / Promoter</span><span class="facet-cnt" id="cnt-feat-ccre"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="onFacetChange()" /> TF binding site</span><span class="facet-cnt" id="cnt-feat-tfbs"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="onFacetChange()" /> Overlaps TE exon</span><span class="facet-cnt" id="cnt-feat-te_exon"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="poly_te" onchange="onFacetChange()" /> Polymorphic TE overlap</span><span class="facet-cnt" id="cnt-feat-poly_te"></span></label>
@@ -183,7 +183,7 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hml2_t1" onchange="onFacetChange()" /> HML-2 Type 1</span><span class="facet-cnt" id="cnt-feat-hml2_t1"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hml2_t2" onchange="onFacetChange()" /> HML-2 Type 2</span><span class="facet-cnt" id="cnt-feat-hml2_t2"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="l1_active" onchange="onFacetChange()" /> Active LINE-1</span><span class="facet-cnt" id="cnt-feat-l1_active"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="untagged" onchange="onFacetChange()" /> Long-read only</span><span class="facet-cnt" id="cnt-feat-untagged"></span></label>
+            <label class="facet-row" data-tip="Long-read only (untagged)||Best 1KGP short-read tag SNP has r² < 0.5 or is absent — requires long-read assemblies or direct genotyping."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="untagged" onchange="onFacetChange()" /> Long-read only</span><span class="facet-cnt" id="cnt-feat-untagged"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="gwas" onchange="onFacetChange()" /> GWAS / eQTL</span><span class="facet-cnt" id="cnt-feat-gwas"></span></label>
           </details>
 
@@ -645,6 +645,7 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
-  <script src="js/app.js?v=4.8.1"></script>
+  <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
+  <script src="js/app.js?v=4.9"></script>
 </body>
 </html>
