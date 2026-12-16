@@ -3752,6 +3752,118 @@ function renderRegBlock(r) {
     </dl></div>`;
 }
 
+const GTEX_LIVE_CACHE = new Map();
+const PAN_GTEX_UI = { sort: 'organ', scale: 'log' };
+
+function classifyPanGtexTissue(name) {
+  const s = String(name || '');
+  if (/^Brain/i.test(s)) return { grp: 'Brain / CNS', ord: 1, col: '#eab308' };
+  if (/^Nerve|^Pituitary/i.test(s)) return { grp: 'Nerve / Pituitary', ord: 2, col: '#ca8a04' };
+  if (/^Whole Blood|^Cells - EBV|^Spleen/i.test(s)) return { grp: 'Blood / Immune', ord: 3, col: '#db2777' };
+  if (/^Heart|^Artery/i.test(s)) return { grp: 'Heart / Vascular', ord: 4, col: '#dc2626' };
+  if (/^Muscle/i.test(s)) return { grp: 'Skeletal Muscle', ord: 5, col: '#9333ea' };
+  if (/^Lung/i.test(s)) return { grp: 'Lung', ord: 6, col: '#16a34a' };
+  if (/^Liver|^Kidney|^Bladder|^Pancreas/i.test(s)) return { grp: 'Liver / Kidney / Pancreas', ord: 7, col: '#0f766e' };
+  if (/^Colon|^Esophagus|^Stomach|^Small Intestine|^Minor Salivary/i.test(s)) return { grp: 'GI / Digestive', ord: 8, col: '#b45309' };
+  if (/^Adrenal|^Thyroid/i.test(s)) return { grp: 'Endocrine', ord: 9, col: '#ea580c' };
+  if (/^Testis/i.test(s)) return { grp: 'Testis (immune-privileged)', ord: 10, col: '#6d28d9' };
+  if (/^Ovary|^Uterus|^Vagina|^Cervix|^Fallopian|^Prostate|^Breast/i.test(s)) return { grp: 'Reproductive / Breast', ord: 11, col: '#7c3aed' };
+  return { grp: 'Skin / Adipose / Connective', ord: 12, col: '#2563eb' };
+}
+
+function setPanGtexOpt(key, val) {
+  PAN_GTEX_UI[key] = val;
+  const r = DB.byUid[currentSheetUid];
+  if (r) renderPanGtexChartInto(r);
+}
+
+function renderPanGtexBlock(r) {
+  const ensg = (r?.ensg || '').split('.')[0];
+  if (!ensg || !ensg.startsWith('ENSG')) return '';
+  return `<div class="sheet-sec" id="pan-gtex-sec" style="display:none;">
+    <h4>Normal human tissue expression (GTEx v8 · 54 tissues)</h4>
+    <div id="pan-gtex-host"><span class="note-line">Loading GTEx v8 expression for ${esc(ensg)}...</span></div>
+  </div>`;
+}
+
+function renderPanGtexChartInto(r) {
+  const sec = document.getElementById('pan-gtex-sec');
+  const host = document.getElementById('pan-gtex-host');
+  const ensg = (r?.ensg || '').split('.')[0];
+  if (!sec || !host || !ensg) return;
+  const rows = GTEX_LIVE_CACHE.get(ensg);
+  if (!rows || !rows.length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+
+  const isLog = PAN_GTEX_UI.scale === 'log';
+  const items = rows.map(x => {
+    const nm = String(x.tissueSiteDetailId || '').replace(/_/g, ' ');
+    const tpm = Number(x.median || 0);
+    return { name: nm, tpm, plotV: isLog ? Math.log2(tpm + 1) : tpm, ...classifyPanGtexTissue(nm) };
+  });
+  if (PAN_GTEX_UI.sort === 'val') items.sort((a, b) => (b.tpm - a.tpm) || a.name.localeCompare(b.name));
+  else items.sort((a, b) => (a.ord - b.ord) || a.name.localeCompare(b.name));
+
+  const maxRaw = Math.max(...items.map(x => x.tpm), 0.5);
+  const maxV = isLog ? Math.max(1.2, Math.log2(maxRaw + 1) * 1.12) : Math.max(0.5, maxRaw * 1.15);
+  const padL = 38, padR = 8, plotW = 540 - padL - padR, topY = 12, plotH = 84, baseY = topY + plotH;
+  const step = plotW / Math.max(1, items.length);
+  const barW = Math.max(4, step - 1.6);
+  const yOf = v => baseY - (Math.max(0, Math.min(maxV, v)) / maxV) * plotH;
+
+  const yTicks = [0, 0.5, 1].map(f => {
+    const v = f * maxV, y = yOf(v);
+    const rawEq = isLog ? (Math.pow(2, v) - 1) : v;
+    const lbl = rawEq >= 10 ? rawEq.toFixed(0) : (rawEq >= 1 ? rawEq.toFixed(1) : rawEq.toFixed(2));
+    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${540 - padR}" y2="${y.toFixed(1)}" stroke="#e5e9ef" stroke-width="0.8" ${f > 0 ? 'stroke-dasharray="2,2"' : ''}/>
+      <text x="${padL - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="7" font-family="Menlo,Consolas,monospace" fill="#6b7280">${lbl}</text>`;
+  }).join('');
+
+  const bars = items.map((it, idx) => {
+    const x = padL + idx * step + (step - barW) / 2;
+    const y = yOf(it.plotV);
+    const h = Math.max(it.tpm > 0 ? 1.5 : 0.8, baseY - y);
+    const tip = `${it.name}||Organ system: ${it.grp}||GTEx v8 median: ${it.tpm.toFixed(3)} TPM`;
+    return `<g data-tip="${esc(tip)}">
+      <rect x="${x.toFixed(1)}" y="${topY}" width="${barW.toFixed(1)}" height="${plotH + 4}" fill="transparent"/>
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="0.4" fill="${it.col}" opacity="${it.tpm > 0 ? '0.92' : '0.32'}"/>
+    </g>`;
+  }).join('');
+
+  const top3 = [...items].sort((a, b) => b.tpm - a.tpm).slice(0, 3);
+  host.innerHTML = `<div class="svg-flat">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;font-size:11.5px;">
+      <span class="note-line">Top: ${top3.map(x => `<strong>${esc(x.name)}</strong> (${x.tpm.toFixed(2)} TPM)`).join(' · ')}</span>
+      <span style="display:inline-flex;gap:4px;">
+        <button type="button" class="fst-btn ${PAN_GTEX_UI.sort === 'organ' ? 'is-active' : ''}" onclick="setPanGtexOpt('sort','organ')">UCSC organ</button>
+        <button type="button" class="fst-btn ${PAN_GTEX_UI.sort === 'val' ? 'is-active' : ''}" onclick="setPanGtexOpt('sort','val')">Highest first</button>
+        <button type="button" class="fst-btn ${isLog ? 'is-active' : ''}" onclick="setPanGtexOpt('scale','log')">Log₂</button>
+        <button type="button" class="fst-btn ${!isLog ? 'is-active' : ''}" onclick="setPanGtexOpt('scale','lin')">Linear</button>
+      </span>
+    </div>
+    <svg viewBox="0 0 540 104" width="100%" style="display:block;">${yTicks}${bars}</svg>
+    <div class="note-line" style="font-size:11px;margin-top:3px;">Hover any of the ${items.length} GTEx v8 bars for tissue &amp; median TPM &middot; <a href="https://gtexportal.org/home/gene/${esc(ensg)}" target="_blank" rel="noopener">Open in GTEx Portal</a></div>
+  </div>`;
+}
+
+async function fetchLivePanGtex(r) {
+  const ensg = (r?.ensg || '').split('.')[0];
+  if (!ensg || !ensg.startsWith('ENSG')) return;
+  if (GTEX_LIVE_CACHE.has(ensg)) { renderPanGtexChartInto(r); return; }
+  try {
+    const gr = await fetch(`https://gtexportal.org/api/v2/reference/gene?geneId=${encodeURIComponent(ensg)}`).then(res => res.ok ? res.json() : null).catch(() => null);
+    const gid = gr?.data?.[0]?.gencodeId;
+    if (!gid) { GTEX_LIVE_CACHE.set(ensg, []); return; }
+    const mr = await fetch(`https://gtexportal.org/api/v2/expression/medianGeneExpression?gencodeId=${encodeURIComponent(gid)}&datasetId=gtex_v8&itemsPerPage=100`).then(res => res.ok ? res.json() : null).catch(() => null);
+    const rows = Array.isArray(mr?.data) ? mr.data : [];
+    if (GTEX_LIVE_CACHE.size > 60) GTEX_LIVE_CACHE.delete(GTEX_LIVE_CACHE.keys().next().value);
+    GTEX_LIVE_CACHE.set(ensg, rows);
+    if (currentSheetUid === r.uid) renderPanGtexChartInto(r);
+  } catch (_) {
+    GTEX_LIVE_CACHE.set(ensg, []);
+  }
+}
+
 function renderFiberSeqBlock(r) {
   if (!r || r.kind === 'epigenome') return '';
   const hasCoords = Boolean(r.chrom && r.chrom.startsWith('chr') && r.start > 0);
@@ -7243,6 +7355,7 @@ function openRecordSheet(r, pushUrl = true) {
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
   }
 
+  body += renderPanGtexBlock(r);
   body += renderFiberSeqBlock(r);
   body += renderNearbyHtml(r);
   body += renderPanRefsHtml(r);
@@ -7267,6 +7380,7 @@ function openRecordSheet(r, pushUrl = true) {
   openSheet(r.name, `${r.typeLabel}${r.typeSub ? ' · ' + r.typeSub : ''} · ${r.subId}`, body);
   if (pushUrl) syncUrlState(true);
   if (LOCUS_STRAT_STATE) updateLocusStratifier();
+  if (document.getElementById('pan-gtex-sec')) fetchLivePanGtex(r);
   if (document.getElementById('fiberseq-lineage-box')) fetchLiveFiberSeqLineages(r);
   if (document.getElementById('rna-te-arch-host')) loadRnaTeArchitecture(r);
   if (LOCUS_VIEW.uid === r.uid && document.getElementById('locus-track-svg-host')) {
