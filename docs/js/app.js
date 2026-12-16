@@ -37,19 +37,173 @@ const SORT_STATE = {
 // Sort indicators are rendered via CSS triangles on .sort-ico (.sort-asc / .sort-desc)
 
 const FIBER_HUB_URL = 'https://fiberseq.github.io/UCSC-Fiber-seq-hub/hub.txt';
+const FIBER_GROUPS = {
+  cohort: { label: 'HPRC Cohort', color: '#0f766e' },
+  stem:   { label: 'Stem / iPSC', color: '#6d28d9' },
+  immune: { label: 'Immune / Blood', color: '#0f766e' },
+  gi:     { label: 'GI / Liver', color: '#b45309' },
+  solid:  { label: 'Lung / Breast / Kidney', color: '#1d4ed8' },
+};
+// [id, shortLbl, fullLbl, desc, group, ucscTrack] — all 15 distinct human cell lines in the UCSC Fiber-seq FIRE Compendium
 const FIBER_LINEAGES = [
-  ['H1', 'H1 hESC', 'Embryonic stem cell', 'fireCompendium_H1_PM00010_peaks'],
-  ['GM12878', 'GM12878 LCL', 'Lymphoblastoid B-cell', 'fireCompendium_GM12878_PM00001_peaks'],
-  ['HepG2', 'HepG2 Liver', 'Hepatocellular / liver', 'fireCompendium_HepG2_PM00005_peaks'],
-  ['HCT116', 'HCT116 Colon', 'Colorectal carcinoma', 'fireCompendium_HCT116_PS01314_peaks'],
-  ['Panc1', 'Panc1 Pancreas', 'Pancreatic ductal', 'fireCompendium_Panc1_PM00006_peaks'],
-  ['A549', 'A549 Lung', 'Lung adenocarcinoma', 'fireCompendium_A549_PS01302_peaks'],
-  ['MCF-7', 'MCF-7 Breast', 'Breast adenocarcinoma', 'fireCompendium_MCF_7_PS01305_peaks'],
-  ['K562', 'K562 Myeloid', 'Erythroleukemia', 'fireCompendium_K562_PM00004_peaks'],
-  ['Jurkat', 'Jurkat T-cell', 'T-lymphocyte', 'fireCompendium_Jurkat_PM00009_peaks'],
+  ['H1',      'H1',      'H1 hESC',        'Embryonic stem cell',      'stem',   'fireCompendium_H1_PM00010_peaks'],
+  ['H9',      'H9',      'H9 hESC',        'Embryonic stem cell',      'stem',   'fireCompendium_H9_PM00011_peaks'],
+  ['WTC-11',  'WTC-11',  'WTC-11 iPSC',    'Induced pluripotent stem', 'stem',   'fireCompendium_WTC_11_PS01388_peaks'],
+  ['GM12878', 'GM12878', 'GM12878 LCL',    'Lymphoblastoid B-cell',    'immune', 'fireCompendium_GM12878_PM00001_peaks'],
+  ['K562',    'K562',    'K562 Myeloid',   'Erythroleukemia',          'immune', 'fireCompendium_K562_PM00004_peaks'],
+  ['Jurkat',  'Jurkat',  'Jurkat T-cell',  'T-lymphocyte',             'immune', 'fireCompendium_Jurkat_PM00009_peaks'],
+  ['THP-1',   'THP-1',   'THP-1 Monocyte', 'Monocyte / macrophage',    'immune', 'fireCompendium_THP_1_PM00007_peaks'],
+  ['Hap1',    'Hap1',    'Hap1 Myeloid',   'Near-haploid CML',         'immune', 'fireCompendium_Hap1_PM00008_peaks'],
+  ['HepG2',   'HepG2',   'HepG2 Liver',    'Hepatocellular / liver',   'gi',     'fireCompendium_HepG2_PM00005_peaks'],
+  ['HCT116',  'HCT116',  'HCT116 Colon',   'Colorectal carcinoma',     'gi',     'fireCompendium_HCT116_PS01314_peaks'],
+  ['Caco-2',  'Caco-2',  'Caco-2 Gut',     'Intestinal epithelial',    'gi',     'fireCompendium_Caco_2_PS01319_peaks'],
+  ['Panc1',   'Panc1',   'Panc1 Pancreas', 'Pancreatic ductal',        'gi',     'fireCompendium_Panc1_PM00006_peaks'],
+  ['A549',    'A549',    'A549 Lung',      'Lung adenocarcinoma',      'solid',  'fireCompendium_A549_PS01302_peaks'],
+  ['MCF-7',   'MCF-7',   'MCF-7 Breast',   'Breast adenocarcinoma',    'solid',  'fireCompendium_MCF_7_PS01305_peaks'],
+  ['Hek293T', 'HEK293T', 'HEK293T Kidney', 'Embryonic kidney',         'solid',  'fireCompendium_Hek293T_PM00012_peaks'],
 ];
+const FIBER_LINEAGE_BY_ID = Object.fromEntries(FIBER_LINEAGES.map(x => [x[0], { id: x[0], short: x[1], full: x[2], desc: x[3], grp: x[4], trk: x[5], color: FIBER_GROUPS[x[4]].color }]));
+const FIBER_SELECTED = new Set(['HPRC', ...FIBER_LINEAGES.map(x => x[0])]);
+let FIBER_OPEN_ONLY = false;
+let LAST_LTR_ZOOM = null;
 const FIBER_LINEAGE_CACHE = new Map();
 const RNA_TE_RMSK_CACHE = new Map();
+
+// Canonical retroviral & LINE-1 full-length protein thresholds so short gEVE domain fragments (e.g. 110 aa Gag_p30) are never misclassified as intact full-length ORFs
+const CANON_ORF_SPECS = {
+  gag:      { minFull: 350, canon: 550, label: 'Gag' },
+  capsid:   { minFull: 300, canon: 500, label: 'Capsid / Gag' },
+  pro:      { minFull: 110, canon: 200, label: 'Pro' },
+  pol:      { minFull: 500, canon: 900, label: 'Pol' },
+  env:      { minFull: 380, canon: 600, label: 'Env' },
+  rec:      { minFull: 80,  canon: 105, label: 'Rec' },
+  np9:      { minFull: 60,  canon: 74,  label: 'Np9' },
+  orf1p:    { minFull: 300, canon: 338, label: 'ORF1p' },
+  orf2p:    { minFull: 1000, canon: 1275, label: 'ORF2p' },
+  orf2p_en: { minFull: 1000, canon: 1275, label: 'ORF2p EN' },
+};
+
+function getOrfLengthProfile(o) {
+  if (!o) return { aa: 0, canon: 500, minFull: 250, isFragment: false, pctCanon: 0 };
+  const ft = String(o.ft || '').toLowerCase();
+  const isL1 = o.cls === 'NonLTR_Retrotransposon_LINE1' || /^LINE1_/i.test(o.lid || '');
+  const key = (isL1 && ft === 'pol') ? 'orf2p' : ft;
+  const spec = CANON_ORF_SPECS[key] || { minFull: 250, canon: 500, label: ft.toUpperCase() };
+  const aa = Math.max(o.mod_aa || 0, o.max_aa || 0, o.ref_aa || 0);
+  const isFragment = aa > 0 && aa < spec.minFull;
+  const pctCanon = Math.min(100, Math.round((aa / spec.canon) * 100));
+  return { aa, canon: spec.canon, minFull: spec.minFull, isFragment, pctCanon, label: spec.label };
+}
+
+function formatOrfRefToModal(o) {
+  if (!o) return '—';
+  const ref = o.ref_aa || 0;
+  const mod = o.mod_aa || 0;
+  if (ref === 0 && mod > 0 && !(o.n_res > 0) && (o.freq || 0) >= 0.5) {
+    return `${mod} aa (modal)`;
+  }
+  return `${ref} → ${mod} aa`;
+}
+
+function findSiblingGeveSlices(r) {
+  if (!r || r.kind !== 'locus' || !r.chrom || !r.start || !/^GEVE_/i.test(r.raw?.id || '')) return [];
+  const sub = String(r.raw?.sub || r.raw?.fam || '').replace(/-int$/i, '').toLowerCase();
+  const st = r.strand || '';
+  return DB.unified.filter(x =>
+    x.kind === 'locus' && x.uid !== r.uid && x.chrom === r.chrom && (!st || !x.strand || x.strand === st) &&
+    /^GEVE_/i.test(x.raw?.id || '') &&
+    Math.abs((x.start || 0) - r.start) <= 15000 &&
+    String(x.raw?.sub || x.raw?.fam || '').replace(/-int$/i, '').toLowerCase() === sub
+  ).sort((a, b) => a.start - b.start);
+}
+
+function summarizeParentProvirusFromRmsk(r, rmskList) {
+  if (!r || !Array.isArray(rmskList) || !rmskList.length || !r.start) return null;
+  const subRaw = String(r.raw?.sub || r.raw?.fam || '');
+  const subBase = subRaw.replace(/-int$/i, '').toLowerCase();
+  const st = r.strand || '';
+  const hervs = rmskList.filter(t => t.bucket === 'herv' && (!st || t.strand === st)).sort((a, b) => a.start - b.start);
+  const direct = hervs.filter(t => t.end >= r.start - 50 && t.start <= (r.end || r.start) + 50);
+  if (!direct.length) return null;
+  // Walk outward from direct RepeatMasker hit(s) across adjacent same-strand HERV internal & flanking LTR fragments (allowing ≤2 kb nested TE/L1/Alu interruptions)
+  let pS = Math.min(...direct.map(t => t.start));
+  let pE = Math.max(...direct.map(t => t.end));
+  const famOf = t => String(t.name || '').toLowerCase();
+  const isRelated = t => {
+    const nm = famOf(t);
+    if (nm.includes(subBase) || (subBase.length >= 4 && subBase.includes(nm.replace(/-int$/i, '')))) return true;
+    // Allow flanking LTRs of the same HERV family (e.g. LTR12 flanking HERV9NC-int, LTR2 flanking HERVE, LTR7 flanking HERVH)
+    if (!/-int$/i.test(nm) && (t.fam === direct[0].fam || /LTR|MER/i.test(nm))) return true;
+    return false;
+  };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const t of hervs) {
+      if (t.start >= pS && t.end <= pE) continue;
+      if (!isRelated(t)) continue;
+      const gapL = pS - t.end;
+      const gapR = t.start - pE;
+      if ((gapL >= -50 && gapL <= 1800) || (gapR >= -50 && gapR <= 1800)) {
+        pS = Math.min(pS, t.start);
+        pE = Math.max(pE, t.end);
+        changed = true;
+      }
+    }
+  }
+  const parts = hervs.filter(t => t.start >= pS && t.end <= pE);
+  const spanBp = Math.max(1, pE - pS);
+  const locBp = Math.max(1, (r.end || r.start) - r.start);
+  if (spanBp <= locBp * 1.25) return null; // locus already covers the full provirus
+  const isMinus = st === '-';
+  const ordered = isMinus ? [...parts].reverse() : parts;
+  const compactNames = [];
+  ordered.forEach(t => {
+    const bp = t.end - t.start;
+    const prev = compactNames[compactNames.length - 1];
+    if (prev && prev.name === t.name) prev.bp += bp;
+    else compactNames.push({ name: t.name, bp });
+  });
+  const chainStr = compactNames.map(c => `${c.name} (${c.bp >= 1000 ? (c.bp / 1000).toFixed(1) + ' kb' : c.bp + ' bp'})`).join(' + ');
+  return { pS, pE, spanBp, locBp, covPct: Math.min(100, Math.round((locBp / spanBp) * 100)), chainStr };
+}
+
+function updateParentProvirusBanner(r, rmskList) {
+  const el = document.getElementById('geve-parent-provirus-note');
+  if (!el || !r || currentSheetUid !== r.uid) return;
+  const sum = summarizeParentProvirusFromRmsk(r, rmskList);
+  if (!sum) return;
+  el.innerHTML = `<strong>Parent GRCh38 RepeatMasker provirus:</strong> ${esc(sum.chainStr)} &middot; <span class="mono">${esc(r.chrom)}:${sum.pS.toLocaleString()}–${sum.pE.toLocaleString()}</span> (${sum.spanBp.toLocaleString()} bp total). This gEVE record spans only <strong>${sum.locBp.toLocaleString()} bp (${sum.covPct}%)</strong> of that provirus.`;
+  el.style.display = 'block';
+}
+
+function buildHml2ExtraOrfRows(x, existingOrfs) {
+  const rt = x?.routes;
+  if (!rt || !rt.n) return [];
+  const existingFts = new Set((existingOrfs || []).map(o => String(o.ft || '').toLowerCase()));
+  const pt = x.pt || '';
+  const n = rt.n;
+  const extra = [];
+  if (pt === 'Type 1' && (rt.t1_env || 0) > 0 && !existingFts.has('env')) {
+    extra.push({
+      ft: 't1_env', title: 'Type 1 Env (theoretical, Δ292)', dom: 'Δ292 reading frame (lacks Env signal peptide)',
+      ref_aa: 602, mod_aa: 602, max_aa: 602, n_int: rt.t1_env, nh: n, freq: rt.t1_env / n, n_res: 0, isCuratedRoute: true,
+    });
+  }
+  if ((pt === 'Type 2' || (rt.rec || 0) > 0) && !existingFts.has('rec')) {
+    extra.push({
+      ft: 'rec', title: 'Rec (spliced accessory)', dom: 'Rev-like nuclear RNA export factor (2-exon spliced)',
+      ref_aa: 105, mod_aa: 105, max_aa: 105, n_int: rt.rec || 0, nh: n, freq: (rt.rec || 0) / n, n_res: 0, isCuratedRoute: true,
+    });
+  }
+  if ((pt === 'Type 1' || (rt.np9 || 0) > 0) && !existingFts.has('np9')) {
+    extra.push({
+      ft: 'np9', title: 'Np9 (spliced accessory)', dom: 'Type 1 Δ292 spliced nuclear accessory protein (2-exon spliced)',
+      ref_aa: 74, mod_aa: 74, max_aa: 74, n_int: rt.np9 || 0, nh: n, freq: (rt.np9 || 0) / n, n_res: 0, isCuratedRoute: true,
+    });
+  }
+  return extra;
+}
 
 const EXAMPLE_SETS = {
   hml2_1q22: { mode: 'single', text: 'HML-2 1q22' },
@@ -1168,7 +1322,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
           const pPr = (rt.gag_pro || 0) / n;
           const pPo = (rt.gag_pro_pol || 0) / n;
           const pE = x.pt === 'Type 1' ? (rt.t1_env || 0) / n : (rt.env || 0) / n;
-          const pA = x.pt === 'Type 1' ? (rt.np9 || 0) / n : (rt.rec || 0) / n;
+          const pA = x.pt === 'Type 1' ? (rt.np9 || 0) / n : (x.pt === 'Type 2' ? (rt.rec || 0) / n : Math.max(rt.rec || 0, rt.np9 || 0) / n);
           const vals = [pG, pPr, pPo, pE, pA];
           const nOpen = vals.filter(v => v >= 0.01).length;
           const nFull = vals.filter(v => v >= 0.95).length;
@@ -1225,14 +1379,26 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
           }
         } else {
           const lorfs = DB.orfsByLocus[x.id] || [];
-          const bestByFt = {};
-          lorfs.forEach(o => { bestByFt[o.ft] = Math.max(bestByFt[o.ft] || 0, o.freq || 0); });
-          const vals = Object.values(bestByFt);
+          const bestFull = {};
+          let hasShortFrag = false;
+          lorfs.forEach(o => {
+            const prof = getOrfLengthProfile(o);
+            if (prof.isFragment) {
+              if ((o.freq || 0) >= 0.01) hasShortFrag = true;
+            } else {
+              bestFull[o.ft] = Math.max(bestFull[o.ft] || 0, o.freq || 0);
+            }
+          });
+          const vals = Object.values(bestFull);
           codingScore = vals.reduce((a, b) => a + b, 0);
           const expectedMin = x.cls === 'NonLTR_Retrotransposon_LINE1' ? 2 : 3;
-          if (!vals.length || codingScore < 0.01) { codingTier = 'disrupted'; partialScore = 0; }
-          else if (vals.length >= expectedMin && vals.every(v => v >= 0.95)) { codingTier = 'full'; partialScore = 10 + codingScore; }
-          else {
+          if (!vals.length || codingScore < 0.01) {
+            if (hasShortFrag) { codingTier = 'fragment'; partialScore = 1; }
+            else { codingTier = 'disrupted'; partialScore = 0; }
+          } else if (vals.length >= expectedMin && vals.every(v => v >= 0.95)) {
+            codingTier = 'full';
+            partialScore = 10 + codingScore;
+          } else {
             codingTier = 'partial';
             const polyB = vals.reduce((acc, v) => acc + (v >= 0.01 && v < 0.95 ? 1 - Math.abs(v - 0.5) : 0), 0);
             partialScore = 75 + vals.length * 4 + polyB * 8 + codingScore;
@@ -1298,14 +1464,15 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       ? ((fObj.nh || 0) * 100 + (fObj.pa || 0) + (fObj.h2 ? fObj.h2[2] * 2 : 0) + (fObj.hsca || 0) * 40)
       : -1;
 
-    // Track exact intact viral/TE ORFs (>=1% of haplotypes) for left-rail ORF filtering & composition breakdown
+    // Track exact canonical full-length intact viral/TE ORFs (>=1% of haplotypes; excludes short gEVE domain fragments!)
     const intactOrfs = new Set();
     const mapOrfKey = (ft, isL1Rec) => {
-      if (ft === 'gag') return 'gag';
+      if (ft === 'gag' || ft === 'capsid') return 'gag';
       if (ft === 'pro') return 'pro';
       if (ft === 'pol') return isL1Rec ? 'orf2p' : 'pol';
       if (ft === 'env') return 'env';
-      if (ft === 'rec' || ft === 'np9') return 'acc';
+      if (ft === 'rec') return 'rec';
+      if (ft === 'np9') return 'np9';
       if (ft === 'orf1p') return 'orf1p';
       if (ft === 'orf2p' || ft === 'orf2p_en') return 'orf2p';
       return '';
@@ -1318,10 +1485,14 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
         if ((rt.gag_pro || 0) / rt.n >= 0.01) intactOrfs.add('pro');
         if ((rt.gag_pro_pol || 0) / rt.n >= 0.01) intactOrfs.add('pol');
         if (((x.pt === 'Type 1' ? rt.t1_env : rt.env) || 0) / rt.n >= 0.01) intactOrfs.add('env');
-        if (((x.pt === 'Type 1' ? rt.np9 : rt.rec) || 0) / rt.n >= 0.01) intactOrfs.add('acc');
+        if ((rt.rec || 0) / rt.n >= 0.01) intactOrfs.add('rec');
+        if ((rt.np9 || 0) / rt.n >= 0.01) intactOrfs.add('np9');
       } else {
         (DB.orfsByLocus[x.id] || []).forEach(o => {
-          if ((o.freq || 0) >= 0.01) { const k = mapOrfKey(o.ft, false); if (k) intactOrfs.add(k); }
+          if ((o.freq || 0) >= 0.01 && !getOrfLengthProfile(o).isFragment) {
+            const k = mapOrfKey(o.ft, false);
+            if (k) intactOrfs.add(k);
+          }
         });
       }
     } else if (r.kind === 'locus') {
@@ -1332,9 +1503,12 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
         if ((r.l1.o2h || 0) / 754 >= 0.01) intactOrfs.add('orf2p');
       }
       (DB.orfsByLocus[x.id] || []).forEach(o => {
-        if ((o.freq || 0) >= 0.01) { const k = mapOrfKey(o.ft, isL1Rec); if (k) intactOrfs.add(k); }
+        if ((o.freq || 0) >= 0.01 && !getOrfLengthProfile(o).isFragment) {
+          const k = mapOrfKey(o.ft, isL1Rec);
+          if (k) intactOrfs.add(k);
+        }
       });
-    } else if (r.kind === 'teorf' && (r.raw?.freq || 0) >= 0.01) {
+    } else if (r.kind === 'teorf' && (r.raw?.freq || 0) >= 0.01 && !getOrfLengthProfile(r.raw).isFragment) {
       const k = mapOrfKey(r.raw.ft, r.raw.cls === 'NonLTR_Retrotransposon_LINE1');
       if (k) intactOrfs.add(k);
     }
@@ -2648,8 +2822,8 @@ function computeFacetCounts(arr) {
   const cats = {};
   const vars = {};
   const structs = { internal: 0, solo_ltr: 0, empty_site: 0, non_ltr: 0, non_te: 0 };
-  const codes = { full: 0, partial: 0, disrupted: 0, noncoding: 0 };
-  const orfs = { gag: 0, pro: 0, pol: 0, env: 0, acc: 0, orf1p: 0, orf2p: 0 };
+  const codes = { full: 0, partial: 0, fragment: 0, disrupted: 0, noncoding: 0 };
+  const orfs = { gag: 0, pro: 0, pol: 0, env: 0, rec: 0, np9: 0, orf1p: 0, orf2p: 0 };
   const feats = { provirus: 0, fire: 0, hsca: 0, ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
   arr.forEach(r => {
     cats[r.cat] = (cats[r.cat] || 0) + 1;
@@ -2756,7 +2930,7 @@ function renderBrowseComposition(pool, isNarrowed) {
   };
   const catCnt = {};
   const varCnt = { nonref: 0, divergent: 0, variable: 0, conserved: 0, noncoding: 0 };
-  const orfCnt = { gag: 0, pro: 0, pol: 0, env: 0, acc: 0, orf1p: 0, orf2p: 0 };
+  const orfCnt = { gag: 0, pro: 0, pol: 0, env: 0, rec: 0, np9: 0, orf1p: 0, orf2p: 0 };
   let t1 = 0, t2 = 0, anyOrfElem = 0;
 
   src.forEach(r => {
@@ -2779,7 +2953,7 @@ function renderBrowseComposition(pool, isNarrowed) {
     .map(([k, lbl]) => `<span class="comp-item">${esc(lbl)} <span class="mono">${varCnt[k].toLocaleString()} (${pct(varCnt[k])})</span></span>`);
 
   const activeOrfs = new Set([...document.querySelectorAll('.b-orf-box:checked')].map(c => c.value));
-  const orfSpecs = [['gag', 'Gag'], ['pro', 'Pro'], ['pol', 'Pol'], ['env', 'Env'], ['acc', 'Rec/Np9'], ['orf1p', 'L1 ORF1p'], ['orf2p', 'L1 ORF2p']];
+  const orfSpecs = [['gag', 'Gag'], ['pro', 'Pro'], ['pol', 'Pol'], ['env', 'Env'], ['rec', 'Rec'], ['np9', 'Np9'], ['orf1p', 'L1 ORF1p'], ['orf2p', 'L1 ORF2p']];
   const orfBits = orfSpecs.filter(([k]) => orfCnt[k] > 0 || activeOrfs.has(k))
     .map(([k, lbl]) => {
       const on = activeOrfs.has(k);
@@ -3660,14 +3834,143 @@ function renderFiberSeqBlock(r) {
 
   const lineageBox = hasCoords
     ? `<div style="margin-top:9px;">
-        <div class="note-line" style="font-weight:600;color:var(--ink);">Multi-lineage FIRE compendium <span class="info-dot" tabindex="0" data-tip="UCSC Fiber-seq Compendium Hub||Live single-molecule FIRE peaks across 9 human lineages (hESC, LCL, liver, colon, pancreas, lung, breast, myeloid, T-cell). Hover any lineage chip for hg38 peak coordinates.">?</span></div>
-        <div id="fiberseq-lineage-box" class="fiber-lineage-grid"><span class="note-line">Checking 9 lineages...</span></div>
+        <div class="note-line" style="font-weight:600;color:var(--ink);">Multi-lineage FIRE compendium (15 lineages + HPRC cohort) <span class="info-dot" tabindex="0" data-tip="UCSC Fiber-seq Compendium Hub||Live single-molecule FIRE peaks across all 15 human cell-line lineages (Stem/iPSC, Immune/Blood, GI/Liver, Lung/Breast/Kidney) plus the 39-donor HPRC Rel. 2 cohort. Click any lineage or group preset to toggle it on/off across the Neighborhood and LTR tracks.">?</span></div>
+        <div id="fiberseq-lineage-toolbar" class="fiber-lineage-toolbar"></div>
+        <div id="fiberseq-lineage-box" class="fiber-lineage-grid"><span class="note-line">Checking 15 lineages...</span></div>
       </div>`
     : '';
 
-  const secTip = 'HPRC Rel. 2 Fiber-seq FIRE||Single-molecule chromatin accessibility called on 39 primary HPRC LCL donors (78 haplotypes; fire_coverage ≥ 4 and ≥20% open fibers). Hover metrics or lineage chips for full details.';
+  const secTip = 'HPRC Rel. 2 Fiber-seq FIRE||Single-molecule chromatin accessibility called on 39 primary HPRC LCL donors (78 haplotypes; fire_coverage ≥ 4 and ≥20% open fibers) plus 15-lineage Fiber-seq Compendium. Toggle individual lineages to compare chromatin accessibility.';
   return `<div class="sheet-sec"><h4>Fiber-seq single-molecule chromatin (HPRC Rel. 2 FIRE)<span class="info-dot" tabindex="0" data-tip="${esc(secTip)}">?</span></h4>
     <dl class="kv">${rows.join('')}</dl>${peakHtml}${lineageBox}</div>`;
+}
+
+function toggleFiberLineage(id) {
+  if (FIBER_SELECTED.has(id)) FIBER_SELECTED.delete(id);
+  else FIBER_SELECTED.add(id);
+  syncFireCompendiumUi();
+}
+
+function setFiberLineagePreset(mode) {
+  if (mode === 'all') {
+    FIBER_SELECTED.clear();
+    FIBER_SELECTED.add('HPRC');
+    FIBER_LINEAGES.forEach(x => FIBER_SELECTED.add(x[0]));
+  } else if (mode === 'none') {
+    FIBER_SELECTED.clear();
+  } else if (mode === 'open') {
+    const r = DB.byUid[currentSheetUid];
+    if (r && r.chrom && r.start) {
+      const s = Math.max(0, r.start), e = Math.max(s + 200, r.end || s + 200);
+      const resMap = FIBER_LINEAGE_CACHE.get(`${r.chrom}:${s}-${e}`);
+      FIBER_SELECTED.clear();
+      if (r.fire && r.fire.pks && r.fire.pks.length) FIBER_SELECTED.add('HPRC');
+      if (resMap) {
+        FIBER_LINEAGES.forEach(([id]) => { if ((resMap[id]?.length || 0) > 0) FIBER_SELECTED.add(id); });
+      }
+    }
+  } else if (FIBER_GROUPS[mode]) {
+    // Toggle group exclusively (if already exactly this group, restore all; else select this group)
+    const grpIds = FIBER_LINEAGES.filter(x => x[4] === mode).map(x => x[0]);
+    const onlyThisGrp = FIBER_SELECTED.size === grpIds.length && grpIds.every(id => FIBER_SELECTED.has(id));
+    FIBER_SELECTED.clear();
+    if (onlyThisGrp) {
+      FIBER_SELECTED.add('HPRC');
+      FIBER_LINEAGES.forEach(x => FIBER_SELECTED.add(x[0]));
+    } else {
+      grpIds.forEach(id => FIBER_SELECTED.add(id));
+      if (mode === 'immune') FIBER_SELECTED.add('HPRC');
+    }
+  }
+  syncFireCompendiumUi();
+}
+
+function toggleFiberOpenOnly(checked) {
+  FIBER_OPEN_ONLY = Boolean(checked);
+  const r = DB.byUid[currentSheetUid];
+  if (r) renderFiberSeqLineageChips(r);
+}
+
+function syncFireCompendiumUi() {
+  const r = DB.byUid[currentSheetUid];
+  if (r) renderFiberSeqLineageChips(r);
+  if (LOCUS_VIEW.uid && document.getElementById('locus-track-svg-host')) renderLocalLocusTrackInto();
+  if (LAST_LTR_ZOOM && LAST_LTR_ZOOM.uid === currentSheetUid) {
+    const host = document.getElementById('ltr-zoom-host');
+    if (host && host.style.display !== 'none') renderLtrZoomFromState();
+  }
+}
+
+function renderFiberSeqLineageChips(r) {
+  const target = document.getElementById('fiberseq-lineage-box');
+  const tb = document.getElementById('fiberseq-lineage-toolbar');
+  if (!target || !r || !r.chrom || !r.start) return;
+  const s = Math.max(0, r.start);
+  const e = Math.max(s + 200, r.end || s + 200);
+  const resMap = FIBER_LINEAGE_CACHE.get(`${r.chrom}:${s}-${e}`);
+
+  if (tb) {
+    const selCount = FIBER_LINEAGES.filter(([id]) => FIBER_SELECTED.has(id)).length;
+    const isAll = selCount === FIBER_LINEAGES.length && FIBER_SELECTED.has('HPRC');
+    const isNone = selCount === 0 && !FIBER_SELECTED.has('HPRC');
+    const isGrp = g => {
+      const gids = FIBER_LINEAGES.filter(x => x[4] === g).map(x => x[0]);
+      const extra = g === 'immune' ? 1 : 0;
+      return FIBER_SELECTED.size === gids.length + extra && gids.every(id => FIBER_SELECTED.has(id)) && (g !== 'immune' || FIBER_SELECTED.has('HPRC'));
+    };
+    tb.innerHTML = `<span style="font-weight:600;color:var(--ink);">Lineages:</span>
+      <button type="button" class="flt-btn ${isAll ? 'is-active' : ''}" onclick="setFiberLineagePreset('all')">All (${FIBER_LINEAGES.length})</button>
+      <button type="button" class="flt-btn ${isNone ? 'is-active' : ''}" onclick="setFiberLineagePreset('none')">None</button>
+      <button type="button" class="flt-btn ${isGrp('stem') ? 'is-active' : ''}" onclick="setFiberLineagePreset('stem')" style="border-left:3px solid ${FIBER_GROUPS.stem.color};">Stem (3)</button>
+      <button type="button" class="flt-btn ${isGrp('immune') ? 'is-active' : ''}" onclick="setFiberLineagePreset('immune')" style="border-left:3px solid ${FIBER_GROUPS.immune.color};">Immune (5)</button>
+      <button type="button" class="flt-btn ${isGrp('gi') ? 'is-active' : ''}" onclick="setFiberLineagePreset('gi')" style="border-left:3px solid ${FIBER_GROUPS.gi.color};">GI/Liver (4)</button>
+      <button type="button" class="flt-btn ${isGrp('solid') ? 'is-active' : ''}" onclick="setFiberLineagePreset('solid')" style="border-left:3px solid ${FIBER_GROUPS.solid.color};">Solid (3)</button>
+      <button type="button" class="flt-btn" onclick="setFiberLineagePreset('open')" data-tip="Select only lineages with ≥1 FIRE peak in this locus">Select open</button>
+      <label><input type="checkbox" ${FIBER_OPEN_ONLY ? 'checked' : ''} onchange="toggleFiberOpenOnly(this.checked)"/> Open only</label>`;
+  }
+
+  if (!resMap) return;
+  const hprcPks = r.fire?.pks || [];
+  const hprcOn = FIBER_SELECTED.has('HPRC');
+  const hprcTip = [
+    'HPRC Rel. 2 Cohort (39 LCL donors / 78 haps)',
+    hprcPks.length ? `${hprcPks.length} consensus FIRE peak${hprcPks.length === 1 ? '' : 's'} · ${r.fire.pa.toFixed(1)}% pooled open` : '0 consensus FIRE peaks in HPRC LCLs',
+    'Click to toggle HPRC cohort track on/off',
+  ].join('||');
+  const chips = [];
+  if (!FIBER_OPEN_ONLY || hprcPks.length > 0) {
+    chips.push(`<button type="button" class="fiber-cell ${hprcPks.length ? 'is-open' : ''} ${hprcOn ? '' : 'is-off'}" data-grp="immune" style="--grp-col:${FIBER_GROUPS.cohort.color};" onclick="toggleFiberLineage('HPRC')" data-tip="${esc(hprcTip)}"><span class="fc-chk">&#10003;</span>HPRC (39) <span class="fc-cnt">${hprcPks.length ? hprcPks.length + ' pk' : '0'}</span></button>`);
+  }
+
+  let nOpenAll = 0;
+  let nOpenSel = 0;
+  let nSelLineages = 0;
+  FIBER_LINEAGES.forEach(([id, shortLbl, fullLbl, desc, grp]) => {
+    const pks = resMap[id] || [];
+    const n = pks.length;
+    const isOn = FIBER_SELECTED.has(id);
+    if (n > 0) nOpenAll++;
+    if (isOn) { nSelLineages++; if (n > 0) nOpenSel++; }
+    if (FIBER_OPEN_ONLY && n === 0) return;
+    const col = FIBER_GROUPS[grp]?.color || '#0f766e';
+    const tipParts = [
+      `${fullLbl} (${desc} · ${FIBER_GROUPS[grp]?.label || grp})`,
+      n ? `${n} Fiber-seq FIRE peak${n === 1 ? '' : 's'} in locus` : '0 called FIRE peaks in locus',
+    ];
+    if (n) {
+      pks.slice(0, 4).forEach((p, idx) => {
+        tipParts.push(`Peak ${idx + 1}: ${r.chrom}:${p.chromStart.toLocaleString()}–${p.chromEnd.toLocaleString()} (${(p.chromEnd - p.chromStart).toLocaleString()} bp)`);
+      });
+      if (n > 4) tipParts.push(`+${n - 4} additional peaks`);
+    }
+    tipParts.push(isOn ? 'Status: Shown in Neighborhood & LTR tracks (click to hide)' : 'Status: Hidden (click to show in tracks)');
+    chips.push(`<button type="button" class="fiber-cell ${n ? 'is-open' : ''} ${isOn ? '' : 'is-off'}" data-grp="${grp}" style="--grp-col:${col};" onclick="toggleFiberLineage('${esc(id)}')" data-tip="${esc(tipParts.join('||'))}"><span class="fc-chk">&#10003;</span>${esc(shortLbl)} <span class="fc-cnt">${n ? n + ' pk' : '0'}</span></button>`);
+  });
+
+  if (!chips.length) {
+    chips.push(`<span class="note-line">0 lineages have a called FIRE peak inside this locus (uncheck "Open only" to inspect all 15 lineages).</span>`);
+  }
+  target.innerHTML = chips.join('') + `<div class="note-line" style="width:100%;margin-top:4px;font-size:11.5px;">Showing <strong>${nSelLineages}/${FIBER_LINEAGES.length}</strong> lineages${hprcOn ? ' + HPRC' : ''} &middot; Open in <strong>${nOpenSel}/${nSelLineages}</strong> selected (${nOpenAll}/${FIBER_LINEAGES.length} total) &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${Math.max(1, s - 500)}-${e + 500}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">View fibers in UCSC</a></div>`;
 }
 
 async function fetchLiveFiberSeqLineages(r) {
@@ -3678,13 +3981,14 @@ async function fetchLiveFiberSeqLineages(r) {
   const cacheKey = `${r.chrom}:${s}-${e}`;
   let resMap = FIBER_LINEAGE_CACHE.get(cacheKey);
   if (!resMap) {
+    renderFiberSeqLineageChips(r); // draw toolbar immediately
     try {
-      const trkList = FIBER_LINEAGES.map(x => x[3]).join(',');
+      const trkList = FIBER_LINEAGES.map(x => x[5]).join(',');
       const url = `https://api.genome.ucsc.edu/getData/track?hubUrl=${encodeURIComponent(FIBER_HUB_URL)};genome=hg38;track=${trkList};chrom=${r.chrom};start=${s};end=${e}`;
       const json = await fetch(url).then(res => res.ok ? res.json() : null).catch(() => null);
-      resMap = {};
       if (json) {
-        FIBER_LINEAGES.forEach(([id, , , trk]) => {
+        resMap = {};
+        FIBER_LINEAGES.forEach(([id, , , , , trk]) => {
           resMap[id] = Array.isArray(json[trk]) ? json[trk] : [];
         });
         if (FIBER_LINEAGE_CACHE.size > 60) FIBER_LINEAGE_CACHE.delete(FIBER_LINEAGE_CACHE.keys().next().value);
@@ -3701,22 +4005,7 @@ async function fetchLiveFiberSeqLineages(r) {
     target.innerHTML = `<span class="note-line">Live UCSC Fiber-seq Hub temporarily unreachable &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${s}-${e}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">Open in UCSC Fiber-seq Hub</a></span>`;
     return;
   }
-  const nOpen = FIBER_LINEAGES.filter(([id]) => (resMap[id]?.length || 0) > 0).length;
-  target.innerHTML = FIBER_LINEAGES.map(([id, lbl, desc]) => {
-    const pks = resMap[id] || [];
-    const n = pks.length;
-    const tipParts = [
-      `${lbl} (${desc})`,
-      n ? `${n} Fiber-seq FIRE peak${n === 1 ? '' : 's'} in locus` : '0 called FIRE peaks in locus',
-    ];
-    if (n) {
-      pks.slice(0, 4).forEach((p, idx) => {
-        tipParts.push(`Peak ${idx + 1}: ${r.chrom}:${p.chromStart.toLocaleString()}–${p.chromEnd.toLocaleString()} (${(p.chromEnd - p.chromStart).toLocaleString()} bp)`);
-      });
-      if (n > 4) tipParts.push(`+${n - 4} additional peaks`);
-    }
-    return `<span class="fiber-cell ${n ? 'is-open' : ''}" data-tip="${esc(tipParts.join('||'))}"><span class="fc-dot"></span>${esc(lbl)} <span class="fc-cnt">${n ? n + ' pk' : '0'}</span></span>`;
-  }).join('') + `<div class="note-line" style="width:100%;margin-top:4px;font-size:11.5px;">Open in <strong>${nOpen}/${FIBER_LINEAGES.length}</strong> lineages &middot; <a href="https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${esc(r.chrom)}:${Math.max(1, s - 500)}-${e + 500}&hubUrl=${encodeURIComponent(FIBER_HUB_URL)}" target="_blank" rel="noopener">View fibers in UCSC</a></div>`;
+  renderFiberSeqLineageChips(r);
 }
 
 function renderFrameshiftRoutesTable(rt, pt) {
@@ -4010,8 +4299,28 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
   const pPol = dispPctOf(byFt.pol);
   const pEnv = dispPctOf(byFt.env);
   const locBp = (r.start > 0 && r.end > r.start) ? (r.end - r.start) : 0;
+  const isGeveEntry = /^GEVE_/i.test(r.raw?.id || '');
   const isFrag = locBp > 50 && locBp < 5000;
-  const fragBadge = isFrag ? ` · fragment (${locBp.toLocaleString()} bp)` : '';
+  const allShortFrags = linkedOrfs.length > 0 && linkedOrfs.every(o => getOrfLengthProfile(o).isFragment);
+  const fragBadge = (isGeveEntry && isFrag)
+    ? ` · gEVE ORF slice (${locBp.toLocaleString()} bp)`
+    : (isFrag ? ` · fragment (${locBp.toLocaleString()} bp)` : '');
+
+  const sibSlices = (isGeveEntry && isFrag) ? findSiblingGeveSlices(r) : [];
+  const sibHtml = sibSlices.length
+    ? `<div style="margin-top:4px;"><strong>Other gEVE ORF slices of this provirus (&plusmn;15 kb, same strand):</strong> ${sibSlices.map(s => {
+        const sBp = (s.end && s.start) ? (s.end - s.start) : 0;
+        const sFt = s.raw?.ft ? ` (${s.raw.ft})` : '';
+        return `<button type="button" class="act-link mono" onclick="openRecordSheet(DB.byUid['${esc(s.uid)}'])">${esc(s.name)}${esc(sFt)}${sBp ? ' · ' + sBp + ' bp' : ''}</button>`;
+      }).join(' <span class="sep-dot">&middot;</span> ')}</div>`
+    : '';
+  const geveExplainBanner = (isGeveEntry && (isFrag || allShortFrags))
+    ? `<div style="margin-top:6px;padding:6px 8px;background:#fffbeb;border:1px solid #f5d08a;border-radius:2px;font-size:11.8px;line-height:1.45;color:#78350f;">
+        <strong>gEVE domain-fragment record (${locBp ? locBp.toLocaleString() + ' bp' : 'partial'}):</strong> The gEVE database catalogs individual &ge;80 aa Pfam ORF segments rather than assembled full-length proviruses. Any short frame below canonical retroviral length (Gag &lt;350 aa, Pro &lt;110 aa, Pol &lt;500 aa, Env &lt;380 aa) is drawn proportionally as a <strong>domain fragment</strong>, not a full-length intact protein.
+        <div id="geve-parent-provirus-note" style="display:none;margin-top:4px;color:#1f2937;"></div>
+        ${sibHtml}
+      </div>`
+    : '';
 
   const ltr5Click = canZoomLtr ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'5p\')"' : '';
   const ltr3Click = canZoomLtr ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'3p\')"' : '';
@@ -4032,8 +4341,25 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
     const nh = nhOf(oObj);
     const info = describeNonHml2OrfBreak(oObj, nh);
     const p = oObj ? info.pctDisplay : pFallback;
+    const prof = oObj ? getOrfLengthProfile(oObj) : null;
 
-    // Exact proportional nucleotide-verified break (stop, frameshift, start gain/loss, indel)
+    if (oObj && prof && prof.isFragment && p > 0) {
+      const fracW = Math.max(10, Math.min(w - 6, Math.round((prof.aa / prof.canon) * w)));
+      const fragTip = [
+        `${lbl} domain fragment (${prof.aa} aa · ~${prof.pctCanon}% of ~${prof.canon} aa canonical ${prof.label})`,
+        `Conserved as a ${prof.aa} aa stub in ${oObj.n_int}/${nh} HPRC haplotypes (${p}%) — NOT a full-length intact ${prof.label} protein`,
+        oObj.dom ? `Pfam: ${oObj.dom.replace(/;/g, ', ')}` : '',
+        oObj.brk ? `Break: ${formatBreakMechanism(oObj.brk)} (${oObj.brk.v})` : '',
+      ].filter(Boolean).join('||');
+      const shortLbl = w >= 120 ? `${lbl} frag (${prof.aa} aa)` : `${lbl} ${prof.aa}aa`;
+      return `<g><title>${esc(fragTip)}</title>
+        <text x="${cx}" y="17" text-anchor="middle" font-size="7.3" font-weight="700" fill="#92400e">Domain frag (~${prof.pctCanon}%)</text>
+        <rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="#fffdf5" stroke="#b45309" stroke-width="0.9" stroke-dasharray="3,2"/>
+        <rect x="${x0}" y="23" width="${fracW}" height="25" rx="1" fill="#d97706" opacity="0.82"/>
+        <text x="${cx}" y="39" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(shortLbl)}</text>
+      </g>`;
+    }
+
     if (info.mode === 'break' && info.frac != null) {
       const bx = x0 + info.frac * w;
       const lblX = Math.max(x0 + 24, Math.min(x0 + w - 24, bx));
@@ -4051,7 +4377,6 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
       </g>`;
     }
 
-    // Proportional GRCh38-vs-modal length boundary when mechanism wasn't single/pair-SNP localized
     if (info.mode === 'len_break' && info.frac != null) {
       const bx = x0 + info.frac * w;
       const lblX = Math.max(x0 + 24, Math.min(x0 + w - 24, bx));
@@ -4070,14 +4395,22 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
       topTag = `<text x="${cx}" y="17" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${100 - p}% disrupted</text>`;
     }
     if (isFrag && p === 0) {
-      return `${topTag}<rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="#fafafa" stroke="#b5b5b5" stroke-dasharray="3,2"/><text x="${cx}" y="39" text-anchor="middle" font-size="8.5" fill="#767676">${esc(lbl)} trunc./0%</text>`;
+      return `${topTag}<rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="#fafafa" stroke="#b5b5b5" stroke-dasharray="3,2"/><text x="${cx}" y="39" text-anchor="middle" font-size="8.2" fill="#767676">${esc(lbl)} ${isGeveEntry ? 'not in slice' : 'trunc./0%'}</text>`;
     }
     return `${topTag}<rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="${fillOf(p)}"/><text x="${cx}" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="${txtOf(p)}">${esc(lbl)} ${p}%</text>`;
   };
 
   const mechNoteFor = (oObj, baseTxt) => {
-    if (!oObj?.brk) return baseTxt;
-    return `${formatBreakMechanism(oObj.brk)} (${oObj.brk.v}) · ${baseTxt}`;
+    const prof = oObj ? getOrfLengthProfile(oObj) : null;
+    const fragPref = (prof && prof.isFragment) ? `Short ${prof.aa} aa domain fragment (~${prof.pctCanon}% of canonical ${prof.label}) · ` : '';
+    if (!oObj?.brk) return fragPref + baseTxt;
+    return `${fragPref}${formatBreakMechanism(oObj.brk)} (${oObj.brk.v}) · ${baseTxt}`;
+  };
+  const routeIntactCell = (oObj, pVal) => {
+    if (!oObj) return isGeveEntry && isFrag ? 'Not in gEVE slice' : '0/754 (0%)';
+    const prof = getOrfLengthProfile(oObj);
+    if (prof.isFragment && pVal > 0) return `<span style="color:#92400e;"><strong>${prof.aa} aa frag</strong> (${pVal}% haps)</span>`;
+    return `<strong>${cntOf(oObj)}</strong> (${pVal}%)`;
   };
 
   if (clade === 'beta_hervk') {
@@ -4095,13 +4428,13 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
         <text x="212" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">−1 fs</text>
         <text x="422" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Spliced subgenomic Env</text>
         </g>
-      </svg>${ltrZoomBar}</div>
+      </svg>${geveExplainBanner}${ltrZoomBar}</div>
       <div class="table-surface"><table>
-        <thead><tr><th>Canonical Route</th><th>Betaretrovirus Mechanism / Break</th><th>Domain ORF Intactness</th></tr></thead>
+        <thead><tr><th>Canonical Route</th><th>Betaretrovirus Mechanism / Break</th><th>Domain ORF Status</th></tr></thead>
         <tbody>
-          <tr><td class="mono"><strong>Gag</strong></td><td class="note-line">${esc(mechNoteFor(byFt.gag, 'AUG start on unspliced full-length transcript'))}</td><td class="mono"><strong>${cntOf(byFt.gag)}</strong> (${pGag}%)</td></tr>
-          <tr><td class="mono"><strong>Gag-Pro / Gag-Pro-Pol</strong></td><td class="note-line">${esc(mechNoteFor(byFt.pol || byFt.pro, 'Sequential −1 / −1 ribosomal frameshifts (Pol lacks an AUG start)'))}</td><td class="mono">Pro ${pPro}% · Pol ${pPol}%</td></tr>
-          <tr><td class="mono"><strong>Env</strong></td><td class="note-line">${esc(mechNoteFor(byFt.env, 'Spliced subgenomic envelope mRNA'))}</td><td class="mono"><strong>${cntOf(byFt.env)}</strong> (${pEnv}%)</td></tr>
+          <tr><td class="mono"><strong>Gag</strong></td><td class="note-line">${esc(mechNoteFor(byFt.gag, 'AUG start on unspliced full-length transcript'))}</td><td class="mono">${routeIntactCell(byFt.gag, pGag)}</td></tr>
+          <tr><td class="mono"><strong>Gag-Pro / Gag-Pro-Pol</strong></td><td class="note-line">${esc(mechNoteFor(byFt.pol || byFt.pro, 'Sequential −1 / −1 ribosomal frameshifts (Pol lacks an AUG start)'))}</td><td class="mono">${routeIntactCell(byFt.pol || byFt.pro, Math.max(pPro, pPol))}</td></tr>
+          <tr><td class="mono"><strong>Env</strong></td><td class="note-line">${esc(mechNoteFor(byFt.env, 'Spliced subgenomic envelope mRNA'))}</td><td class="mono">${routeIntactCell(byFt.env, pEnv)}</td></tr>
         </tbody>
       </table></div></div>`;
   }
@@ -4120,13 +4453,13 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
         ${drawLtrBox(486, 52, '3p', "3' LTR")}
         <text x="297" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Spumavirus-like spliced Pol mRNA · HERV-L / MaLR elements lack a canonical Env gene</text>
         </g>
-      </svg>${ltrZoomBar}</div>
+      </svg>${geveExplainBanner}${ltrZoomBar}</div>
       <div class="table-surface"><table>
-        <thead><tr><th>Canonical Route</th><th>Class III / Spumavirus-Like Mechanism</th><th>Domain ORF Intactness</th></tr></thead>
+        <thead><tr><th>Canonical Route</th><th>Class III / Spumavirus-Like Mechanism</th><th>Domain ORF Status</th></tr></thead>
         <tbody>
-          <tr><td class="mono"><strong>Gag</strong></td><td class="note-line">${esc(mechNoteFor(byFt.gag, 'Unspliced full-length transcript'))}</td><td class="mono"><strong>${cntOf(byFt.gag)}</strong> (${pGag}%)</td></tr>
-          <tr><td class="mono"><strong>Pol (incl. dUTPase)</strong></td><td class="note-line">${esc(mechNoteFor(polObj, 'Independent spliced Pol mRNA (distinct from Gag-Pol fusion)'))}</td><td class="mono">Pro ${pPro}% · Pol ${pPol}%</td></tr>
-          <tr><td class="mono"><strong>Env</strong></td><td class="note-line">Absent in canonical HERV-L / ERVL clade</td><td class="mono">${pEnv ? cntOf(byFt.env) + ' (' + pEnv + '%)' : 'Absent'}</td></tr>
+          <tr><td class="mono"><strong>Gag</strong></td><td class="note-line">${esc(mechNoteFor(byFt.gag, 'Unspliced full-length transcript'))}</td><td class="mono">${routeIntactCell(byFt.gag, pGag)}</td></tr>
+          <tr><td class="mono"><strong>Pol (incl. dUTPase)</strong></td><td class="note-line">${esc(mechNoteFor(polObj, 'Independent spliced Pol mRNA (distinct from Gag-Pol fusion)'))}</td><td class="mono">${routeIntactCell(polObj, pProPol)}</td></tr>
+          <tr><td class="mono"><strong>Env</strong></td><td class="note-line">Absent in canonical HERV-L / ERVL clade</td><td class="mono">${pEnv ? routeIntactCell(byFt.env, pEnv) : 'Absent'}</td></tr>
         </tbody>
       </table></div></div>`;
   }
@@ -4144,7 +4477,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
         ${drawLtrBox(486, 52, '3p', "3' LTR")}
         <text x="270" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Metaviridae LTR retrotransposon (Ty3/Gypsy superfamily) · conserved Gag/Capsid and Pol domains</text>
         </g>
-      </svg>${ltrZoomBar}</div></div>`;
+      </svg>${geveExplainBanner}${ltrZoomBar}</div></div>`;
   }
 
   if (clade === 'other_rt') {
@@ -4188,13 +4521,13 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
       <text x="159" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">UAG readthrough</text>
       <text x="421" y="61" text-anchor="middle" font-size="8.5" fill="#6b6b6b">Spliced subgenomic Env</text>
       </g>
-    </svg>${ltrZoomBar}</div>
+    </svg>${geveExplainBanner}${ltrZoomBar}</div>
     <div class="table-surface"><table>
-      <thead><tr><th>Canonical Route</th><th>Gammaretrovirus Mechanism / Break</th><th>Domain ORF Intactness</th></tr></thead>
+      <thead><tr><th>Canonical Route</th><th>Gammaretrovirus Mechanism / Break</th><th>Domain ORF Status</th></tr></thead>
       <tbody>
-        <tr><td class="mono"><strong>Gag</strong></td><td class="note-line">${esc(mechNoteFor(byFt.gag, 'AUG start on unspliced full-length transcript'))}</td><td class="mono"><strong>${cntOf(byFt.gag)}</strong> (${pGag}%)</td></tr>
-        <tr><td class="mono"><strong>Gag-Pro-Pol</strong></td><td class="note-line">${esc(mechNoteFor(polObj, 'In-frame stop-codon suppression (UAG readthrough; Pol lacks an AUG start)'))}</td><td class="mono">Pro ${pPro}% · Pol ${pPol}%</td></tr>
-        <tr><td class="mono"><strong>Env</strong></td><td class="note-line">${esc(mechNoteFor(byFt.env, 'Spliced subgenomic envelope mRNA'))}</td><td class="mono"><strong>${cntOf(byFt.env)}</strong> (${pEnv}%)</td></tr>
+        <tr><td class="mono"><strong>Gag</strong></td><td class="note-line">${esc(mechNoteFor(byFt.gag, 'AUG start on unspliced full-length transcript'))}</td><td class="mono">${routeIntactCell(byFt.gag, pGag)}</td></tr>
+        <tr><td class="mono"><strong>Gag-Pro-Pol</strong></td><td class="note-line">${esc(mechNoteFor(polObj, 'In-frame stop-codon suppression (UAG readthrough; Pol lacks an AUG start)'))}</td><td class="mono">${routeIntactCell(polObj, pPolAll)}</td></tr>
+        <tr><td class="mono"><strong>Env</strong></td><td class="note-line">${esc(mechNoteFor(byFt.env, 'Spliced subgenomic envelope mRNA'))}</td><td class="mono">${routeIntactCell(byFt.env, pEnv)}</td></tr>
       </tbody>
     </table></div></div>`;
 }
@@ -4914,7 +5247,7 @@ async function zoomLtrTfbs(which) {
     try {
       const base = 'https://api.genome.ucsc.edu/getData/track?genome=hg38';
       const q = `;chrom=${chrom};start=${ls};end=${le}`;
-      const fireTracks = 'fireCompendium_H1_PM00010_peaks,fireCompendium_GM12878_PM00001_peaks,fireCompendium_HepG2_PM00005_peaks,fireCompendium_HCT116_PS01314_peaks,fireCompendium_K562_PM00004_peaks';
+      const fireTracks = FIBER_LINEAGES.map(x => x[5]).join(',');
       const [rCcre, rChip, rJasp, rFire] = await Promise.all([
         fetch(`${base};track=encodeCcreCombined${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
         fetch(`${base};track=encRegTfbsClustered${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
@@ -4922,9 +5255,9 @@ async function zoomLtrTfbs(which) {
         fetch(`https://api.genome.ucsc.edu/getData/track?hubUrl=${encodeURIComponent(FIBER_HUB_URL)};genome=hg38;track=${fireTracks}${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
       ]);
       const firePeaks = [];
-      [['H1', 'fireCompendium_H1_PM00010_peaks'], ['GM12878', 'fireCompendium_GM12878_PM00001_peaks'], ['HepG2', 'fireCompendium_HepG2_PM00005_peaks'], ['HCT116', 'fireCompendium_HCT116_PS01314_peaks'], ['K562', 'fireCompendium_K562_PM00004_peaks']].forEach(([cl, tk]) => {
+      FIBER_LINEAGES.forEach(([id, shortLbl, , , grp, tk]) => {
         (Array.isArray(rFire[tk]) ? rFire[tk] : []).forEach(p => {
-          firePeaks.push({ cell: cl, chromStart: p.chromStart, chromEnd: p.chromEnd });
+          firePeaks.push({ id, cell: shortLbl, grp, chromStart: p.chromStart, chromEnd: p.chromEnd });
         });
       });
       data = {
@@ -4939,6 +5272,17 @@ async function zoomLtrTfbs(which) {
       return;
     }
   }
+  LAST_LTR_ZOOM = { uid: r.uid, chrom, ls, le, isMinus, ltrTitle, cacheKey };
+  renderLtrZoomFromState();
+}
+
+function renderLtrZoomFromState() {
+  if (!LAST_LTR_ZOOM) return;
+  const { uid, chrom, ls, le, isMinus, ltrTitle, cacheKey } = LAST_LTR_ZOOM;
+  const r = DB.byUid[uid];
+  const host = document.getElementById('ltr-zoom-host');
+  const data = LTR_ZOOM_CACHE.get(cacheKey);
+  if (!r || !host || !data) return;
 
   // Map genomic bp -> LTR 5'->3' x-coordinate (16..524, flipping for minus strand so U3 is always on the left!)
   const span = Math.max(1, le - ls);
@@ -4984,17 +5328,17 @@ async function zoomLtrTfbs(which) {
     return { lanes: lanes.length, out };
   };
 
-  // Combine live lineage FIRE peaks + precomputed HPRC Rel. 2 cohort FIRE peaks overlapping [ls, le]
-  const ltrFireItems = [...(data.firePeaks || [])];
-  if (r.fire && Array.isArray(r.fire.pks)) {
+  // Combine selected live lineage FIRE peaks + selected HPRC Rel. 2 cohort FIRE peaks overlapping [ls, le]
+  const ltrFireItems = (data.firePeaks || []).filter(p => FIBER_SELECTED.has(p.id || p.cell));
+  if (FIBER_SELECTED.has('HPRC') && r.fire && Array.isArray(r.fire.pks)) {
     r.fire.pks.forEach(([ps, pe, nh, pa]) => {
       if (pe >= ls && ps <= le) {
-        ltrFireItems.unshift({ cell: `HPRC ${Math.round(pa)}% (${nh}h)`, chromStart: ps, chromEnd: pe, isCohort: true });
+        ltrFireItems.unshift({ id: 'HPRC', cell: `HPRC ${Math.round(pa)}% (${nh}h)`, grp: 'cohort', chromStart: ps, chromEnd: pe, isCohort: true });
       }
     });
   }
   const ccrePack = packBars(data.ccres, c => toLtrRel(c.chromStart, c.chromEnd), c => `${c.encodeLabel || c.ucscLabel || 'cCRE'} (${c.name || ''})`, 2);
-  const firePack = packBars(ltrFireItems, p => toLtrRel(p.chromStart, p.chromEnd), p => p.cell, 3);
+  const firePack = packBars(ltrFireItems, p => toLtrRel(p.chromStart, p.chromEnd), p => p.cell, 5);
   const chipPack = packBars(data.chips, t => toLtrRel(t.chromStart, t.chromEnd), t => t.name || 'TF', 4);
   const jaspPack = packBars(jaspPlot, m => toLtrRel(m.chromStart, m.chromEnd), m => m.cleanName, 4);
 
@@ -5026,21 +5370,22 @@ async function zoomLtrTfbs(which) {
     y += 18;
   }
 
-  // Fiber-seq FIRE single-molecule open chromatin track
-  svgParts.push(`<text x="16" y="${y}" font-size="8.5" font-weight="700" fill="#0f766e">Fiber-seq FIRE single-molecule open chromatin (${ltrFireItems.length})</text>`);
+  // Fiber-seq FIRE single-molecule open chromatin track (respects active FIRE compendium toggles)
+  const nSelFire = FIBER_LINEAGES.filter(([id]) => FIBER_SELECTED.has(id)).length + (FIBER_SELECTED.has('HPRC') ? 1 : 0);
+  svgParts.push(`<text x="16" y="${y}" font-size="8.5" font-weight="700" fill="#0f766e">Fiber-seq FIRE single-molecule open chromatin (${ltrFireItems.length} peaks across ${nSelFire} selected tracks)</text>`);
   y += 5;
   if (firePack.out.length) {
     firePack.out.forEach(({ it, li, x1, x2, lbl }) => {
       const ry = y + li * 16;
-      const col = it.isCohort ? '#0f766e' : '#0d9488';
+      const col = FIBER_GROUPS[it.grp]?.color || '#0f766e';
       svgParts.push(`<g><title>Fiber-seq FIRE (${esc(it.cell)}) · ${esc(chrom)}:${it.chromStart.toLocaleString()}-${it.chromEnd.toLocaleString()}</title>
         <rect x="${x1.toFixed(1)}" y="${ry + 1}" width="${Math.max(5, x2 - x1).toFixed(1)}" height="9" rx="1" fill="${col}"/>
-        <text x="${Math.min(455, x1).toFixed(1)}" y="${ry + 15}" font-size="7.3" font-family="Menlo,Consolas,monospace" font-weight="${it.isCohort ? '700' : '400'}" fill="#0f5f58">${esc(lbl)}</text>
+        <text x="${Math.min(455, x1).toFixed(1)}" y="${ry + 15}" font-size="7.3" font-family="Menlo,Consolas,monospace" font-weight="${it.isCohort ? '700' : '400'}" fill="${col}">${esc(lbl)}</text>
       </g>`);
     });
     y += Math.max(1, firePack.lanes) * 16 + 7;
   } else {
-    svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">No called Fiber-seq FIRE peak in HPRC LCL / H1 / HepG2 / HCT116 / K562 across this LTR span</text>`);
+    svgParts.push(`<text x="16" y="${y + 10}" font-size="8" fill="#767676">0 called Fiber-seq FIRE peaks in the ${nSelFire} currently selected FIRE compendium track(s) across this LTR span</text>`);
     y += 18;
   }
 
@@ -5601,9 +5946,9 @@ async function loadRnaTeArchitecture(r) {
     const exW = Math.max(2, exX2 - exX1);
     if (exStartBp > 0) exGapDivs.push(exX1);
     if (exW >= 24) {
-      splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="96" text-anchor="middle" font-size="7.4" font-weight="600" fill="#1e3a5f">Ex${ex.txIdx} (${ex.bp.toLocaleString()} bp)</text>`;
+      splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="104" text-anchor="middle" font-size="7.4" font-weight="600" fill="#1e3a5f">Ex${ex.txIdx} (${ex.bp.toLocaleString()} bp)</text>`;
     } else if (exW >= 12) {
-      splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="96" text-anchor="middle" font-size="7" font-weight="600" fill="#1e3a5f">E${ex.txIdx}</text>`;
+      splicedExSvg += `<text x="${((exX1 + exX2) / 2).toFixed(1)}" y="104" text-anchor="middle" font-size="7" font-weight="600" fill="#1e3a5f">E${ex.txIdx}</text>`;
     }
 
     hits.forEach(({ t, os, oe, ovBp }) => {
@@ -5614,7 +5959,7 @@ async function loadRnaTeArchitecture(r) {
       const tw = Math.min(530 - tx1, tx2 - tx1);
       const col = TE_BUCKET_STYLE[t.bucket]?.color || '#52606d';
       splicedTeSvg += `<g><title>Exon ${ex.txIdx}: ${esc(t.name)} (${esc(t.cls)}/${esc(t.fam)}) · ${ovBp.toLocaleString()} bp (${((ovBp / ex.bp) * 100).toFixed(0)}% of Exon ${ex.txIdx}) · ${esc(t.chrom)}:${os.toLocaleString()}-${oe.toLocaleString()}</title>
-        <rect x="${tx1.toFixed(1)}" y="100" width="${tw.toFixed(1)}" height="15" rx="0.5" fill="${col}"/>
+        <rect x="${tx1.toFixed(1)}" y="108" width="${tw.toFixed(1)}" height="15" rx="0.5" fill="${col}"/>
       </g>`;
       splicedCandidates.push({ t, ovBp, tx1, tw });
     });
@@ -5628,12 +5973,12 @@ async function loadRnaTeArchitecture(r) {
     const lx = Math.max(10, Math.min(530 - lw, tx1 + Math.max(0, (tw - lw) / 2)));
     if (!splOccupied.some(([a, b]) => !(lx + lw + 5 < a || lx > b + 5))) {
       splOccupied.push([lx, lx + lw]);
-      splicedLblSvg += `<text x="${lx.toFixed(1)}" y="125" font-size="7.2" font-family="Menlo,Consolas,monospace" font-weight="600" fill="#1a1a1a">${esc(lblTxt)}</text>`;
+      splicedLblSvg += `<text x="${lx.toFixed(1)}" y="133" font-size="7.2" font-family="Menlo,Consolas,monospace" font-weight="600" fill="#1a1a1a">${esc(lblTxt)}</text>`;
     }
   });
 
   const divLinesSvg = exGapDivs.map(dx =>
-    `<line x1="${dx.toFixed(1)}" y1="98" x2="${dx.toFixed(1)}" y2="117" stroke="#1e3a5f" stroke-width="1.2" stroke-dasharray="2,1"/>`
+    `<line x1="${dx.toFixed(1)}" y1="106" x2="${dx.toFixed(1)}" y2="125" stroke="#1e3a5f" stroke-width="1.2" stroke-dasharray="2,1"/>`
   ).join('');
 
   // Compact per-exon & intron breakdown table (crisp color-coded TE chips — full class, bp, % & hg38 coords on instant hover!)
@@ -5678,20 +6023,20 @@ async function loadRnaTeArchitecture(r) {
   const splicedPctTe = splicedTotalBp ? ((splicedTeBp / splicedTotalBp) * 100).toFixed(0) : 0;
   const fiveCoord = (isMinus ? gEnd : gStart).toLocaleString();
   const threeCoord = (isMinus ? gStart : gEnd).toLocaleString();
-  target.innerHTML = `<svg viewBox="0 0 540 132" width="100%" style="display:block;">
+  target.innerHTML = `<svg viewBox="0 0 540 140" width="100%" style="display:block;">
     <text x="10" y="12" font-size="9.2" font-weight="600" fill="#4d4d4d">Genomic span · ${(gSpan / 1000).toFixed(1)} kb · ${exMeta.length} exon${exMeta.length === 1 ? '' : 's'} (${stLbl}) · ${teList.length} TEs · ${(genInterBp / 1000).toFixed(1)} kb non-TE</text>
     <line x1="10" y1="30" x2="530" y2="30" stroke="#94a3b8" stroke-width="1.4"/>
     ${intronArrows}
     ${exSvg}
     <rect x="10" y="43" width="520" height="10" rx="0.5" fill="#edf0f4" stroke="#d6dce4" stroke-width="0.7"/>
     ${genBarsSvg || `<text x="270" y="51" text-anchor="middle" font-size="7.5" fill="#6b6b6b">No RepeatMasker TEs in genomic span</text>`}
-    <text x="10" y="68.5" font-size="6.6" font-family="Menlo,Consolas,monospace" fill="#94a3b8">5' ${esc(r.chrom)}:${fiveCoord}</text>
-    <text x="530" y="68.5" text-anchor="end" font-size="6.6" font-family="Menlo,Consolas,monospace" fill="#94a3b8">3' ${esc(r.chrom)}:${threeCoord}</text>
-    <line x1="10" y1="73" x2="530" y2="73" stroke="#e5e9ef" stroke-width="0.9"/>
-    <text x="10" y="85" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced RNA · ${splicedTotalBp.toLocaleString()} bp (5'&rarr;3') · ${splicedPctTe}% TE · ${splicedNonTeBp.toLocaleString()} bp non-TE</text>
+    <text x="10" y="75.5" font-size="6.6" font-family="Menlo,Consolas,monospace" fill="#94a3b8">5' ${esc(r.chrom)}:${fiveCoord}</text>
+    <text x="530" y="75.5" text-anchor="end" font-size="6.6" font-family="Menlo,Consolas,monospace" fill="#94a3b8">3' ${esc(r.chrom)}:${threeCoord}</text>
+    <line x1="10" y1="81" x2="530" y2="81" stroke="#e5e9ef" stroke-width="0.9"/>
+    <text x="10" y="93" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced RNA · ${splicedTotalBp.toLocaleString()} bp (5'&rarr;3') · ${splicedPctTe}% TE · ${splicedNonTeBp.toLocaleString()} bp non-TE</text>
     ${splicedExSvg}
-    <rect x="10" y="100" width="520" height="15" rx="1" fill="#edf0f4" stroke="#cbd5e1" stroke-width="0.8"/>
-    ${splicedTeSvg || `<text x="270" y="110.5" text-anchor="middle" font-size="8" fill="#6b6b6b">0% exonic RepeatMasker TE overlap (100% unique sequence)</text>`}
+    <rect x="10" y="108" width="520" height="15" rx="1" fill="#edf0f4" stroke="#cbd5e1" stroke-width="0.8"/>
+    ${splicedTeSvg || `<text x="270" y="118.5" text-anchor="middle" font-size="8" fill="#6b6b6b">0% exonic RepeatMasker TE overlap (100% unique sequence)</text>`}
     ${divLinesSvg}
     ${splicedLblSvg}
   </svg>${legendHtml}
@@ -6007,16 +6352,16 @@ async function fetchUcscNeighborhoodTracks() {
   try {
     const base = 'https://api.genome.ucsc.edu/getData/track?genome=hg38';
     const q = `;chrom=${chrom};start=${fs};end=${fe}`;
-    const fireTrks = 'fireCompendium_H1_PM00010_peaks,fireCompendium_GM12878_PM00001_peaks,fireCompendium_HepG2_PM00005_peaks,fireCompendium_HCT116_PS01314_peaks,fireCompendium_K562_PM00004_peaks';
+    const fireTrks = FIBER_LINEAGES.map(x => x[5]).join(',');
     const [rGenes, rRmsk, rFire] = await Promise.all([
       fetch(`${base};track=knownGene${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
       fetch(`${base};track=rmsk${q};maxItemsOutput=800`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
       fetch(`https://api.genome.ucsc.edu/getData/track?hubUrl=${encodeURIComponent(FIBER_HUB_URL)};genome=hg38;track=${fireTrks}${q}`).then(res => res.ok ? res.json() : {}).catch(() => ({})),
     ]);
     const firePeaks = [];
-    [['H1', 'fireCompendium_H1_PM00010_peaks'], ['GM12878', 'fireCompendium_GM12878_PM00001_peaks'], ['HepG2', 'fireCompendium_HepG2_PM00005_peaks'], ['HCT116', 'fireCompendium_HCT116_PS01314_peaks'], ['K562', 'fireCompendium_K562_PM00004_peaks']].forEach(([cl, tk]) => {
+    FIBER_LINEAGES.forEach(([id, shortLbl, , , grp, tk]) => {
       (Array.isArray(rFire[tk]) ? rFire[tk] : []).forEach(p => {
-        firePeaks.push({ cell: cl, start: p.chromStart, end: p.chromEnd });
+        firePeaks.push({ id, cell: shortLbl, grp, start: p.chromStart, end: p.chromEnd });
       });
     });
     const entry = {
@@ -6153,23 +6498,62 @@ function renderLocalLocusTrackInto() {
     : [];
   const ucscRmskVis = ucscRmskAll.filter(t => LOCUS_TRACKS[t.bucket]);
 
-  const ucscFireVis = (cached && LOCUS_TRACKS.fire && Array.isArray(cached.fire))
+  const ucscFireAllInWin = (cached && Array.isArray(cached.fire))
     ? cached.fire.filter(p => p.end >= winStart && p.start <= winEnd)
     : [];
+  const ucscFireVis = LOCUS_TRACKS.fire
+    ? ucscFireAllInWin.filter(p => FIBER_SELECTED.has(p.id || p.cell))
+    : [];
   // Also collect precomputed HPRC Rel. 2 cohort FIRE peaks inside current locus & nearby PanDarkDB loci
-  const cohortFireVis = [];
-  if (LOCUS_TRACKS.fire) {
-    [r, ...nearPan.slice(0, 14)].forEach(it => {
-      if (it?.fire?.pks) {
-        it.fire.pks.forEach(([ps, pe, nh, pa]) => {
-          if (pe >= winStart && ps <= winEnd) {
-            cohortFireVis.push({ cell: `HPRC ${Math.round(pa)}%`, start: ps, end: pe, isCohort: true, nh, pa });
-          }
-        });
-      }
-    });
-  }
+  const cohortFireAllInWin = [];
+  [r, ...nearPan.slice(0, 14)].forEach(it => {
+    if (it?.fire?.pks) {
+      it.fire.pks.forEach(([ps, pe, nh, pa]) => {
+        if (pe >= winStart && ps <= winEnd) {
+          cohortFireAllInWin.push({ id: 'HPRC', cell: `HPRC`, grp: 'cohort', start: ps, end: pe, isCohort: true, nh, pa });
+        }
+      });
+    }
+  });
+  const cohortFireVis = (LOCUS_TRACKS.fire && FIBER_SELECTED.has('HPRC')) ? cohortFireAllInWin : [];
   const allFireVis = cohortFireVis.concat(ucscFireVis).sort((a, b) => a.start - b.start);
+
+  // If current locus is a short gEVE domain-ORF slice, show exact parent RepeatMasker provirus span automatically once rmsk resolves
+  if (cached && cached.rmsk && document.getElementById('geve-parent-provirus-note')) {
+    updateParentProvirusBanner(r, cached.rmsk);
+  }
+
+  // Render synchronized FIRE lineage sub-toggle bar directly below main Tracks bar
+  const fireSubEl = document.getElementById('locus-fire-subbar');
+  if (fireSubEl) {
+    if (!LOCUS_TRACKS.fire) {
+      fireSubEl.style.display = 'none';
+      fireSubEl.innerHTML = '';
+    } else {
+      fireSubEl.style.display = 'flex';
+      const cntById = { HPRC: cohortFireAllInWin.length };
+      ucscFireAllInWin.forEach(p => { const k = p.id || p.cell; cntById[k] = (cntById[k] || 0) + 1; });
+      const hprcOn = FIBER_SELECTED.has('HPRC');
+      const hprcCnt = cntById.HPRC || 0;
+      const items = [
+        `<strong style="color:#0f766e;">FIRE lineages:</strong>`,
+        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('all')">All</button>`,
+        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('none')">None</button>`,
+        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('stem')" style="border-left:2px solid ${FIBER_GROUPS.stem.color};">Stem</button>`,
+        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('immune')" style="border-left:2px solid ${FIBER_GROUPS.immune.color};">Immune</button>`,
+        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('gi')" style="border-left:2px solid ${FIBER_GROUPS.gi.color};">GI</button>`,
+        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('solid')" style="border-left:2px solid ${FIBER_GROUPS.solid.color};">Solid</button>`,
+        `<label class="${hprcCnt ? '' : 'is-empty'}" data-tip="HPRC Rel. 2 Cohort (39 LCL donors)||${hprcCnt} consensus FIRE peak${hprcCnt === 1 ? '' : 's'} in current window"><input type="checkbox" ${hprcOn ? 'checked' : ''} onchange="toggleFiberLineage('HPRC')" /><span class="track-swatch" style="background:${FIBER_GROUPS.cohort.color};"></span>HPRC${hprcCnt ? ` <span class="fst-pk">(${hprcCnt})</span>` : ''}</label>`,
+      ];
+      FIBER_LINEAGES.forEach(([id, shortLbl, fullLbl, desc, grp]) => {
+        const cnt = cntById[id] || 0;
+        const on = FIBER_SELECTED.has(id);
+        const col = FIBER_GROUPS[grp]?.color || '#0f766e';
+        items.push(`<label class="${cnt ? '' : 'is-empty'}" data-tip="${esc(fullLbl)} (${esc(desc)})||${cnt} FIRE peak${cnt === 1 ? '' : 's'} in current window"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleFiberLineage('${esc(id)}')" /><span class="track-swatch" style="background:${col};"></span>${esc(shortLbl)}${cnt ? ` <span class="fst-pk">(${cnt})</span>` : ''}</label>`);
+      });
+      fireSubEl.innerHTML = items.join('');
+    }
+  }
 
   if (statusEl) {
     if (half > 150000) statusEl.textContent = 'Zoom in (≤±150 kb) to load full GENCODE genes, Fiber-seq FIRE & RepeatMasker TEs';
@@ -6229,30 +6613,43 @@ function renderLocalLocusTrackInto() {
     curY += Math.max(1, gLanes.length) * 21 + 4;
   }
 
-  // 2b. Fiber-seq FIRE open chromatin peaks (HPRC Rel. 2 cohort + live H1 / GM12878 / HepG2 / HCT116 / K562)
-  if (LOCUS_TRACKS.fire && allFireVis.length) {
-    bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
-    bodySvg += `<text x="20" y="${curY + 5}" font-size="7.5" font-weight="700" fill="#0f766e">Fiber-seq FIRE Open Chromatin (${allFireVis.length} peak${allFireVis.length === 1 ? '' : 's'} · HPRC + H1/LCL/HepG2/HCT116/K562)</text>`;
-    const barY = curY + 9;
-    let lastFireLblEnd = -99;
-    allFireVis.forEach(p => {
-      const x1 = Math.max(20, Math.min(518, xOf(Math.max(winStart, p.start))));
-      const x2 = Math.max(x1 + 2.4, Math.min(520, xOf(Math.min(winEnd, p.end))));
-      const lblTxt = trimText(p.cell, 10);
-      const lblW = lblTxt.length * 4.6 + 4;
-      const lx = Math.max(20, Math.min(520 - lblW, x1));
-      const showLbl = lx >= lastFireLblEnd + 6;
-      if (showLbl) lastFireLblEnd = lx + lblW;
-      const col = p.isCohort ? '#0f766e' : '#0d9488';
-      const tip = p.isCohort
-        ? `HPRC Rel. 2 Fiber-seq FIRE cohort peak · ${p.pa}% pooled (${p.nh} haps) · ${trackChrom}:${p.start.toLocaleString()}-${p.end.toLocaleString()}`
-        : `Fiber-seq FIRE (${p.cell}) · ${trackChrom}:${p.start.toLocaleString()}-${p.end.toLocaleString()}`;
-      bodySvg += `<g><title>${esc(tip)}</title>
-        <rect x="${x1.toFixed(1)}" y="${barY}" width="${(x2 - x1).toFixed(1)}" height="7.5" rx="0.5" fill="${col}" opacity="${p.isCohort ? '0.95' : '0.82'}"/>
-        ${showLbl ? `<text x="${lx.toFixed(1)}" y="${barY + 15.5}" font-size="6.9" font-family="Menlo,Consolas,monospace" font-weight="${p.isCohort ? '700' : '400'}" fill="#0f5f58">${esc(lblTxt)}</text>` : ''}
-      </g>`;
+  // 2b. Fiber-seq FIRE open chromatin peaks — color-coded per-lineage mini-lanes synchronized with FIRE compendium toggles!
+  if (LOCUS_TRACKS.fire) {
+    const selTrackCount = FIBER_LINEAGES.filter(([id]) => FIBER_SELECTED.has(id)).length + (FIBER_SELECTED.has('HPRC') ? 1 : 0);
+    const byLineageRows = [];
+    if (cohortFireVis.length) {
+      byLineageRows.push({ id: 'HPRC', label: 'HPRC', grp: 'cohort', color: FIBER_GROUPS.cohort.color, peaks: cohortFireVis });
+    }
+    FIBER_LINEAGES.forEach(([id, shortLbl, , , grp]) => {
+      if (!FIBER_SELECTED.has(id)) return;
+      const pks = ucscFireVis.filter(p => (p.id || p.cell) === id);
+      if (pks.length) byLineageRows.push({ id, label: shortLbl, grp, color: FIBER_GROUPS[grp]?.color || '#0f766e', peaks: pks });
     });
-    curY += 32;
+    if (byLineageRows.length) {
+      bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
+      bodySvg += `<text x="20" y="${curY + 5}" font-size="7.5" font-weight="700" fill="#0f766e">Fiber-seq FIRE Open Chromatin (${allFireVis.length} peak${allFireVis.length === 1 ? '' : 's'} across ${byLineageRows.length}/${selTrackCount} selected tracks)</text>`;
+      curY += 10;
+      const rowStep = 13.5;
+      byLineageRows.forEach((row, idx) => {
+        const ry = curY + idx * rowStep;
+        bodySvg += `<line x1="20" y1="${(ry + 5.5).toFixed(1)}" x2="520" y2="${(ry + 5.5).toFixed(1)}" stroke="#f1f5f9" stroke-width="1"/>`;
+        row.peaks.forEach(p => {
+          const x1 = Math.max(20, Math.min(518, xOf(Math.max(winStart, p.start))));
+          const x2 = Math.max(x1 + 2.4, Math.min(520, xOf(Math.min(winEnd, p.end))));
+          const bpLen = Math.max(1, p.end - p.start);
+          const tip = p.isCohort
+            ? `HPRC Rel. 2 FIRE Cohort Peak||Pooled open: ${p.pa.toFixed(1)}% (${p.nh} haps)||GRCh38: ${trackChrom}:${p.start.toLocaleString()}–${p.end.toLocaleString()} (${bpLen.toLocaleString()} bp)`
+            : `Fiber-seq FIRE (${row.label})||Lineage: ${FIBER_LINEAGE_BY_ID[row.id]?.full || row.label} (${FIBER_LINEAGE_BY_ID[row.id]?.desc || ''})||GRCh38: ${trackChrom}:${p.start.toLocaleString()}–${p.end.toLocaleString()} (${bpLen.toLocaleString()} bp)`;
+          bodySvg += `<g><title>${esc(tip)}</title><rect x="${x1.toFixed(1)}" y="${(ry + 1.5).toFixed(1)}" width="${(x2 - x1).toFixed(1)}" height="7.5" rx="0.6" fill="${row.color}" opacity="${p.isCohort ? '0.96' : '0.86'}"/></g>`;
+        });
+        bodySvg += `<text x="21" y="${(ry + 8).toFixed(1)}" font-size="6.8" font-family="Menlo,Consolas,monospace" font-weight="700" fill="${row.color}" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">${esc(row.label)}</text>`;
+      });
+      curY += byLineageRows.length * rowStep + 5;
+    } else if (cached) {
+      bodySvg += `<line x1="20" y1="${curY - 4}" x2="520" y2="${curY - 4}" stroke="#e5e9ef" stroke-width="0.9"/>`;
+      bodySvg += `<text x="20" y="${curY + 6}" font-size="7.3" fill="#6b7280">Fiber-seq FIRE: 0 peaks in ${selTrackCount} selected track${selTrackCount === 1 ? '' : 's'} (toggle additional lineages above)</text>`;
+      curY += 15;
+    }
   }
 
   // 3. PanDarkDB catalog neighbors (polymorphic TEs, lncRNAs, pseudogenes, miRNAs, ncORFs)
@@ -6449,6 +6846,7 @@ function renderNearbyHtml(r) {
       </div>
     </div>
     <div class="track-toggles" aria-label="Neighborhood tracks"><strong>Tracks:</strong> ${togglesHtml}</div>
+    <div id="locus-fire-subbar" class="fire-sub-toggles" aria-label="FIRE compendium lineages" style="display:none;"></div>
     <div id="locus-track-card" class="svg-flat" title="Scroll wheel to zoom · drag to pan">
       <div id="locus-track-svg-host"></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;flex-wrap:wrap;">
@@ -6712,29 +7110,35 @@ function openRecordSheet(r, pushUrl = true) {
 
     body += renderRegBlock(r);
 
-    if (linkedOrfs.length) {
-      const orfNhHdr = linkedOrfs[0]?.nh || (r.chrom === 'chrX' ? 562 : (r.chrom === 'chrY' ? 192 : 754));
-      const orfSecTip = `Reading-frame coding intactness||Share of ${orfNhHdr} phased HPRC haplotypes carrying an uninterrupted Pfam-verified ORF matching canonical retroelement protein domains (GRCh38 reference length → modal HPRC haplotype length). Hover any row for raw Pfam domains & causal break coordinates.`;
+    const allDisplayOrfs = [...linkedOrfs, ...(r.kind === 'hml2' ? buildHml2ExtraOrfRows(x, linkedOrfs) : [])];
+    if (allDisplayOrfs.length) {
+      const orfNhHdr = allDisplayOrfs[0]?.nh || (r.chrom === 'chrX' ? 562 : (r.chrom === 'chrY' ? 192 : 754));
+      const orfSecTip = `Reading-frame coding intactness||Share of ${orfNhHdr} phased HPRC haplotypes carrying an uninterrupted ORF (Pfam-verified reading frames plus curated HML-2 spliced Rec / Np9 accessory routes). Short gEVE fragments below canonical viral protein length are flagged explicitly as domain fragments.`;
       body += `<div class="sheet-sec"><h4>Reading-frame coding intactness (${orfNhHdr} HPRC haps)<span class="info-dot" tabindex="0" data-tip="${esc(orfSecTip)}">?</span></h4>
         <div class="table-surface"><table>
           <colgroup><col style="width:46%" /><col style="width:30%" /><col style="width:24%" /></colgroup>
-          <thead><tr><th>Reading Frame &amp; Domains</th><th>Ref &rarr; Modal</th><th>Intact</th></tr></thead>
-          <tbody>${linkedOrfs.map(o => {
-            const fl = formatOrfLabel(o, hml2Pt);
+          <thead><tr><th>Reading Frame &amp; Domains</th><th>Length / Status</th><th>Intact</th></tr></thead>
+          <tbody>${allDisplayOrfs.map(o => {
+            const fl = o.isCuratedRoute ? { title: o.title, note: o.dom } : formatOrfLabel(o, hml2Pt);
             const nh = o.nh || orfNhHdr;
+            const prof = o.isCuratedRoute ? { isFragment: false, aa: o.mod_aa, canon: o.mod_aa, pctCanon: 100 } : getOrfLengthProfile(o);
             const brkNote = o.brk
               ? `<span class="sub" style="color:var(--warn);font-weight:600;">${esc(formatBreakMechanism(o.brk))}</span>`
               : '';
+            const fragTag = prof.isFragment
+              ? `<span class="sub" style="color:#92400e;font-weight:600;">Domain fragment (~${prof.pctCanon}% of ~${prof.canon} aa ${prof.label})</span>`
+              : '';
+            const lenText = o.isCuratedRoute ? `${o.mod_aa} aa canonical` : formatOrfRefToModal(o);
             const rowTip = [
-              `${fl.title} (${o.ref_aa} → ${o.mod_aa} aa, max ${o.max_aa} aa)`,
-              `Intact: ${o.n_int}/${nh} haps (${((o.freq ?? 0) * 100).toFixed(1)}%)${o.n_res ? ' · ' + o.n_res + ' restored vs. GRCh38' : ''}`,
+              `${fl.title} (${lenText}${o.max_aa && !o.isCuratedRoute ? ', max ' + o.max_aa + ' aa' : ''})`,
+              prof.isFragment ? `SHORT DOMAIN FRAGMENT (~${prof.pctCanon}% of canonical ${prof.canon} aa ${prof.label}) — conserved stub in ${o.n_int}/${nh} haps, NOT a full-length viral protein` : `Intact: ${o.n_int}/${nh} haps (${((o.freq ?? 0) * 100).toFixed(1)}%)${o.n_res ? ' · ' + o.n_res + ' restored vs. GRCh38' : ''}`,
               o.brk ? `Causal break: ${formatBreakMechanism(o.brk)} at AA ${o.brk.p}/${o.brk.o} (${o.brk.v})` : '',
-              `Pfam: ${(o.dom || '—').replace(/;/g, ', ')}`,
+              `Domains / Route: ${(o.dom || '—').replace(/;/g, ', ')}`,
             ].filter(Boolean).join('||');
             return `<tr data-tip="${esc(rowTip)}">
-              <td><strong class="mono">${esc(fl.title)}</strong>${brkNote}<span class="sub">${esc(trimText(humanizePfamDomains(o.dom), 38))}</span></td>
-              <td class="mono">${o.ref_aa} &rarr; ${o.mod_aa} aa${o.n_res ? `<span class="sub">${o.n_res} restored</span>` : ''}</td>
-              <td class="mono">${((o.freq ?? 0) * 100).toFixed(1)}%<span class="sub">${o.n_int}/${nh}</span></td>
+              <td><strong class="mono">${esc(fl.title)}</strong>${fragTag}${brkNote}<span class="sub">${esc(trimText(o.isCuratedRoute ? o.dom : humanizePfamDomains(o.dom), 44))}</span></td>
+              <td class="mono">${esc(lenText)}${o.n_res ? `<span class="sub">${o.n_res} restored</span>` : ''}</td>
+              <td class="mono">${prof.isFragment ? `<span style="color:#92400e;">${((o.freq ?? 0) * 100).toFixed(1)}% frag</span>` : `${((o.freq ?? 0) * 100).toFixed(1)}%`}<span class="sub">${o.n_int}/${nh}</span></td>
             </tr>`;
           }).join('')}</tbody>
         </table></div></div>`;

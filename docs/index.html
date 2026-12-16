@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=4.6" />
-  <link rel="stylesheet" href="css/style.css?v=4.9" />
+  <link rel="stylesheet" href="css/style.css?v=4.9.2" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -146,8 +146,9 @@
               <span class="facet-title">Coding / ORF intactness</span>
               <label class="facet-all" onclick="event.stopPropagation()"><input type="checkbox" id="b-code-all" checked onchange="toggleFacetGroup('.b-code-box', this.checked)" /> All</label>
             </summary>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="full" checked onchange="onFacetChange()" /> Fully intact (&ge;95%)</span><span class="facet-cnt" id="cnt-code-full"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="partial" checked onchange="onFacetChange()" /> Partially intact</span><span class="facet-cnt" id="cnt-code-partial"></span></label>
+            <label class="facet-row" data-tip="Fully intact viral / TE locus||All canonical full-length reading frames (including Rec / Np9 on HML-2) are intact in ≥95% of callable haplotypes."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="full" checked onchange="onFacetChange()" /> Fully intact (&ge;95%)</span><span class="facet-cnt" id="cnt-code-full"></span></label>
+            <label class="facet-row" data-tip="Partially intact viral / TE locus||Carries ≥1 canonical full-length intact reading frame (Gag ≥350 aa, Pro ≥110 aa, Pol ≥500 aa, Env ≥380 aa, Rec ≥80 aa, Np9 ≥60 aa, or L1 ORF1p/ORF2p)."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="partial" checked onchange="onFacetChange()" /> Partially intact (full-length)</span><span class="facet-cnt" id="cnt-code-partial"></span></label>
+            <label class="facet-row" data-tip="Domain fragment only (<full-length canonical ORF)||Short gEVE Pfam domain slices (e.g. 110 aa Gag_p30 stub inside a disrupted provirus). Uncheck to exclude partial stubs and keep only full-length viral ORFs."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="fragment" checked onchange="onFacetChange()" /> Domain fragment only</span><span class="facet-cnt" id="cnt-code-fragment"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="disrupted" checked onchange="onFacetChange()" /> Disrupted (0% ORF)</span><span class="facet-cnt" id="cnt-code-disrupted"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="noncoding" checked onchange="onFacetChange()" /> Non-coding / RNA</span><span class="facet-cnt" id="cnt-code-noncoding"></span></label>
           </details>
@@ -157,11 +158,12 @@
               <span class="facet-title">Intact viral / TE ORF <span id="orf-active-cnt" class="note-line" style="font-weight:400;"></span></span>
               <button type="button" class="act-link" style="font-size:11.5px;font-weight:400;" onclick="event.stopPropagation();clearOrfFilters()">Clear</button>
             </summary>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="gag" onchange="onFacetChange()" /> Intact Gag</span><span class="facet-cnt" id="cnt-orf-gag"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="pro" onchange="onFacetChange()" /> Intact Pro</span><span class="facet-cnt" id="cnt-orf-pro"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="pol" onchange="onFacetChange()" /> Intact Pol</span><span class="facet-cnt" id="cnt-orf-pol"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="env" onchange="onFacetChange()" /> Intact Env (T1 / T2)</span><span class="facet-cnt" id="cnt-orf-env"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="acc" onchange="onFacetChange()" /> Intact Rec / Np9</span><span class="facet-cnt" id="cnt-orf-acc"></span></label>
+            <label class="facet-row" data-tip="Full-length Gag ORF||Canonical intact Gag (≥350 aa, or curated HML-2 full-length Gag) in ≥1% of HPRC haplotypes. Excludes short gEVE Gag fragments."><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="gag" onchange="onFacetChange()" /> Intact Gag (&ge;350 aa)</span><span class="facet-cnt" id="cnt-orf-gag"></span></label>
+            <label class="facet-row" data-tip="Full-length Pro ORF||Canonical intact Protease (≥110 aa, or curated HML-2 Gag-Pro) in ≥1% of HPRC haplotypes."><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="pro" onchange="onFacetChange()" /> Intact Pro (&ge;110 aa)</span><span class="facet-cnt" id="cnt-orf-pro"></span></label>
+            <label class="facet-row" data-tip="Full-length Pol ORF||Canonical intact Pol (≥500 aa, or curated HML-2 Gag-Pro-Pol) in ≥1% of HPRC haplotypes. Excludes short RT/IN fragments."><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="pol" onchange="onFacetChange()" /> Intact Pol (&ge;500 aa)</span><span class="facet-cnt" id="cnt-orf-pol"></span></label>
+            <label class="facet-row" data-tip="Full-length Env ORF||Canonical intact Env (≥380 aa, or curated HML-2 Type 2 / theoretical Type 1 Env) in ≥1% of HPRC haplotypes. Excludes short Env fragments."><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="env" onchange="onFacetChange()" /> Intact Env (&ge;380 aa)</span><span class="facet-cnt" id="cnt-orf-env"></span></label>
+            <label class="facet-row" data-tip="Intact spliced Rec accessory ORF||Type 2 HML-2 spliced Rec (105 aa canonical) intact in ≥1% of callable HPRC haplotypes."><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="rec" onchange="onFacetChange()" /> Intact Rec (spliced)</span><span class="facet-cnt" id="cnt-orf-rec"></span></label>
+            <label class="facet-row" data-tip="Intact spliced Np9 accessory ORF||Type 1 HML-2 (Δ292) spliced Np9 (74 aa canonical) intact in ≥1% of callable HPRC haplotypes."><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="np9" onchange="onFacetChange()" /> Intact Np9 (spliced)</span><span class="facet-cnt" id="cnt-orf-np9"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="orf1p" onchange="onFacetChange()" /> Intact L1 ORF1p</span><span class="facet-cnt" id="cnt-orf-orf1p"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-orf-box" value="orf2p" onchange="onFacetChange()" /> Intact L1 ORF2p</span><span class="facet-cnt" id="cnt-orf-orf2p"></span></label>
             <div class="note-line" style="font-size:11.5px;margin-top:4px;">Requires all checked ORFs (AND)</div>
@@ -646,6 +648,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?v=4.9.1"></script>
+  <script src="js/app.js?v=4.9.2"></script>
 </body>
 </html>
