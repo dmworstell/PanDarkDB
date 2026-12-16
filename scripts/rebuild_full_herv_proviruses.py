@@ -747,10 +747,11 @@ for o in orfs:
         o["lid"] = new_lid
         o["geve_src"] = old_lid
         n_orf_remap += 1
-    # Deduplicate exact duplicate (lid, ft, ref_aa, mod_aa) keeping highest n_int
-    dkey = (o["lid"], o.get("ft", ""), o.get("ref_aa", 0), o.get("mod_aa", 0), o.get("dom", ""))
+    # Deduplicate by (lid, ft, mod_aa), preferring real non-zero ref_aa over ref_aa=0 from LTR slices
+    dkey = (o["lid"], o.get("ft", ""), o.get("mod_aa", 0))
+    score = (1 if (o.get("ref_aa") or 0) > 0 else 0, o.get("ref_aa") or 0, o.get("n_int") or 0, len(o.get("dom") or ""))
     prev = dedup_orfs.get(dkey)
-    if prev is None or (o.get("n_int", 0) > prev.get("n_int", 0)):
+    if prev is None or score > (1 if (prev.get("ref_aa") or 0) > 0 else 0, prev.get("ref_aa") or 0, prev.get("n_int") or 0, len(prev.get("dom") or "")):
         dedup_orfs[dkey] = o
 clean_orfs = list(dedup_orfs.values())
 with gzip.open(DATA / "te_orfs_16013.json.gz", "wt") as f:

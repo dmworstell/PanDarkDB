@@ -1706,7 +1706,7 @@ async function init() {
       fetchJsonMaybeGz('data/ncorfs.json.gz'),
       fetchJsonMaybeGz('data/noncoding_1992.json.gz'),
       fetchJsonMaybeGz('data/te_loci.json.gz?t=20261215'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?t=20261215'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?t=20261216'),
       fetchJsonMaybeGz('data/poly_traits.json.gz?t=20261215'),
       fetchJsonMaybeGz('data/sololtr_217.json'),
       fetchJsonMaybeGz('data/epigenome_76.json'),
