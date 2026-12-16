@@ -437,6 +437,7 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
   background: #ffffff; color: var(--ink); cursor: pointer;
 }
 .fire-sub-toggles .fst-btn:hover { border-color: var(--accent); color: var(--accent); }
+.fire-sub-toggles .fst-btn.is-active { background: #eaf2fb; border-color: var(--accent); color: var(--accent); font-weight: 600; }
 
 /* Instant floating hover popover (replaces slow native tooltips & de-crams dense UI) */
 .pan-tip {

@@ -6523,7 +6523,7 @@ function renderLocalLocusTrackInto() {
     updateParentProvirusBanner(r, cached.rmsk);
   }
 
-  // Render synchronized FIRE lineage sub-toggle bar directly below main Tracks bar
+  // Render ultra-compact 1-line FIRE preset bar in Local genomic neighborhood (individual 15-lineage toggles live cleanly in the Fiber-seq section above!)
   const fireSubEl = document.getElementById('locus-fire-subbar');
   if (fireSubEl) {
     if (!LOCUS_TRACKS.fire) {
@@ -6531,27 +6531,22 @@ function renderLocalLocusTrackInto() {
       fireSubEl.innerHTML = '';
     } else {
       fireSubEl.style.display = 'flex';
-      const cntById = { HPRC: cohortFireAllInWin.length };
-      ucscFireAllInWin.forEach(p => { const k = p.id || p.cell; cntById[k] = (cntById[k] || 0) + 1; });
-      const hprcOn = FIBER_SELECTED.has('HPRC');
-      const hprcCnt = cntById.HPRC || 0;
-      const items = [
-        `<strong style="color:#0f766e;">FIRE lineages:</strong>`,
-        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('all')">All</button>`,
-        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('none')">None</button>`,
-        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('stem')" style="border-left:2px solid ${FIBER_GROUPS.stem.color};">Stem</button>`,
-        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('immune')" style="border-left:2px solid ${FIBER_GROUPS.immune.color};">Immune</button>`,
-        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('gi')" style="border-left:2px solid ${FIBER_GROUPS.gi.color};">GI</button>`,
-        `<button type="button" class="fst-btn" onclick="setFiberLineagePreset('solid')" style="border-left:2px solid ${FIBER_GROUPS.solid.color};">Solid</button>`,
-        `<label class="${hprcCnt ? '' : 'is-empty'}" data-tip="HPRC Rel. 2 Cohort (39 LCL donors)||${hprcCnt} consensus FIRE peak${hprcCnt === 1 ? '' : 's'} in current window"><input type="checkbox" ${hprcOn ? 'checked' : ''} onchange="toggleFiberLineage('HPRC')" /><span class="track-swatch" style="background:${FIBER_GROUPS.cohort.color};"></span>HPRC${hprcCnt ? ` <span class="fst-pk">(${hprcCnt})</span>` : ''}</label>`,
-      ];
-      FIBER_LINEAGES.forEach(([id, shortLbl, fullLbl, desc, grp]) => {
-        const cnt = cntById[id] || 0;
-        const on = FIBER_SELECTED.has(id);
-        const col = FIBER_GROUPS[grp]?.color || '#0f766e';
-        items.push(`<label class="${cnt ? '' : 'is-empty'}" data-tip="${esc(fullLbl)} (${esc(desc)})||${cnt} FIRE peak${cnt === 1 ? '' : 's'} in current window"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleFiberLineage('${esc(id)}')" /><span class="track-swatch" style="background:${col};"></span>${esc(shortLbl)}${cnt ? ` <span class="fst-pk">(${cnt})</span>` : ''}</label>`);
-      });
-      fireSubEl.innerHTML = items.join('');
+      const nSel = FIBER_LINEAGES.filter(([id]) => FIBER_SELECTED.has(id)).length + (FIBER_SELECTED.has('HPRC') ? 1 : 0);
+      const isAll = nSel === FIBER_LINEAGES.length + 1;
+      const isNone = nSel === 0;
+      const isGrp = g => {
+        const gids = FIBER_LINEAGES.filter(x => x[4] === g).map(x => x[0]);
+        const extra = g === 'immune' ? 1 : 0;
+        return FIBER_SELECTED.size === gids.length + extra && gids.every(id => FIBER_SELECTED.has(id)) && (g !== 'immune' || FIBER_SELECTED.has('HPRC'));
+      };
+      fireSubEl.innerHTML = `<strong style="color:#0f766e;">FIRE:</strong>
+        <button type="button" class="fst-btn ${isAll ? 'is-active' : ''}" onclick="setFiberLineagePreset('all')">All</button>
+        <button type="button" class="fst-btn ${isNone ? 'is-active' : ''}" onclick="setFiberLineagePreset('none')">None</button>
+        <button type="button" class="fst-btn ${isGrp('stem') ? 'is-active' : ''}" onclick="setFiberLineagePreset('stem')" style="border-left:2px solid ${FIBER_GROUPS.stem.color};">Stem</button>
+        <button type="button" class="fst-btn ${isGrp('immune') ? 'is-active' : ''}" onclick="setFiberLineagePreset('immune')" style="border-left:2px solid ${FIBER_GROUPS.immune.color};">Immune</button>
+        <button type="button" class="fst-btn ${isGrp('gi') ? 'is-active' : ''}" onclick="setFiberLineagePreset('gi')" style="border-left:2px solid ${FIBER_GROUPS.gi.color};">GI</button>
+        <button type="button" class="fst-btn ${isGrp('solid') ? 'is-active' : ''}" onclick="setFiberLineagePreset('solid')" style="border-left:2px solid ${FIBER_GROUPS.solid.color};">Solid</button>
+        <span class="note-line" style="margin-left:auto;font-size:11px;">${nSel}/${FIBER_LINEAGES.length + 1} active &middot; <button type="button" class="act-link" style="font-size:11px;" onclick="document.getElementById('fiberseq-lineage-toolbar')?.scrollIntoView({behavior:'smooth',block:'center'})">Pick individual lineages &uarr;</button></span>`;
     }
   }
 
