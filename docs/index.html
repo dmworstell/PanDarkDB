@@ -118,7 +118,6 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="line1" checked onchange="onFacetChange()" /> LINE-1</span><span class="facet-cnt" id="cnt-cat-line1"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="alu" checked onchange="onFacetChange()" /> Alu SINE</span><span class="facet-cnt" id="cnt-cat-alu"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="sva" checked onchange="onFacetChange()" /> SVA retroposon</span><span class="facet-cnt" id="cnt-cat-sva"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="sololtr" checked onchange="onFacetChange()" /> Solo-LTRs</span><span class="facet-cnt" id="cnt-cat-sololtr"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="other_te" checked onchange="onFacetChange()" /> Other TEs</span><span class="facet-cnt" id="cnt-cat-other_te"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="mirna" checked onchange="onFacetChange()" /> miRNAs</span><span class="facet-cnt" id="cnt-cat-mirna"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-cat-box" value="lncrna" checked onchange="onFacetChange()" /> lncRNAs</span><span class="facet-cnt" id="cnt-cat-lncrna"></span></label>
@@ -596,11 +595,12 @@
                 <tbody>
                   <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,790)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
                   <tr><td>miRNAs, lncRNAs &amp; pseudogenes (with exons)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
-                  <tr><td>HML-2 catalog incl. frameshifts &amp; CNV (349)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
+                  <tr><td>HML-2 catalog incl. frameshifts, K108a alignment &amp; CNV (316)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
+                  <tr><td>Sequencing-depth CNV (40 HML-2 &amp; 874 segdup loci)</td><td><a href="data/hml2_depth_cnv.json" download>hml2_depth_cnv.json</a> &middot; <a href="data/segdup_depth_cnv.json.gz" download>segdup_depth_cnv.json.gz</a></td></tr>
                   <tr><td>Non-canonical &amp; Ribo-seq ORFs + AA/exons (7,391)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
-                  <tr><td>All Pfam-verified TE ORFs (16,013)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
-                  <tr><td>TE structural loci (9,988) &amp; traits (2,489)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
-                  <tr><td>LINE-1 catalog (4,913) &amp; Solo-LTRs (217)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a> &middot; <a href="data/sololtr_217.json" download>sololtr_217.json</a></td></tr>
+                  <tr><td>All Pfam-verified TE ORFs (15,052)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
+                  <tr><td>TE structural loci (9,359, incl. 213 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
+                  <tr><td>LINE-1 catalog (4,913)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
                   <tr><td>Other ncRNAs (1,992) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
                 </tbody>
               </table>
@@ -648,6 +648,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?t=20261216b"></script>
+  <script src="js/app.js?t=20261216c"></script>
 </body>
 </html>

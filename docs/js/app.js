@@ -1,6 +1,6 @@
 // PanDarkDB — Human Dark-Genome Pangenome Variation Atlas
 const DB = {
-  unified: [], fasta: [], donors: [], gwasAll: [], hapDiv: null, hml2DepthCnv: {},
+  unified: [], fasta: [], donors: [], gwasAll: [], hapDiv: null, hml2DepthCnv: {}, segdupDepthCnv: {},
   cytobands: [], cytoByName: {},
   traitsByLocus: {}, orfsByLocus: {}, epiByLocus: {}, gwasByLocus: {}, l1ByLocus: {},
   byUid: {},
@@ -907,8 +907,8 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       ccre, tfbs, ntf, hasCcre: Boolean(ccre), hasTfbs: ntf > 0,
       teExonInfo: rna, hasTeExon: Boolean(rna), polyTeInfo: '', hasPolyTe: Boolean(rna),
       routesStr: formatRoutesSummary(rt, x.pt),
-      globalFreq: tr ? tr.af : x.pf,
-      afr: tr ? tr.afr : x.afr, amr: tr ? tr.amr : null, eas: tr ? tr.eas : x.eas, eur: tr ? tr.eur : x.eur, sas: tr ? tr.sas : null,
+      globalFreq: tr ? tr.af : (x.sl?.af ?? x.pf),
+      afr: tr ? tr.afr : (x.afr ?? x.sl?.afr ?? null), amr: tr ? tr.amr : (x.sl?.amr ?? null), eas: tr ? tr.eas : (x.eas ?? x.sl?.eas ?? null), eur: tr ? tr.eur : (x.eur ?? x.sl?.eur ?? null), sas: tr ? tr.sas : (x.sl?.sas ?? null),
       tagSnp: tr?.tag || gList[0]?.rsid || '', tagR2: tr?.r2 ?? gList[0]?.r2 ?? null,
       hasCnv, isArray, cnv,
       untagged: tr ? tr.ttier === 'UNTAGGED' : false,
@@ -1173,7 +1173,8 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
 
     const pDelta = tr
       ? popDeltaText(tr.afr, tr.amr, tr.eas, tr.eur, tr.sas, false)
-      : (l1 ? popDeltaText(l1.afr, l1.amr, l1.eas, l1.eur, l1.sas, false) : '');
+      : (l1 ? popDeltaText(l1.afr, l1.amr, l1.eas, l1.eur, l1.sas, false)
+        : (x.sl ? popDeltaText(x.sl.afr, x.sl.amr, x.sl.eas, x.sl.eur, x.sl.sas, false) : ''));
     let how = '';
     const locBp = (x.s > 0 && x.e > x.s) ? (x.e - x.s) : 0;
     const isShortHervFrag = isHerv && x.rs === 'provirus' && locBp > 50 && locBp < 5000 && !x.ltr;
@@ -1206,9 +1207,9 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       how = `Fixed ${x.ltr ? x.ltr + ' provirus' : (isShortHervFrag ? 'fragment' : 'locus')} · ${Math.round(pf)}%` + (hp2 ? ` · ${hp2[6]} SNVs (${hp2[0]} HPRC R2 haps)` : (x.nf ? ` · ${x.nf} intact Pfam ORF${x.nf > 1 ? 's' : ''}` : '')) + lowCallNote;
     }
 
-    const untagged = tr ? tr.ttier === 'UNTAGGED' : (l1 && l1.r2 != null ? l1.r2 < 0.5 : false);
-    const hasGwas = Boolean(x.gw || x.qtl || gList.length);
-    const r2Val = tr?.r2 ?? l1?.r2 ?? null;
+    const untagged = tr ? tr.ttier === 'UNTAGGED' : (l1 && l1.r2 != null ? l1.r2 < 0.5 : (x.sl ? (x.sl.r2 == null || x.sl.r2 < 0.5) : false));
+    const hasGwas = Boolean(x.gw || x.qtl || x.gwas || gList.length);
+    const r2Val = tr?.r2 ?? l1?.r2 ?? x.sl?.r2 ?? null;
     const ccre = x.ccre || '';
     const tfbs = x.tfbs || '';
     const ntf = x.ntf || 0;
@@ -1218,6 +1219,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     else if (gList[0]) fallbackNote = `${cleanClassLabel(gList[0].type)}: ${trimText(gList[0].target, 40)}`;
     else if (tr && tr.tqtl) fallbackNote = `eQTL/sQTL: ${trimText(tr.tqtl, 40)}`;
     else if (rna) fallbackNote = `Overlaps ${trimText(rna, 40)}`;
+    else if (x.sl && x.sl.mc5 != null) fallbackNote = `Flanking 5mC Δ ${x.sl.mc5}`;
     const note = regContextText(ccre, tfbs, ntf, fallbackNote);
 
     const rsids = gList.map(g => g.rsid).filter(Boolean).join(' ');
@@ -1235,9 +1237,9 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       ccre, tfbs, ntf, hasCcre: Boolean(ccre), hasTfbs: ntf > 0,
       teExonInfo: rna, hasTeExon: Boolean(rna), polyTeInfo: '', hasPolyTe: Boolean(rna && isPoly),
       routesStr: '',
-      globalFreq: tr?.af ?? l1?.af ?? x.pf,
-      afr: tr?.afr ?? l1?.afr ?? null, amr: tr?.amr ?? l1?.amr ?? null,
-      eas: tr?.eas ?? l1?.eas ?? null, eur: tr?.eur ?? l1?.eur ?? null, sas: tr?.sas ?? l1?.sas ?? null,
+      globalFreq: tr?.af ?? l1?.af ?? x.sl?.af ?? x.pf,
+      afr: tr?.afr ?? l1?.afr ?? x.sl?.afr ?? null, amr: tr?.amr ?? l1?.amr ?? x.sl?.amr ?? null,
+      eas: tr?.eas ?? l1?.eas ?? x.sl?.eas ?? null, eur: tr?.eur ?? l1?.eur ?? x.sl?.eur ?? null, sas: tr?.sas ?? l1?.sas ?? x.sl?.sas ?? null,
       tagSnp: tr?.tag || gList[0]?.rsid || '', tagR2: r2Val, hasCnv: false, isArray: false, cnv: null,
       untagged, hasGwas, isQuiet: false, isActiveL1,
       search: `${x.id} ${Array.isArray(x.leg) ? x.leg.join(' ') : ''} ${x.ltr || ''} ${x.ltr5 || ''} ${x.ltr3 || ''} ${band} ${x.fam} ${x.sub} ${x.gn} ${x.gc} ${x.c} ${cleanClassLabel(x.cls)} ${isActiveL1 ? 'active dual-intact l1 retrotransposition' : ''} ${x.sd ? 'segdup segmental duplication' : ''} ${ccreSearchTerms(ccre)} ${tfbs} ${rna} ${rsids} ${gwasTargets} ${tr ? tr.tgw + ' ' + tr.tqtl + ' ' + tr.tag : ''}`.toLowerCase(),
@@ -1245,39 +1247,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     });
   });
 
-  // 7. Polymorphic Non-Coding Solo-LTRs (217)
-  sololtr.forEach(x => {
-    const gList = gwasByLoc[x.lid] || [];
-    const pDelta = popDeltaText(x.afr, x.amr, x.eas, x.eur, x.sas, false);
-    const fst = x.fst ?? 0;
-    const rsids = gList.map(g => g.rsid).filter(Boolean).join(' ');
-    const ccre = x.ccre || '';
-    const tfbs = x.tfbs || '';
-    const ntf = x.ntf || 0;
-    const rna = x.rna || '';
-    const fallbackNote = x.gwas ? `GWAS: ${trimText(x.gwas, 42)}` : (rna ? `Overlaps ${trimText(rna, 40)}` : (x.mc5 != null ? `Flanking 5mC Δ ${x.mc5}` : 'Polymorphic LTR'));
-    const note = regContextText(ccre, tfbs, ntf, fallbackNote);
-    const bpLbl = x.bp > 0 ? `${x.bp} bp solo-LTR` : `${cleanClassLabel(x.pur || 'polymorphic_ltr')} · solo-LTR`;
-    unified.push({
-      uid: `sltr:${x.lid}`, cat: 'sololtr',
-      name: x.lid, subId: `${x.sub} · ${bpLbl}`,
-      chrom: x.c, start: x.s, end: x.e, strand: '',
-      refGenome: 'GRCh38', chm13: '', uniprot: '', ensg: '', tx: '',
-      origin: 'HPRC Release 2+3 polymorphic solo-LTR catalog',
-      typeLabel: 'Solo-LTR', typeSub: x.fam, hml2Type: '', accOrf: '',
-      varTier: fst >= 0.15 ? 'divergent' : 'variable',
-      varLabel: fst >= 0.15 ? 'Ancestry-divergent' : 'Polymorphic',
-      how: `Non-coding LTR present at ${Math.round((x.af ?? 0) * 100)}%` + (pDelta ? ` · ${pDelta}` : ''),
-      note,
-      ccre, tfbs, ntf, hasCcre: Boolean(ccre), hasTfbs: ntf > 0,
-      teExonInfo: rna, hasTeExon: Boolean(rna), polyTeInfo: '', hasPolyTe: Boolean(rna), routesStr: '',
-      globalFreq: x.af, afr: x.afr, amr: x.amr, eas: x.eas, eur: x.eur, sas: x.sas,
-      tagSnp: gList[0]?.rsid || '', tagR2: x.r2 ?? null, hasCnv: false, isArray: false, cnv: null,
-      untagged: x.r2 == null || x.r2 < 0.5, hasGwas: Boolean(x.gwas || gList.length), isQuiet: false, isActiveL1: false,
-      search: `${x.lid} ${x.tid} ${x.fam} ${x.sub} ${x.c} ${x.gwas} ${ccreSearchTerms(ccre)} ${tfbs} ${rna} ${rsids}`.toLowerCase(),
-      raw: x, kind: 'sololtr',
-    });
-  });
+  // 7. Polymorphic Non-Coding Solo-LTRs are now folded directly into hml2_322.json and te_loci.json.gz (as `x.sl`) to prevent duplicate catalog rows.
 
   // 8. Epigenome, Methylation, Chromatin & Long-Read RNA (76)
   epigenome.forEach(x => {
@@ -1499,7 +1469,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     r.fire = fObj;
     r.hasFire = Boolean(fObj && ((fObj.nh || 0) > 0 || (fObj.h2 && fObj.h2[7] > 0)));
     r.hasHsca = Boolean(fObj && (fObj.hsca || 0) > 0);
-    r.hasMc5 = Boolean(fObj && fObj.mc5);
+    r.hasMc5 = Boolean((fObj && fObj.mc5) || (r.raw?.sl && r.raw.sl.mc5 != null));
     r.fireScore = fObj
       ? ((fObj.nh || 0) * 100 + (fObj.pa || 0) + (fObj.h2 ? fObj.h2[2] * 2 : 0) + (fObj.hsca || 0) * 40)
       : -1;
@@ -1563,6 +1533,12 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       r.freqWhat = traitEventLabel(r.trait);
     } else if (r.kind === 'locus' && r.l1 && r.l1.afr != null) {
       r.freqWhat = r.l1.tier === 'FULL_DUAL_INTACT_RC' ? 'Dual-intact LINE-1 (ORF1p + ORF2p)' : `LINE-1 (${r.raw.sub}) presence`;
+    } else if (x.sl && (x.sl.afr != null || x.sl.eur != null)) {
+      body += popBars(
+        x.sl.afr, x.sl.amr, x.sl.eas, x.sl.eur, x.sl.sas, false, 'HPRC',
+        `${x.sub || 'LTR'} solo-LTR presence`,
+        `% of callable HPRC haplotypes per superpopulation carrying this polymorphic ${x.sub || 'LTR'} allele · overall ${((x.sl.af ?? 0) * 100).toFixed(1)}%`
+      );
     } else if (r.kind === 'hml2') {
       r.freqWhat = r.raw.et === 'empty_site' ? 'Non-ref HML-2 insertion presence' : 'HML-2 element presence';
     } else if (r.kind === 'sololtr') {
@@ -1582,6 +1558,10 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     if (r.hasMc5) r.search += ' 5mc methylation';
     if (intactOrfs.size) r.search += ' ' + [...intactOrfs].map(k => `intact_${k}`).join(' ');
     DB.byUid[r.uid] = r;
+    if (r.raw?.sl && (r.kind === 'locus' || r.kind === 'hml2')) {
+      DB.byUid[`sltr:${r.raw.id}`] = r;
+      if (r.raw.sl.lid) DB.byUid[`sltr:${r.raw.sl.lid}`] = r;
+    }
     if (Array.isArray(r.raw?.leg)) {
       r.raw.leg.forEach(oldId => {
         DB.byUid[`loc:${oldId}`] = r;
@@ -1727,17 +1707,16 @@ async function init() {
   updateSortHeaders('donors');
 
   try {
-    const [cytobands, ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv] = await Promise.all([
+    const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv] = await Promise.all([
       fetchJsonMaybeGz('data/cytobands_hg38.json'),
       fetchJsonMaybeGz('data/ncorfs.json.gz'),
       fetchJsonMaybeGz('data/noncoding_1992.json.gz'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?t=20261216b'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?t=20261216b'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?t=20261216b'),
-      fetchJsonMaybeGz('data/sololtr_217.json'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?t=20261216c'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?t=20261216c'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?t=20261216c'),
       fetchJsonMaybeGz('data/epigenome_76.json'),
       fetchJsonMaybeGz('data/gwas_qtl_441.json'),
-      fetchJsonMaybeGz('data/hml2_322.json?t=20261216b'),
+      fetchJsonMaybeGz('data/hml2_322.json?t=20261216c'),
       fetchJsonMaybeGz('data/line1_catalog.json.gz'),
       fetchJsonMaybeGz('data/donors_377.json'),
       fetchJsonMaybeGz('data/fasta_catalog.json'),
@@ -1746,19 +1725,21 @@ async function init() {
       fetchJsonMaybeGz('data/lncrna_te_exons.json.gz'),
       fetchJsonMaybeGz('data/pseudogenes_te.json.gz'),
       fetchJsonMaybeGz('data/hap_diversity.json.gz?t=20261215'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?t=20261216b').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?t=20261216c').catch(() => ({ _meta: {}, loci: {} })),
       fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?t=20261215').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?t=20261216b').catch(() => ({})),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?t=20261216c').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?t=20261216c').catch(() => ({ _meta: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
     DB.hapDiv = hapDiv;
     DB.hml2Gtex = hml2Gtex;
     DB.hml2DepthCnv = hml2DepthCnv || {};
+    DB.segdupDepthCnv = segdupDepthCnv || { _meta: {}, loci: {} };
     DB.fireMeta = fiberFire?._meta || {};
     DB.fireByUid = fiberFire?.loci || {};
     indexCytobands(cytobands);
-    buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
+    buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, [], epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
 
     const nFire = DB.fireMeta.loci_with_fire_peaks || 0;
     document.getElementById('load-note').textContent = `Pre-alpha build · GRCh38 / T2T-CHM13 · ${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC Rel. 2–3 + Fiber-seq FIRE${nFire ? ' (' + nFire.toLocaleString() + ' open)' : ''} + HGSVC3 + ENCODE v3 · Coffin Lab, Tufts (2026)`;
@@ -5779,52 +5760,120 @@ function getHml2DepthCnv(x) {
 }
 
 function renderDepthCnvSection(r) {
-  if (r.kind !== 'hml2') return '';
-  const hit = getHml2DepthCnv(r.raw);
-  if (!hit) return '';
-  const d = hit.data;
+  const x = r.raw || {};
   const parts = [];
-  if (d.n_rows > 0) {
-    const clsStr = d.classes
-      ? Object.entries(d.classes).map(([k, v]) => `${k}: ${v}`).join(', ')
-      : '';
-    parts.push(`<dl class="kv" style="margin-bottom:8px;">
-      <dt>Samples / regions</dt><dd class="mono">${d.n_samp} sample${d.n_samp === 1 ? '' : 's'} (${d.n_rows} assembly region${d.n_rows === 1 ? '' : 's'})${clsStr ? ` · ${esc(clsStr)}` : ''}</dd>
-      <dt>Depth-est. CN (2&times; body/flank)</dt><dd class="mono"><strong>median ${d.hc_med.toFixed(2)}</strong> (range ${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)})<span class="sub">Diploid-scaled read-depth ratio (~2.0 = 1 copy/haplotype, ~1.0 = haploid/hemizygous).</span></dd>
-      ${d.body_med != null && d.flank_med != null ? `<dt>Median read depth</dt><dd class="mono">body ${d.body_med.toFixed(1)}&times; vs. flank ${d.flank_med.toFixed(1)}&times;${d.het_med != null ? ` · median NucFreq het ${d.het_med}%` : ''}</dd>` : ''}
-    </dl>`);
+
+  // A. Curated HML-2 read-depth CNV + Bayesian multi-copy QC (40 HML-2 loci)
+  const hit = r.kind === 'hml2' ? getHml2DepthCnv(x) : null;
+  if (hit) {
+    const d = hit.data;
+    if (d.n_rows > 0) {
+      const clsStr = d.classes
+        ? Object.entries(d.classes).map(([k, v]) => `${k}: ${v}`).join(', ')
+        : '';
+      parts.push(`<dl class="kv" style="margin-bottom:8px;">
+        <dt>HML-2 samples / regions</dt><dd class="mono">${d.n_samp} sample${d.n_samp === 1 ? '' : 's'} (${d.n_rows} assembly region${d.n_rows === 1 ? '' : 's'})${clsStr ? ` · ${esc(clsStr)}` : ''}</dd>
+        <dt>Depth-est. CN (2&times; body/flank)</dt><dd class="mono"><strong>median ${d.hc_med.toFixed(2)}</strong> (range ${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)})<span class="sub">Diploid-scaled read-depth ratio (~2.0 = 1 copy/haplotype, ~1.0 = haploid/hemizygous).</span></dd>
+        ${d.body_med != null && d.flank_med != null ? `<dt>Median read depth</dt><dd class="mono">body ${d.body_med.toFixed(1)}&times; vs. flank ${d.flank_med.toFixed(1)}&times;${d.het_med != null ? ` · median NucFreq het ${d.het_med}%` : ''}</dd>` : ''}
+      </dl>`);
+    }
+    if (d.c44) {
+      const c = d.c44;
+      const pctFmt = v => v != null ? `${Math.round(v * 100)}%` : '—';
+      parts.push(`<div class="note-line" style="font-size:11.6px;margin-bottom:8px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:3px;">
+        <strong>Bayesian multi-copy QC</strong> (${c.n} evaluated candidate${c.n === 1 ? '' : 's'}):
+        <span class="mono" style="margin-left:4px;${c.p_cnv >= 0.5 ? 'color:#065f46;font-weight:700;' : ''}">P(true CNV) ${pctFmt(c.p_cnv)}</span> &middot;
+        <span class="mono" style="${c.p_sd >= 0.5 ? 'color:#92400e;font-weight:700;' : ''}">P(segdup) ${pctFmt(c.p_sd)}</span> &middot;
+        <span class="mono" style="${c.p_arr >= 0.5 ? 'color:#0b57a4;font-weight:700;' : ''}">P(array) ${pctFmt(c.p_arr)}</span> &middot;
+        <span class="mono" style="${c.p_err >= 0.5 ? 'color:#991b1b;font-weight:700;' : ''}">P(assembly error) ${pctFmt(c.p_err)}</span>
+      </div>`);
+    }
+    if (Array.isArray(d.hap_dist) && d.hap_dist.length) {
+      const hd = d.hap_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
+      parts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:3px;"><strong>Haplotype internal-unit CN distribution:</strong> ${hd}</div>`);
+    }
+    if (Array.isArray(d.per_dist) && d.per_dist.length) {
+      const pd = d.per_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
+      parts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:8px;"><strong>Person total internal-unit CN distribution:</strong> ${pd}</div>`);
+    }
+    if (Array.isArray(d.ex) && d.ex.length) {
+      const capNote = d.n_rows > d.ex.length ? `Top ${d.ex.length} of ${d.n_rows} measured regions sorted by depth-estimated CN` : `${d.ex.length} measured region${d.ex.length === 1 ? '' : 's'}`;
+      parts.push(`<div class="table-surface"><table>
+        <thead><tr><th>Sample</th><th>Region</th><th>Body depth</th><th>Flank depth</th><th>Est. CN</th><th>Class</th></tr></thead>
+        <tbody>${d.ex.map(([samp, reg, body, flank, hc, cls]) => `<tr>
+          <td class="mono">${esc(samp)}</td><td class="mono">${esc(reg)}</td>
+          <td class="mono">${body.toFixed(1)}&times;</td><td class="mono">${flank.toFixed(1)}&times;</td>
+          <td class="mono"><strong>${hc.toFixed(2)}</strong></td><td>${esc(cls || '—')}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+      <p class="note-line" style="font-size:10.8px;margin-top:4px;margin-bottom:8px;">${esc(capNote)}. Source: curated HML-2 read-depth CNV validation (40 HML-2 loci).</p>`);
+    }
   }
-  if (d.c44) {
-    const c = d.c44;
-    const pctFmt = v => v != null ? `${Math.round(v * 100)}%` : '—';
-    parts.push(`<div class="note-line" style="font-size:11.6px;margin-bottom:8px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:3px;">
-      <strong>Bayesian multi-copy QC</strong> (${c.n} evaluated candidate${c.n === 1 ? '' : 's'}):
-      <span class="mono" style="margin-left:4px;${c.p_cnv >= 0.5 ? 'color:#065f46;font-weight:700;' : ''}">P(true CNV) ${pctFmt(c.p_cnv)}</span> &middot;
-      <span class="mono" style="${c.p_sd >= 0.5 ? 'color:#92400e;font-weight:700;' : ''}">P(segdup) ${pctFmt(c.p_sd)}</span> &middot;
-      <span class="mono" style="${c.p_arr >= 0.5 ? 'color:#0b57a4;font-weight:700;' : ''}">P(array) ${pctFmt(c.p_arr)}</span> &middot;
-      <span class="mono" style="${c.p_err >= 0.5 ? 'color:#991b1b;font-weight:700;' : ''}">P(assembly error) ${pctFmt(c.p_err)}</span>
-    </div>`);
+
+  // B. Segdup-wide orthogonal read-depth copy number (HPRC PacBio HiFi + 1KGP 3,202 + HGSVC3 HiFiCNV)
+  const sdRec = DB.segdupDepthCnv?.loci?.[x.id];
+  const sdMeta = DB.segdupDepthCnv?._meta || {};
+  if (sdRec) {
+    if (hit) parts.push(`<div style="border-top:1px solid #e2e8f0;margin:8px 0;"></div>`);
+    const sdParts = [];
+    // 1. Direct HPRC Winnowmap PacBio HiFi read depth
+    if (sdRec.hifi && sdRec.hifi.n > 0) {
+      const hf = sdRec.hifi;
+      const mqPct = hf.mq20_med != null ? `${Math.round(hf.mq20_med * 100)}%` : '—';
+      const isEmpBp = (x.et === 'empty_site' || x.rs === 'empty_site' || x.rs === 'ABSENT') && ((x.e || x.s) - x.s) <= 10;
+      const empNote = isEmpBp ? ' Measured across the 200 bp GRCh38 empty-site breakpoint (reflects the GRCh38 haplotype copy count; heterozygous carriers read ~1.0 because the inserted allele splits across the breakpoint).' : '';
+      sdParts.push(`<dl class="kv" style="margin-bottom:6px;">
+        <dt>HPRC PacBio HiFi depth</dt><dd class="mono"><strong>median CN ${hf.cn_med.toFixed(2)}</strong> (range ${hf.cn_min.toFixed(2)}–${hf.cn_max.toFixed(2)}; n=${hf.n} Winnowmap GRCh38 HiFi genomes)<span class="sub">Diploid-scaled 2&times; (primary body depth / 21-window autosomal baseline). Primary body ${hf.pri_med.toFixed(1)}&times; vs. immediate flank ${hf.flank_med.toFixed(1)}&times; · all-alignment median CN ${hf.all_med.toFixed(2)} · median MAPQ&ge;20 fraction ${mqPct}.${empNote}</span></dd>
+      </dl>`);
+      if (Array.isArray(hf.ex) && hf.ex.length) {
+        sdParts.push(`<details style="margin-bottom:8px;"${!hit ? ' open' : ''}>
+          <summary style="cursor:pointer;font-size:11.6px;font-weight:600;color:#1e3a5f;margin-bottom:4px;">Per-sample HPRC PacBio HiFi depth (${hf.ex.length} of ${hf.n} samples shown)</summary>
+          <div class="table-surface"><table>
+            <thead><tr><th>Sample</th><th>Pop</th><th>Primary depth</th><th>All-aln depth</th><th>Baseline</th><th>Est. CN</th><th>MAPQ&ge;20</th></tr></thead>
+            <tbody>${hf.ex.map(([samp, pop, pri, allD, base, cn, mq]) => `<tr>
+              <td class="mono">${esc(samp)}</td><td>${esc(pop || '—')}</td>
+              <td class="mono">${pri.toFixed(1)}&times;</td><td class="mono">${allD.toFixed(1)}&times;</td>
+              <td class="mono">${base.toFixed(1)}&times;</td><td class="mono"><strong>${cn.toFixed(2)}</strong></td>
+              <td class="mono">${Math.round(mq * 100)}%</td>
+            </tr>`).join('')}</tbody>
+          </table></div>
+        </details>`);
+      }
+    }
+    // 2. 1000 Genomes (n=3,202, ~34.5x Illumina WGS) GATK-SV RD_CN
+    if (sdRec.kgp) {
+      const k = sdRec.kgp;
+      const distStr = (k.dist || []).map(([cn, cnt]) => `<span class="mono">${esc(cn)}&times; (${Number(cnt).toLocaleString()})</span>`).join(', ');
+      const popStr = k.pops && Object.keys(k.pops).length
+        ? Object.entries(k.pops).map(([sp, val]) => `<span class="mono">${esc(sp)} ${Number(val).toFixed(2)}&times;</span>`).join(' &middot; ')
+        : '';
+      const spanKb = ((k.e - k.s) / 1000).toFixed(1);
+      sdParts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:5px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:3px;">
+        <strong>1000 Genomes (n=${Number(k.n).toLocaleString()}, 34.5&times; Illumina WGS, GATK-SV RD_CN):</strong>
+        <span class="mono"><strong>median ${k.med}&times;</strong>, mean ${Number(k.mean).toFixed(2)}&times; (range ${k.min}–${k.max}&times;)</span>
+        <div style="margin-top:3px;">Diploid CN counts: ${distStr}</div>
+        ${popStr ? `<div style="margin-top:2px;">Mean CN by superpopulation: ${popStr}</div>` : ''}
+        <div style="margin-top:2px;color:#64748b;font-size:10.8px;">Spanning call: <span class="mono">${esc(k.id)}</span> (${esc(k.svt)}, ${esc(x.c)}:${Number(k.s).toLocaleString()}–${Number(k.e).toLocaleString()}, ${spanKb} kb${k.n_calls > 1 ? `; ${k.n_calls} overlapping RD calls` : ''}).</div>
+      </div>`);
+    } else {
+      sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;"><strong>1000 Genomes (n=${Number(sdMeta.n_kgp_samples || 3202).toLocaleString()}, 34.5&times; Illumina WGS):</strong> No variant GATK-SV read-depth CNV call overlaps this locus (consistent with invariant diploid copy number at GATK-SV resolution).</div>`);
+    }
+    // 3. HGSVC3 PacBio HiFiCNV (n=39)
+    if (sdRec.hificnv) {
+      const hc = sdRec.hificnv;
+      const distStr = (hc.dist || []).map(([cn, cnt]) => `<span class="mono">${esc(cn)}&times; (${cnt})</span>`).join(', ');
+      const exStr = (hc.ex || []).slice(0, 10).map(([samp, cn, pass]) => `<span class="mono">${esc(samp)} ${cn}&times;${pass ? '' : '*'}</span>`).join(', ');
+      sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;">
+        <strong>HGSVC3 PacBio HiFiCNV (n=${hc.n} genomes):</strong> ${hc.n_var}/${hc.n} variant calls (range ${hc.min}–${hc.max}&times;) &middot; ${distStr}
+        ${exStr ? `<div style="color:#475569;font-size:10.9px;margin-top:2px;">Variant samples: ${exStr}${hc.ex.some(z => !z[2]) ? ' <span style="color:#64748b;">(* = TARGET_SIZE filter)</span>' : ''}</div>` : ''}
+      </div>`);
+    } else {
+      sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;"><strong>HGSVC3 PacBio HiFiCNV (n=${sdMeta.n_hificnv_samples || 39} genomes):</strong> 0/${sdMeta.n_hificnv_samples || 39} genomes carry a gain/loss call here (reference diploid ploidy).</div>`);
+    }
+    parts.push(sdParts.join(''));
   }
-  if (Array.isArray(d.hap_dist) && d.hap_dist.length) {
-    const hd = d.hap_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
-    parts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:3px;"><strong>Haplotype internal-unit CN distribution:</strong> ${hd}</div>`);
-  }
-  if (Array.isArray(d.per_dist) && d.per_dist.length) {
-    const pd = d.per_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
-    parts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:8px;"><strong>Person total internal-unit CN distribution:</strong> ${pd}</div>`);
-  }
-  if (Array.isArray(d.ex) && d.ex.length) {
-    const capNote = d.n_rows > d.ex.length ? `Top ${d.ex.length} of ${d.n_rows} measured regions sorted by depth-estimated CN` : `${d.ex.length} measured region${d.ex.length === 1 ? '' : 's'}`;
-    parts.push(`<div class="table-surface"><table>
-      <thead><tr><th>Sample</th><th>Region</th><th>Body depth</th><th>Flank depth</th><th>Est. CN</th><th>Class</th></tr></thead>
-      <tbody>${d.ex.map(([samp, reg, body, flank, hc, cls]) => `<tr>
-        <td class="mono">${esc(samp)}</td><td class="mono">${esc(reg)}</td>
-        <td class="mono">${body.toFixed(1)}&times;</td><td class="mono">${flank.toFixed(1)}&times;</td>
-        <td class="mono"><strong>${hc.toFixed(2)}</strong></td><td>${esc(cls || '—')}</td>
-      </tr>`).join('')}</tbody>
-    </table></div>
-    <p class="note-line" style="font-size:10.8px;margin-top:4px;">${esc(capNote)}. Source: HML-2 read-depth CNV validation (40 HML-2 loci integrated from cnv_depth_summary, copy_number_distributions, and Bayesian multi-copy QC).</p>`);
-  }
+
+  if (!parts.length) return '';
   return `<div class="sheet-sec"><h4>Sequencing-depth copy number &amp; segdup validation</h4>${parts.join('')}</div>`;
 }
 
@@ -7606,7 +7655,8 @@ function openRecordSheet(r, pushUrl = true) {
         const isLowCall = x.nh > 0 && x.nh < Math.round(0.75 * maxExp);
         const sd = Array.isArray(x.sd) ? x.sd : null;
         let callSub = '';
-        const sdDepthNote = (r.kind === 'locus' && sd) ? ' Sequencing-depth copy number has not yet been run for non-HML-2 segmental duplications (currently integrated for 40 HML-2 loci); HPRC Rel. 2 graph path calls are shown below.' : '';
+        const hasDepth = Boolean(DB.segdupDepthCnv?.loci?.[x.id] || (r.kind === 'hml2' && getHml2DepthCnv(x)));
+        const sdDepthNote = hasDepth ? ' See orthogonal sequencing-depth copy number (HPRC PacBio HiFi, HGSVC3 HiFiCNV, and 1KGP n=3,202) below.' : '';
         if (isLowCall && sd) {
           callSub = `<span class="sub" style="color:#92400e;"><strong>Why ${x.nh} of ${maxExp} callable?</strong> Overlaps a ${sd[0]}% identical GRCh38 segmental duplication (${esc(sd[1])}, ${sd[2]} paralog${sd[2] > 1 ? 's' : ''}); unique flanking anchors cannot place unambiguously in multi-copy haplotypes.${sdDepthNote}</span>`;
         } else if (isLowCall) {
@@ -7625,7 +7675,13 @@ function openRecordSheet(r, pushUrl = true) {
       ${l1 ? `<dt>LINE-1 activity</dt><dd><strong>${esc(cleanClassLabel(l1.tier))}</strong> · ORF1 ${l1.o1h}/754 (${l1.o1aa} aa) · ORF2 ${l1.o2h}/754 (${l1.o2aa} aa)</dd>` : ''}
       ${x.gn || x.gc ? `<dt>Nearest gene</dt><dd>${esc(x.gn || x.gc)}</dd>` : ''}
       ${tr ? `<dt>Polymorphic event</dt><dd><strong>${esc(humanTraitHeadline(tr))}</strong><span class="sub">Inclusion: all ${tr.nh || 754} phased HPRC haplotypes &middot; Fst ${tr.fst != null ? Number(tr.fst).toFixed(3) : '—'}</span></dd>` : ''}
-      ${tr || l1 ? `<dt>Short-read tag</dt><dd>${tr?.tag ? `${linkifyPanBio(tr.tag)} · r² = ${tr.r2?.toFixed(2) ?? '—'}` : (l1?.r2 != null ? `Best 1KGP SNP r² = ${l1.r2.toFixed(2)}` : 'Long-read only')}</dd>` : ''}
+      ${x.sl ? `<dt>Solo-LTR annotation</dt><dd>${[
+        x.sl.pur ? cleanClassLabel(x.sl.pur) : '',
+        x.sl.bp ? `modal ${x.sl.bp.toLocaleString()} bp` : '',
+        x.sl.mc5 != null ? `flanking 5mC Δ ${x.sl.mc5}${x.sl.mc5p ? ` (p=${x.sl.mc5p})` : ''}` : '',
+        x.sl.tsd ? `TSD ${x.sl.tsd}` : '',
+      ].filter(Boolean).map(esc).join(' · ') || 'Folded polymorphic solo-LTR record'}${x.sl.lid ? `<span class="sub">Folded from solo-LTR record <span class="mono">${esc(x.sl.lid)}</span></span>` : ''}</dd>` : ''}
+      ${tr || l1 || x.sl?.r2 != null ? `<dt>Short-read tag</dt><dd>${tr?.tag ? `${linkifyPanBio(tr.tag)} · r² = ${tr.r2?.toFixed(2) ?? '—'}` : (l1?.r2 != null ? `Best 1KGP SNP r² = ${l1.r2.toFixed(2)}` : (x.sl?.r2 != null ? `Best 1KGP SNP r² = ${Number(x.sl.r2).toFixed(2)}` : 'Long-read only'))}</dd>` : ''}
     </dl></div>`;
 
     if (r.kind === 'hml2') {
@@ -7679,9 +7735,7 @@ function openRecordSheet(r, pushUrl = true) {
         </table></div>
         <p class="note-line" style="margin-top:6px;">${esc(cnv.obs)}</p></div>`;
     }
-    if (r.kind === 'hml2') {
-      body += renderDepthCnvSection(r);
-    }
+    body += renderDepthCnvSection(r);
 
     if (tr) {
       const evLbl = traitEventLabel(tr);
@@ -7695,6 +7749,12 @@ function openRecordSheet(r, pushUrl = true) {
         l1.afr, l1.amr, l1.eas, l1.eur, l1.sas, false, 'HPRC',
         isDual ? 'Dual-intact LINE-1 (ORF1p + ORF2p) frequency' : `LINE-1 (${x.sub}) element frequency`,
         isDual ? '% of 754 phased HPRC haplotypes per superpopulation carrying both intact ORF1p and ORF2p' : `% of 754 phased HPRC haplotypes per superpopulation carrying ${x.sub}`
+      );
+    } else if (x.sl && (x.sl.afr != null || x.sl.eur != null)) {
+      body += popBars(
+        x.sl.afr, x.sl.amr, x.sl.eas, x.sl.eur, x.sl.sas, false, 'HPRC',
+        `${x.sub || 'LTR'} solo-LTR presence`,
+        `% of callable HPRC haplotypes per superpopulation carrying this polymorphic ${x.sub || 'LTR'} allele · overall ${((x.sl.af ?? 0) * 100).toFixed(1)}%`
       );
     } else if (r.kind === 'hml2') {
       const isEmpty = x.et === 'empty_site';
