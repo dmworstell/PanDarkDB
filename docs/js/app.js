@@ -7463,7 +7463,7 @@ function openSheet(title, sub, html) {
     secs.forEach((sec, idx) => {
       const h4 = sec.querySelector('h4');
       if (!h4) return;
-      const id = `sheet-sec-${idx}`;
+      const id = sec.id || `sheet-sec-${idx}`;
       sec.id = id;
       const rawTxt = h4.textContent.replace(/·.*$/, '').replace(/\(.*\)/, '').trim();
       const shortTxt = trimText(rawTxt, 26);
