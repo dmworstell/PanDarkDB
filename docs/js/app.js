@@ -1533,12 +1533,8 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       r.freqWhat = traitEventLabel(r.trait);
     } else if (r.kind === 'locus' && r.l1 && r.l1.afr != null) {
       r.freqWhat = r.l1.tier === 'FULL_DUAL_INTACT_RC' ? 'Dual-intact LINE-1 (ORF1p + ORF2p)' : `LINE-1 (${r.raw.sub}) presence`;
-    } else if (x.sl && (x.sl.afr != null || x.sl.eur != null)) {
-      body += popBars(
-        x.sl.afr, x.sl.amr, x.sl.eas, x.sl.eur, x.sl.sas, false, 'HPRC',
-        `${x.sub || 'LTR'} solo-LTR presence`,
-        `% of callable HPRC haplotypes per superpopulation carrying this polymorphic ${x.sub || 'LTR'} allele · overall ${((x.sl.af ?? 0) * 100).toFixed(1)}%`
-      );
+    } else if ((r.kind === 'hml2' || r.kind === 'locus') && r.raw?.sl && (r.raw.sl.afr != null || r.raw.sl.eur != null)) {
+      r.freqWhat = `${r.raw.sub || 'LTR'} solo-LTR presence`;
     } else if (r.kind === 'hml2') {
       r.freqWhat = r.raw.et === 'empty_site' ? 'Non-ref HML-2 insertion presence' : 'HML-2 element presence';
     } else if (r.kind === 'sololtr') {
