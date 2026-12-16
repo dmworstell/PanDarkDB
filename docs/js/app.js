@@ -5357,12 +5357,14 @@ function renderRnaTeBarSvg(r) {
       </svg></div></div>`;
   }
 
-  // Multi-exon transcript schematic for lncRNAs and pseudogenes — upgraded live with exact individual RepeatMasker TEs & inter-element space!
+  // Multi-exon transcript schematic for lncRNAs and pseudogenes — always oriented 5' -> 3' left-to-right!
   const span = Math.max(1, x.bp || ((x.e || 0) - (x.s || 0)) || 1000);
   const relEx = Array.isArray(x.ex) && x.ex.length ? x.ex : [[0, span]];
-  const stLbl = x.st === '-' ? '3\' ← 5\' (minus strand)' : '5\' → 3\' (plus strand)';
+  const isMinus = x.st === '-';
+  const stLbl = isMinus ? '5\' → 3\' (minus strand, flipped)' : '5\' → 3\' (plus strand)';
   const exBars = relEx.map(([off, elen]) => {
-    const x1 = 10 + (off / span) * 520;
+    const f1 = isMinus ? (span - (off + elen)) / span : off / span;
+    const x1 = 10 + Math.max(0, Math.min(1, f1)) * 520;
     const w = Math.max(3, (elen / span) * 520);
     return `<rect x="${x1.toFixed(1)}" y="22" width="${Math.min(530 - x1, w).toFixed(1)}" height="14" rx="1" fill="#1e3a5f"/>`;
   }).join('');
@@ -5434,16 +5436,22 @@ async function loadRnaTeArchitecture(r) {
   legendItems.push(`<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;display:inline-block;background:#edf0f4;border:1px solid #cbd5e1;border-radius:1px;"></span>Inter-element / non-TE space</span>`);
   const legendHtml = `<div class="note-line" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:11.5px;">${legendItems.join('')}</div>`;
 
-  // Case A: pre-miRNA hairpin with exact overlapping RepeatMasker element bars + non-TE space
+  // Case A: pre-miRNA hairpin with exact overlapping RepeatMasker element bars + non-TE space (5' -> 3' left-to-right)
   if (r.kind === 'mirna') {
     const bp = x.bp || gSpan;
-    const st = x.st === '-' ? '3\' ← 5\'' : '5\' → 3\'';
-    const xOf = pos => 10 + ((Math.max(gStart, Math.min(gEnd, pos)) - gStart) / gSpan) * 520;
+    const isMinusMir = x.st === '-';
+    const st = isMinusMir ? '5\' → 3\' (minus strand, flipped)' : '5\' → 3\' (plus strand)';
+    const xOf = pos => {
+      const cl = Math.max(gStart, Math.min(gEnd, pos));
+      return isMinusMir ? (10 + ((gEnd - cl) / gSpan) * 520) : (10 + ((cl - gStart) / gSpan) * 520);
+    };
     const teCovBp = mergeBpIntervals(teList.map(t => [Math.max(gStart, t.start), Math.min(gEnd, t.end)]));
     const nonTeBp = Math.max(0, gSpan - teCovBp);
+    const orderedMirTe = isMinusMir ? [...teList].reverse() : teList;
     let lastEnd = -99;
-    const teBars = teList.map(t => {
-      const x1 = xOf(t.start), x2 = Math.max(x1 + 3, xOf(t.end));
+    const teBars = orderedMirTe.map(t => {
+      const xa = xOf(t.start), xb = xOf(t.end);
+      const x1 = Math.min(xa, xb), x2 = Math.max(x1 + 3, Math.max(xa, xb));
       const col = TE_BUCKET_STYLE[t.bucket]?.color || '#52606d';
       const ovBp = Math.max(0, Math.min(gEnd, t.end) - Math.max(gStart, t.start));
       const lbl = `${t.name} (${ovBp} bp)`;
@@ -5483,7 +5491,7 @@ async function loadRnaTeArchitecture(r) {
   const txOrderExons = isMinus ? [...exMeta].reverse() : [...exMeta];
   const splicedTotalBp = txOrderExons.reduce((acc, ex) => acc + ex.bp, 0);
 
-  // Classify every TE in genomic span as exon-overlapping vs intronic
+  // Classify every TE in genomic span as exon-overlapping vs intronic (ordered 5' -> 3' on transcript strand!)
   const exTeSet = new Set();
   const perExonTe = txOrderExons.map(ex => {
     const exEndExcl = ex.e + 1;
@@ -5496,6 +5504,7 @@ async function loadRnaTeArchitecture(r) {
         hits.push({ t, os, oe, ovBp: oe - os });
       }
     });
+    if (isMinus) hits.reverse();
     const teCov = Math.min(ex.bp, mergeBpIntervals(hits.map(h => [h.os, h.oe])));
     return { ex, hits, teCov, nonTe: Math.max(0, ex.bp - teCov) };
   });
@@ -5505,29 +5514,40 @@ async function loadRnaTeArchitecture(r) {
   const splicedTeBp = perExonTe.reduce((acc, row) => acc + row.teCov, 0);
   const splicedNonTeBp = Math.max(0, splicedTotalBp - splicedTeBp);
 
-  // Panel 1: Genomic exon-intron + individual RepeatMasker TEs (exact genomic scale showing inter-element space)
-  const gxOf = pos => 10 + ((Math.max(gStart, Math.min(gEnd, pos)) - gStart) / gSpan) * 520;
-  const stLbl = isMinus ? '3\' ← 5\' (minus strand)' : '5\' → 3\' (plus strand)';
+  // Panel 1: Genomic exon-intron + individual RepeatMasker TEs, oriented 5' -> 3' left-to-right (flipping minus strand so Ex1 is always on the left, matching Panel 2!)
+  const gxOf = pos => {
+    const cl = Math.max(gStart, Math.min(gEnd, pos));
+    return isMinus ? (10 + ((gEnd - cl) / gSpan) * 520) : (10 + ((cl - gStart) / gSpan) * 520);
+  };
+  const stLbl = isMinus ? '5\' → 3\' · minus strand' : '5\' → 3\' · plus strand';
   let lastExLblEnd = -99;
-  const exSvg = exMeta.map(ex => {
-    const x1 = gxOf(ex.s);
-    const x2 = Math.max(x1 + 3, gxOf(ex.e));
+  const exSvg = txOrderExons.map(ex => {
+    const xa = gxOf(ex.s), xb = gxOf(ex.e);
+    const x1 = Math.min(xa, xb);
+    const x2 = Math.max(x1 + 3, Math.max(xa, xb));
     const w = Math.min(530 - x1, x2 - x1);
     const lbl = `Ex${ex.txIdx}`;
     const lw = lbl.length * 4.8 + 4;
     const lx = Math.max(10, Math.min(530 - lw, x1 + w / 2 - lw / 2));
-    const showLbl = exMeta.length <= 16 && lx >= lastExLblEnd + 4;
+    const showLbl = txOrderExons.length <= 16 && lx >= lastExLblEnd + 4;
     if (showLbl) lastExLblEnd = lx + lw;
-    return `<g><title>Exon ${ex.txIdx}/${exMeta.length} · ${esc(r.chrom)}:${ex.s.toLocaleString()}-${ex.e.toLocaleString()} (${ex.bp.toLocaleString()} bp)</title>
+    return `<g><title>Exon ${ex.txIdx}/${txOrderExons.length} (5'→3')||GRCh38: ${esc(r.chrom)}:${ex.s.toLocaleString()}–${ex.e.toLocaleString()} (${r.strand || '+'})||Length: ${ex.bp.toLocaleString()} bp</title>
       <rect x="${x1.toFixed(1)}" y="24" width="${w.toFixed(1)}" height="12" rx="1" fill="#1e3a5f"/>
       ${showLbl ? `<text x="${(lx + lw / 2).toFixed(1)}" y="21.5" text-anchor="middle" font-size="7.2" font-weight="600" fill="#1e3a5f">${lbl}</text>` : ''}
     </g>`;
   }).join('');
 
-  // Individual genomic TE bars (exon-overlapping TEs highlighted + labeled first on collisions)
+  // Subtle 5' -> 3' directional chevrons along the intron line
+  let intronArrows = '';
+  for (let ax = 48; ax < 505; ax += 54) {
+    intronArrows += `<polyline points="${(ax - 3).toFixed(1)},27.5 ${ax.toFixed(1)},30 ${(ax - 3).toFixed(1)},32.5" fill="none" stroke="#94a3b8" stroke-width="1"/>`;
+  }
+
+  // Individual genomic TE bars aligned 5' -> 3' (exon-overlapping TEs highlighted + labeled first on collisions)
   const genTeRects = teList.map((t, ti) => {
-    const x1 = gxOf(t.start);
-    const x2 = Math.max(x1 + 1.6, gxOf(t.end));
+    const xa = gxOf(t.start), xb = gxOf(t.end);
+    const x1 = Math.min(xa, xb);
+    const x2 = Math.max(x1 + 1.6, Math.max(xa, xb));
     const w = Math.min(530 - x1, x2 - x1);
     const col = TE_BUCKET_STYLE[t.bucket]?.color || '#52606d';
     const isEx = exTeSet.has(ti);
@@ -5656,14 +5676,19 @@ async function loadRnaTeArchitecture(r) {
     : '';
 
   const splicedPctTe = splicedTotalBp ? ((splicedTeBp / splicedTotalBp) * 100).toFixed(0) : 0;
+  const fiveCoord = (isMinus ? gEnd : gStart).toLocaleString();
+  const threeCoord = (isMinus ? gStart : gEnd).toLocaleString();
   target.innerHTML = `<svg viewBox="0 0 540 132" width="100%" style="display:block;">
     <text x="10" y="12" font-size="9.2" font-weight="600" fill="#4d4d4d">Genomic span · ${(gSpan / 1000).toFixed(1)} kb · ${exMeta.length} exon${exMeta.length === 1 ? '' : 's'} (${stLbl}) · ${teList.length} TEs · ${(genInterBp / 1000).toFixed(1)} kb non-TE</text>
     <line x1="10" y1="30" x2="530" y2="30" stroke="#94a3b8" stroke-width="1.4"/>
+    ${intronArrows}
     ${exSvg}
     <rect x="10" y="43" width="520" height="10" rx="0.5" fill="#edf0f4" stroke="#d6dce4" stroke-width="0.7"/>
     ${genBarsSvg || `<text x="270" y="51" text-anchor="middle" font-size="7.5" fill="#6b6b6b">No RepeatMasker TEs in genomic span</text>`}
-    <line x1="10" y1="70" x2="530" y2="70" stroke="#e5e9ef" stroke-width="0.9"/>
-    <text x="10" y="83" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced RNA · ${splicedTotalBp.toLocaleString()} bp (5'&rarr;3') · ${splicedPctTe}% TE · ${splicedNonTeBp.toLocaleString()} bp non-TE</text>
+    <text x="10" y="68.5" font-size="6.6" font-family="Menlo,Consolas,monospace" fill="#94a3b8">5' ${esc(r.chrom)}:${fiveCoord}</text>
+    <text x="530" y="68.5" text-anchor="end" font-size="6.6" font-family="Menlo,Consolas,monospace" fill="#94a3b8">3' ${esc(r.chrom)}:${threeCoord}</text>
+    <line x1="10" y1="73" x2="530" y2="73" stroke="#e5e9ef" stroke-width="0.9"/>
+    <text x="10" y="85" font-size="9.2" font-weight="600" fill="#4d4d4d">Spliced RNA · ${splicedTotalBp.toLocaleString()} bp (5'&rarr;3') · ${splicedPctTe}% TE · ${splicedNonTeBp.toLocaleString()} bp non-TE</text>
     ${splicedExSvg}
     <rect x="10" y="100" width="520" height="15" rx="1" fill="#edf0f4" stroke="#cbd5e1" stroke-width="0.8"/>
     ${splicedTeSvg || `<text x="270" y="110.5" text-anchor="middle" font-size="8" fill="#6b6b6b">0% exonic RepeatMasker TE overlap (100% unique sequence)</text>`}
