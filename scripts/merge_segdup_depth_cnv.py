@@ -51,7 +51,8 @@ if samples:
     per_locus = collections.defaultdict(list)
     for d in samples:
         samp = d["sample"]
-        pop = d.get("pop") or pop_fallback.get(samp, "")
+        raw_pop = (d.get("pop") or "").strip()
+        pop = pop_fallback.get(samp, "") if raw_pop in ("", "OTHER", "NA") else raw_pop
         ref = float(d["ref_cov"])
         for lid, vals in d.get("loci", {}).items():
             pri, all_d, fl_d, mq = vals
@@ -79,7 +80,7 @@ if samples:
             "flank_med": round(statistics.median(fls), 1),
             "mq20_med": round(statistics.median(mqs), 2),
             # [sample, pop, pri_depth, all_depth, baseline, est_cn, mq20_frac]
-            "ex": [[r[0], r[1], r[2], r[3], r[4], r[5], r[8]] for r in rows_sorted[:12]],
+            "ex": [[r[0], r[1], r[2], r[3], r[4], r[5], r[8]] for r in rows_sorted[:16]],
         }
         n_added += 1
     meta["n_hprc_hifi_samples"] = len(samples)

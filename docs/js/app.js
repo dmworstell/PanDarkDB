@@ -1724,7 +1724,7 @@ async function init() {
       fetchJsonMaybeGz('data/fiberseq_fire.json.gz?t=20261216c').catch(() => ({ _meta: {}, loci: {} })),
       fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?t=20261215').catch(() => null),
       fetchJsonMaybeGz('data/hml2_depth_cnv.json?t=20261216c').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?t=20261216c').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?t=20261216e').catch(() => ({ _meta: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -5812,7 +5812,8 @@ function renderDepthCnvSection(r) {
   if (sdRec) {
     if (hit) parts.push(`<div style="border-top:1px solid #e2e8f0;margin:8px 0;"></div>`);
     const sdParts = [];
-    // 1. Direct HPRC Winnowmap PacBio HiFi read depth
+    // 1. Direct HPRC Winnowmap PacBio HiFi read depth (summary)
+    let hifiTableHtml = '';
     if (sdRec.hifi && sdRec.hifi.n > 0) {
       const hf = sdRec.hifi;
       const mqPct = hf.mq20_med != null ? `${Math.round(hf.mq20_med * 100)}%` : '—';
@@ -5822,8 +5823,9 @@ function renderDepthCnvSection(r) {
         <dt>HPRC PacBio HiFi depth</dt><dd class="mono"><strong>median CN ${hf.cn_med.toFixed(2)}</strong> (range ${hf.cn_min.toFixed(2)}–${hf.cn_max.toFixed(2)}; n=${hf.n} Winnowmap GRCh38 HiFi genomes)<span class="sub">Diploid-scaled 2&times; (primary body depth / 21-window autosomal baseline). Primary body ${hf.pri_med.toFixed(1)}&times; vs. immediate flank ${hf.flank_med.toFixed(1)}&times; · all-alignment median CN ${hf.all_med.toFixed(2)} · median MAPQ&ge;20 fraction ${mqPct}.${empNote}</span></dd>
       </dl>`);
       if (Array.isArray(hf.ex) && hf.ex.length) {
-        sdParts.push(`<details style="margin-bottom:8px;"${!hit ? ' open' : ''}>
-          <summary style="cursor:pointer;font-size:11.6px;font-weight:600;color:#1e3a5f;margin-bottom:4px;">Per-sample HPRC PacBio HiFi depth (${hf.ex.length} of ${hf.n} samples shown)</summary>
+        const tblLbl = hf.ex.length === hf.n ? `${hf.n} samples` : `${hf.ex.length} of ${hf.n} samples shown`;
+        hifiTableHtml = `<details style="margin-top:6px;">
+          <summary style="cursor:pointer;font-size:11.6px;font-weight:600;color:#1e3a5f;margin-bottom:4px;">Per-sample HPRC PacBio HiFi depth (${tblLbl}, sorted by divergence from 2.0&times;)</summary>
           <div class="table-surface"><table>
             <thead><tr><th>Sample</th><th>Pop</th><th>Primary depth</th><th>All-aln depth</th><th>Baseline</th><th>Est. CN</th><th>MAPQ&ge;20</th></tr></thead>
             <tbody>${hf.ex.map(([samp, pop, pri, allD, base, cn, mq]) => `<tr>
@@ -5833,7 +5835,7 @@ function renderDepthCnvSection(r) {
               <td class="mono">${Math.round(mq * 100)}%</td>
             </tr>`).join('')}</tbody>
           </table></div>
-        </details>`);
+        </details>`;
       }
     }
     // 2. 1000 Genomes (n=3,202, ~34.5x Illumina WGS) GATK-SV RD_CN
@@ -5866,6 +5868,7 @@ function renderDepthCnvSection(r) {
     } else {
       sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;"><strong>HGSVC3 PacBio HiFiCNV (n=${sdMeta.n_hificnv_samples || 39} genomes):</strong> 0/${sdMeta.n_hificnv_samples || 39} genomes carry a gain/loss call here (reference diploid ploidy).</div>`);
     }
+    if (hifiTableHtml) sdParts.push(hifiTableHtml);
     parts.push(sdParts.join(''));
   }
 
