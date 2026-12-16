@@ -6,3 +6,4 @@ logs/
 results/
 scripts/.cache_non_hml2/
 scripts/.cache_fiberseq/
+scripts/.cache_cnv/
