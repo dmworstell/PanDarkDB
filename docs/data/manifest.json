@@ -154,8 +154,8 @@
       "record_unit": "haplotype-level diversity summary",
       "count": 2308,
       "source_and_release": "HPRC Rel. 2-3 haplotype matrices for conditional stratification",
-      "bytes": 92397,
-      "sha256": "87f7c00c58020772ebbd1aac70f894e9d5ca7754ade6027d3fdc8417917259b8"
+      "bytes": 92374,
+      "sha256": "e01dc827e0d100f39e266100faea25f0096d898607e8fa1a27cc16b936722fa5"
     },
     "hml2_322.json": {
       "record_unit": "HML-2 catalog record",

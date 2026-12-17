@@ -207,6 +207,38 @@ console.log(JSON.stringify(out));
             self.assertIn(tok, rendered["k102_row"])
         self.assertTrue(rendered["l1_is_rest"])
         self.assertIn("ORF restoration call (377-donor survey)", rendered["l1_label"])
+        # Compact sequencing-depth summary layout + collapsed per-sample details
+        self.assertIn('class="kv depth-kv"', js_txt)
+        self.assertIn('<details class="depth-details">', js_txt)
+        self.assertIn("Show CN distributions &amp; per-sample tables", js_txt)
+
+    def test_hml2_msa_stop_coords_and_type1_canon(self):
+        hd = load_json("hap_diversity.json.gz")
+        hml2_div = hd["hml2"]
+        d5 = hml2_div["HML-2_5q33.3"]["dis"]
+        self.assertEqual((d5["gag"]["stop_lbl"], d5["gag"]["fs_aa"], d5["gag"]["canon"]), ("W427*", 603, 666))
+        self.assertEqual((d5["pol"]["stop_lbl"], d5["pol"]["stop_aa"], d5["pol"]["canon"]), ("W831*", 831, 874))
+        self.assertEqual((d5["env"]["stop_lbl"], d5["env"]["stop_aa"], d5["env"]["canon"]), ("Q137*", 137, 581))
+        d1 = hml2_div["HML-2_1q22"]["dis"]
+        self.assertEqual((d1["gag"]["stop_lbl"], d1["pro"]["stop_lbl"], d1["pol"]["stop_lbl"]), ("R179*", "R9*", "R178*"))
+        self.assertEqual((d1["pol"]["canon"], d1["env"]["canon"]), (874, 581))
+        self.assertEqual(hml2_div["HML-2_Xq28a"]["dis"]["env"]["stop_lbl"], "W132*")
+        # Every HML-2 domain whose primary disruption is stop >= 5% must carry stop_aa,
+        # except the single provirus HML-2_19p12d pro (stop=1; absent from its solo-LTR carrier MSA).
+        unloc = []
+        for loc, entry in hml2_div.items():
+            if not isinstance(entry, dict):
+                continue
+            for g, d in (entry.get("dis") or {}).items():
+                tot = sum(d.get(k, 0) or 0 for k in ("ok", "stop", "fs", "del", "abs", "start", "ins", "miss"))
+                if tot == 0 or (d.get("abs") or 0) / tot >= 0.5 or (d.get("del") or 0) / tot >= 0.5:
+                    continue
+                if round((tot - (d.get("ok") or 0)) / tot * 100) < 5:
+                    continue
+                if (d.get("stop") or 0) > (d.get("fs") or 0) and (d.get("stop") or 0) > (d.get("del") or 0):
+                    if not d.get("stop_aa"):
+                        unloc.append((loc, g, d.get("stop")))
+        self.assertEqual(unloc, [("HML-2_19p12d", "pro", 1)], f"Unexpected unlocalized HML-2 stops: {unloc}")
 
     def test_local_api_health(self):
         sys.path.insert(0, os.path.join(ROOT, "api"))

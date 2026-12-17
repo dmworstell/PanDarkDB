@@ -5823,7 +5823,7 @@ function renderHml2MinimapStrip(x) {
     : `<div class="note-line" style="font-size:11px;margin-top:3px;color:#065f46;"><strong>Full-length alignment:</strong> No deletions or truncations &ge;60 bp vs. canonical K108a.</div>`;
 
   return `<div style="margin-top:7px;padding-top:6px;border-top:1px solid #e5e9ef;">
-    <div class="note-line" style="font-size:11px;margin-bottom:2px;"><strong>Exact K108a (9,472 bp) structural alignment</strong> (${esc(srcNote)}): <strong>${retainedBp.toLocaleString()} bp retained (${retPct}%)</strong>${dels.length ? ` &middot; ${dels.length} gap${dels.length === 1 ? '' : 's'} &ge;60 bp` : ''} &middot; <span style="color:#334155;">&#9632;</span> LTR <span style="color:#0b57a4;">&#9632;</span> internal <span style="color:#b91c1c;">&#9634;</span> deleted</div>
+    <div class="note-line" style="font-size:11px;margin-bottom:2px;"><strong>Exact K108a (9,472 bp) structural alignment</strong> (${esc(srcNote)}): <strong>${retainedBp.toLocaleString()} bp retained (${retPct}%)</strong>${dels.length ? ` &middot; ${dels.length} gap${dels.length === 1 ? '' : 's'} &ge;60 bp` : ''} &middot; &ge;60 bp gaps only (point stops/FS shown above) &middot; <span style="color:#334155;">&#9632;</span> LTR <span style="color:#0b57a4;">&#9632;</span> internal <span style="color:#b91c1c;">&#9634;</span> deleted</div>
     <svg viewBox="0 0 540 50" width="100%" style="display:block;">
       ${markSvg}
       <line x1="2" y1="28" x2="538" y2="28" stroke="#e2e8f0" stroke-width="1"/>
@@ -5856,7 +5856,8 @@ function getHml2DepthCnv(x) {
 
 function renderDepthCnvSection(r) {
   const x = r.raw || {};
-  const parts = [];
+  const summaryRows = [];
+  const detailBlocks = [];
 
   // A. Curated HML-2 read-depth CNV + Bayesian multi-copy QC (40 HML-2 loci)
   const hit = r.kind === 'hml2' ? getHml2DepthCnv(x) : null;
@@ -5866,42 +5867,54 @@ function renderDepthCnvSection(r) {
       const clsStr = d.classes
         ? Object.entries(d.classes).map(([k, v]) => `${k}: ${v}`).join(', ')
         : '';
-      parts.push(`<dl class="kv" style="margin-bottom:8px;">
-        <dt>HML-2 samples / regions</dt><dd class="mono">${d.n_samp} sample${d.n_samp === 1 ? '' : 's'} (${d.n_rows} assembly region${d.n_rows === 1 ? '' : 's'})${clsStr ? ` · ${esc(clsStr)}` : ''}</dd>
-        <dt>Depth-est. CN (2&times; body/flank)</dt><dd class="mono"><strong>median ${d.hc_med.toFixed(2)}</strong> (range ${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)})<span class="sub">Diploid-scaled read-depth ratio (~2.0 = 1 copy/haplotype, ~1.0 = haploid/hemizygous).</span></dd>
-        ${d.body_med != null && d.flank_med != null ? `<dt>Median read depth</dt><dd class="mono">body ${d.body_med.toFixed(1)}&times; vs. flank ${d.flank_med.toFixed(1)}&times;${d.het_med != null ? ` · median NucFreq het ${d.het_med}%` : ''}</dd>` : ''}
-      </dl>`);
+      const tip = [
+        'Curated HML-2 read-depth CNV validation',
+        `Diploid-scaled 2× (body/flank): median ${d.hc_med.toFixed(2)}, range ${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)}`,
+        d.body_med != null && d.flank_med != null ? `Median depth: body ${d.body_med.toFixed(1)}× vs. flank ${d.flank_med.toFixed(1)}×${d.het_med != null ? ` · NucFreq het ${d.het_med}%` : ''}` : '',
+        clsStr ? `Classes: ${clsStr}` : '',
+        '~2.0 = 1 copy/haplotype (diploid); ~1.0 = haploid/hemizygous',
+      ].filter(Boolean).join('||');
+      summaryRows.push(`<dt>HML-2 read depth</dt><dd class="mono" data-tip="${esc(tip)}"><strong>median CN ${d.hc_med.toFixed(2)}</strong> <span class="depth-meta">(${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)}; ${d.n_samp} sample${d.n_samp === 1 ? '' : 's'}, ${d.n_rows} region${d.n_rows === 1 ? '' : 's'})</span></dd>`);
     }
     if (d.c44) {
       const c = d.c44;
       const pctFmt = v => v != null ? `${Math.round(v * 100)}%` : '—';
-      parts.push(`<div class="note-line" style="font-size:11.6px;margin-bottom:8px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:3px;">
-        <strong>Bayesian multi-copy QC</strong> (${c.n} evaluated candidate${c.n === 1 ? '' : 's'}):
-        <span class="mono" style="margin-left:4px;${c.p_cnv >= 0.5 ? 'color:#065f46;font-weight:700;' : ''}">P(true CNV) ${pctFmt(c.p_cnv)}</span> &middot;
-        <span class="mono" style="${c.p_sd >= 0.5 ? 'color:#92400e;font-weight:700;' : ''}">P(segdup) ${pctFmt(c.p_sd)}</span> &middot;
-        <span class="mono" style="${c.p_arr >= 0.5 ? 'color:#0b57a4;font-weight:700;' : ''}">P(array) ${pctFmt(c.p_arr)}</span> &middot;
-        <span class="mono" style="${c.p_err >= 0.5 ? 'color:#991b1b;font-weight:700;' : ''}">P(assembly error) ${pctFmt(c.p_err)}</span>
-      </div>`);
+      const tip = [
+        `Bayesian multi-copy QC (${c.n} evaluated candidate${c.n === 1 ? '' : 's'})`,
+        `P(true CNV): ${pctFmt(c.p_cnv)} · P(segdup): ${pctFmt(c.p_sd)} · P(array): ${pctFmt(c.p_arr)} · P(assembly error): ${pctFmt(c.p_err)}`,
+      ].join('||');
+      summaryRows.push(`<dt>Multi-copy QC</dt><dd class="mono" data-tip="${esc(tip)}">P(CNV) ${pctFmt(c.p_cnv)} &middot; P(segdup) ${pctFmt(c.p_sd)} &middot; P(array) ${pctFmt(c.p_arr)} &middot; P(err) ${pctFmt(c.p_err)} <span class="depth-meta">(n=${c.n})</span></dd>`);
     }
     if (Array.isArray(d.hap_dist) && d.hap_dist.length) {
       const hd = d.hap_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
-      parts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:3px;"><strong>Haplotype internal-unit CN distribution:</strong> ${hd}</div>`);
+      const hdTip = `Haplotype internal-unit CN: ${d.hap_dist.map(([cn, n]) => `${cn}× (${n})`).join(', ')}`;
+      const pdTip = Array.isArray(d.per_dist) && d.per_dist.length
+        ? `Person total internal-unit CN: ${d.per_dist.map(([cn, n]) => `${cn}× (${n})`).join(', ')}`
+        : '';
+      const totHaps = d.hap_dist.reduce((acc, [, n]) => acc + Number(n || 0), 0);
+      const cnNums = d.hap_dist.map(([cn]) => Number(cn)).filter(Number.isFinite);
+      const minCn = cnNums.length ? Math.min(...cnNums) : 0;
+      const maxCn = cnNums.length ? Math.max(...cnNums) : 0;
+      const rangeStr = cnNums.length ? (minCn === maxCn ? `${minCn}&times;/hap` : `${minCn}–${maxCn}&times;/hap`) : `${d.hap_dist.length} states`;
+      const tip = [hdTip, pdTip].filter(Boolean).join('||');
+      summaryRows.push(`<dt>Internal-unit CN</dt><dd class="mono" data-tip="${esc(tip)}">${rangeStr} <span class="depth-meta">(${totHaps} haps; hover or expand for counts)</span></dd>`);
+      detailBlocks.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:3px;"><strong>Haplotype internal-unit CN:</strong> ${hd}</div>`);
     }
     if (Array.isArray(d.per_dist) && d.per_dist.length) {
       const pd = d.per_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
-      parts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:8px;"><strong>Person total internal-unit CN distribution:</strong> ${pd}</div>`);
+      detailBlocks.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:8px;"><strong>Person total internal-unit CN:</strong> ${pd}</div>`);
     }
     if (Array.isArray(d.ex) && d.ex.length) {
       const capNote = d.n_rows > d.ex.length ? `Top ${d.ex.length} of ${d.n_rows} measured regions sorted by depth-estimated CN` : `${d.ex.length} measured region${d.ex.length === 1 ? '' : 's'}`;
-      parts.push(`<div class="table-surface"><table>
-        <thead><tr><th>Sample</th><th>Region</th><th>Body depth</th><th>Flank depth</th><th>Est. CN</th><th>Class</th></tr></thead>
+      detailBlocks.push(`<div class="note-line" style="font-size:11.2px;font-weight:600;color:var(--ink);margin:6px 0 3px;">Curated HML-2 per-region depth (${esc(capNote)})</div>
+      <div class="table-surface"><table>
+        <thead><tr><th>Sample</th><th>Region</th><th>Body</th><th>Flank</th><th>Est. CN</th><th>Class</th></tr></thead>
         <tbody>${d.ex.map(([samp, reg, body, flank, hc, cls]) => `<tr>
           <td class="mono">${esc(samp)}</td><td class="mono">${esc(reg)}</td>
           <td class="mono">${body.toFixed(1)}&times;</td><td class="mono">${flank.toFixed(1)}&times;</td>
           <td class="mono"><strong>${hc.toFixed(2)}</strong></td><td>${esc(cls || '—')}</td>
         </tr>`).join('')}</tbody>
-      </table></div>
-      <p class="note-line" style="font-size:10.8px;margin-top:4px;margin-bottom:8px;">${esc(capNote)}. Source: curated HML-2 read-depth CNV validation (40 HML-2 loci).</p>`);
+      </table></div>`);
     }
   }
 
@@ -5909,70 +5922,84 @@ function renderDepthCnvSection(r) {
   const sdRec = DB.segdupDepthCnv?.loci?.[x.id];
   const sdMeta = DB.segdupDepthCnv?._meta || {};
   if (sdRec) {
-    if (hit) parts.push(`<div style="border-top:1px solid #e2e8f0;margin:8px 0;"></div>`);
-    const sdParts = [];
-    // 1. Direct HPRC Winnowmap PacBio HiFi read depth (summary)
-    let hifiTableHtml = '';
     if (sdRec.hifi && sdRec.hifi.n > 0) {
       const hf = sdRec.hifi;
       const mqPct = hf.mq20_med != null ? `${Math.round(hf.mq20_med * 100)}%` : '—';
       const isEmpBp = (x.et === 'empty_site' || x.rs === 'empty_site' || x.rs === 'ABSENT') && ((x.e || x.s) - x.s) <= 10;
-      const empNote = isEmpBp ? ' Measured across the 200 bp GRCh38 empty-site breakpoint (reflects the GRCh38 haplotype copy count; heterozygous carriers read ~1.0 because the inserted allele splits across the breakpoint).' : '';
-      sdParts.push(`<dl class="kv" style="margin-bottom:6px;">
-        <dt>HPRC PacBio HiFi depth</dt><dd class="mono"><strong>median CN ${hf.cn_med.toFixed(2)}</strong> (range ${hf.cn_min.toFixed(2)}–${hf.cn_max.toFixed(2)}; n=${hf.n} Winnowmap GRCh38 HiFi genomes)<span class="sub">Diploid-scaled 2&times; (primary body depth / 21-window autosomal baseline). Primary body ${hf.pri_med.toFixed(1)}&times; vs. immediate flank ${hf.flank_med.toFixed(1)}&times; · all-alignment median CN ${hf.all_med.toFixed(2)} · median MAPQ&ge;20 fraction ${mqPct}.${empNote}</span></dd>
-      </dl>`);
+      const tip = [
+        `HPRC Winnowmap GRCh38 PacBio HiFi depth (n=${hf.n})`,
+        `2× (primary body / 21-window autosomal baseline): median ${hf.cn_med.toFixed(2)}, range ${hf.cn_min.toFixed(2)}–${hf.cn_max.toFixed(2)}`,
+        `Primary body ${hf.pri_med.toFixed(1)}× vs. flank ${hf.flank_med.toFixed(1)}× · all-aln median CN ${hf.all_med.toFixed(2)} · MAPQ≥20 ${mqPct}`,
+        isEmpBp ? 'Measured across 200 bp GRCh38 empty-site breakpoint (~1.0 in het carriers)' : '',
+      ].filter(Boolean).join('||');
+      summaryRows.push(`<dt>HPRC HiFi depth</dt><dd class="mono" data-tip="${esc(tip)}"><strong>median CN ${hf.cn_med.toFixed(2)}</strong> <span class="depth-meta">(${hf.cn_min.toFixed(2)}–${hf.cn_max.toFixed(2)}; n=${hf.n}; MAPQ&ge;20 ${mqPct})</span></dd>`);
       if (Array.isArray(hf.ex) && hf.ex.length) {
-        const tblLbl = hf.ex.length === hf.n ? `${hf.n} samples` : `${hf.ex.length} of ${hf.n} samples shown`;
-        hifiTableHtml = `<details style="margin-top:6px;">
-          <summary style="cursor:pointer;font-size:11.6px;font-weight:600;color:#1e3a5f;margin-bottom:4px;">Per-sample HPRC PacBio HiFi depth (${tblLbl}, sorted by divergence from 2.0&times;)</summary>
+        const tblLbl = hf.ex.length === hf.n ? `${hf.n} samples` : `${hf.ex.length} of ${hf.n} samples`;
+        detailBlocks.push(`<div class="note-line" style="font-size:11.2px;font-weight:600;color:var(--ink);margin:10px 0 3px;">Per-sample HPRC PacBio HiFi depth (${tblLbl}, sorted by divergence from 2.0&times;)</div>
           <div class="table-surface"><table>
-            <thead><tr><th>Sample</th><th>Pop</th><th>Primary depth</th><th>All-aln depth</th><th>Baseline</th><th>Est. CN</th><th>MAPQ&ge;20</th></tr></thead>
+            <thead><tr><th>Sample</th><th>Pop</th><th>Primary</th><th>All-aln</th><th>Base</th><th>Est. CN</th><th>MAPQ&ge;20</th></tr></thead>
             <tbody>${hf.ex.map(([samp, pop, pri, allD, base, cn, mq]) => `<tr>
               <td class="mono">${esc(samp)}</td><td>${esc(pop || '—')}</td>
               <td class="mono">${pri.toFixed(1)}&times;</td><td class="mono">${allD.toFixed(1)}&times;</td>
               <td class="mono">${base.toFixed(1)}&times;</td><td class="mono"><strong>${cn.toFixed(2)}</strong></td>
               <td class="mono">${Math.round(mq * 100)}%</td>
             </tr>`).join('')}</tbody>
-          </table></div>
-        </details>`;
+          </table></div>`);
       }
     }
-    // 2. 1000 Genomes (n=3,202, ~34.5x Illumina WGS) GATK-SV RD_CN
     if (sdRec.kgp) {
       const k = sdRec.kgp;
-      const distStr = (k.dist || []).map(([cn, cnt]) => `<span class="mono">${esc(cn)}&times; (${Number(cnt).toLocaleString()})</span>`).join(', ');
-      const popStr = k.pops && Object.keys(k.pops).length
-        ? Object.entries(k.pops).map(([sp, val]) => `<span class="mono">${esc(sp)} ${Number(val).toFixed(2)}&times;</span>`).join(' &middot; ')
+      const distTxt = (k.dist || []).map(([cn, cnt]) => `${cn}× (${Number(cnt).toLocaleString()})`).join(', ');
+      const popTxt = k.pops && Object.keys(k.pops).length
+        ? Object.entries(k.pops).map(([sp, val]) => `${sp} ${Number(val).toFixed(2)}×`).join(' · ')
         : '';
       const spanKb = ((k.e - k.s) / 1000).toFixed(1);
-      sdParts.push(`<div class="note-line" style="font-size:11.5px;margin-bottom:5px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:3px;">
-        <strong>1000 Genomes (n=${Number(k.n).toLocaleString()}, 34.5&times; Illumina WGS, GATK-SV RD_CN):</strong>
-        <span class="mono"><strong>median ${k.med}&times;</strong>, mean ${Number(k.mean).toFixed(2)}&times; (range ${k.min}–${k.max}&times;)</span>
-        <div style="margin-top:3px;">Diploid CN counts: ${distStr}</div>
-        ${popStr ? `<div style="margin-top:2px;">Mean CN by superpopulation: ${popStr}</div>` : ''}
-        <div style="margin-top:2px;color:#64748b;font-size:10.8px;">Spanning call: <span class="mono">${esc(k.id)}</span> (${esc(k.svt)}, ${esc(x.c)}:${Number(k.s).toLocaleString()}–${Number(k.e).toLocaleString()}, ${spanKb} kb${k.n_calls > 1 ? `; ${k.n_calls} overlapping RD calls` : ''}).</div>
+      const tip = [
+        `1000 Genomes GATK-SV RD_CN (n=${Number(k.n).toLocaleString()}, 34.5× WGS)`,
+        `Median ${k.med}×, mean ${Number(k.mean).toFixed(2)}×, range ${k.min}–${k.max}×`,
+        popTxt ? `Superpop means: ${popTxt}` : '',
+        `Call: ${k.id} (${k.svt}, ${spanKb} kb${k.n_calls > 1 ? `; ${k.n_calls} overlapping` : ''})`,
+      ].filter(Boolean).join('||');
+      summaryRows.push(`<dt>1000G RD-CNV</dt><dd class="mono" data-tip="${esc(tip)}"><strong>median ${k.med}&times;</strong>, mean ${Number(k.mean).toFixed(2)}&times; <span class="depth-meta">(${k.min}–${k.max}&times;; n=${Number(k.n).toLocaleString()})</span></dd>`);
+      const distHtml = (k.dist || []).map(([cn, cnt]) => `<span class="mono">${esc(cn)}&times; (${Number(cnt).toLocaleString()})</span>`).join(', ');
+      const popHtml = k.pops && Object.keys(k.pops).length
+        ? Object.entries(k.pops).map(([sp, val]) => `<span class="mono">${esc(sp)} ${Number(val).toFixed(2)}&times;</span>`).join(' &middot; ')
+        : '';
+      detailBlocks.push(`<div class="note-line" style="font-size:11.3px;margin:8px 0 4px;">
+        <strong>1000 Genomes GATK-SV (n=${Number(k.n).toLocaleString()}):</strong> ${distHtml}
+        ${popHtml ? `<div style="margin-top:2px;">Mean CN by superpopulation: ${popHtml}</div>` : ''}
+        <div style="margin-top:2px;color:var(--faint);font-size:10.8px;">Spanning call: <span class="mono">${esc(k.id)}</span> (${esc(k.svt)}, ${esc(x.c)}:${Number(k.s).toLocaleString()}–${Number(k.e).toLocaleString()}, ${spanKb} kb${k.n_calls > 1 ? `; ${k.n_calls} overlapping` : ''}).</div>
       </div>`);
     } else {
-      sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;"><strong>1000 Genomes (n=${Number(sdMeta.n_kgp_samples || 3202).toLocaleString()}, 34.5&times; Illumina WGS):</strong> No variant GATK-SV read-depth CNV call overlaps this locus (consistent with invariant diploid copy number at GATK-SV resolution).</div>`);
+      const nKgp = Number(sdMeta.n_kgp_samples || 3202).toLocaleString();
+      summaryRows.push(`<dt>1000G RD-CNV</dt><dd data-tip="${esc(`No variant GATK-SV read-depth CNV call overlaps this locus across ${nKgp} genomes (34.5× Illumina WGS).`)}">No variant call <span class="depth-meta">(n=${nKgp})</span></dd>`);
     }
-    // 3. HGSVC3 PacBio HiFiCNV (n=39)
     if (sdRec.hificnv) {
       const hc = sdRec.hificnv;
-      const distStr = (hc.dist || []).map(([cn, cnt]) => `<span class="mono">${esc(cn)}&times; (${cnt})</span>`).join(', ');
-      const exStr = (hc.ex || []).slice(0, 10).map(([samp, cn, pass]) => `<span class="mono">${esc(samp)} ${cn}&times;${pass ? '' : '*'}</span>`).join(', ');
-      sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;">
-        <strong>HGSVC3 PacBio HiFiCNV (n=${hc.n} genomes):</strong> ${hc.n_var}/${hc.n} variant calls (range ${hc.min}–${hc.max}&times;) &middot; ${distStr}
-        ${exStr ? `<div style="color:#475569;font-size:10.9px;margin-top:2px;">Variant samples: ${exStr}${hc.ex.some(z => !z[2]) ? ' <span style="color:#64748b;">(* = TARGET_SIZE filter)</span>' : ''}</div>` : ''}
+      const distTxt = (hc.dist || []).map(([cn, cnt]) => `${cn}× (${cnt})`).join(', ');
+      const tip = [
+        `HGSVC3 PacBio HiFiCNV (n=${hc.n} genomes)`,
+        `${hc.n_var}/${hc.n} variant calls, range ${hc.min}–${hc.max}×`,
+        distTxt ? `Counts: ${distTxt}` : '',
+      ].filter(Boolean).join('||');
+      summaryRows.push(`<dt>HGSVC3 HiFiCNV</dt><dd class="mono" data-tip="${esc(tip)}"><strong>${hc.n_var}/${hc.n} variant</strong> <span class="depth-meta">(range ${hc.min}–${hc.max}&times;)</span></dd>`);
+      const distHtml = (hc.dist || []).map(([cn, cnt]) => `<span class="mono">${esc(cn)}&times; (${cnt})</span>`).join(', ');
+      const exHtml = (hc.ex || []).slice(0, 10).map(([samp, cn, pass]) => `<span class="mono">${esc(samp)} ${cn}&times;${pass ? '' : '*'}</span>`).join(', ');
+      detailBlocks.push(`<div class="note-line" style="font-size:11.3px;margin:6px 0 2px;">
+        <strong>HGSVC3 HiFiCNV (n=${hc.n}):</strong> ${distHtml}
+        ${exHtml ? `<div style="color:var(--muted);font-size:10.9px;margin-top:2px;">Variant samples: ${exHtml}${hc.ex.some(z => !z[2]) ? ' <span style="color:var(--faint);">(* = TARGET_SIZE filter)</span>' : ''}</div>` : ''}
       </div>`);
     } else {
-      sdParts.push(`<div class="note-line" style="font-size:11.4px;margin-bottom:4px;"><strong>HGSVC3 PacBio HiFiCNV (n=${sdMeta.n_hificnv_samples || 39} genomes):</strong> 0/${sdMeta.n_hificnv_samples || 39} genomes carry a gain/loss call here (reference diploid ploidy).</div>`);
+      const nHc = sdMeta.n_hificnv_samples || 39;
+      summaryRows.push(`<dt>HGSVC3 HiFiCNV</dt><dd data-tip="${esc(`0/${nHc} HGSVC3 PacBio HiFi genomes carry a gain/loss call here (reference diploid ploidy).`)}">0/${nHc} variant <span class="depth-meta">(diploid)</span></dd>`);
     }
-    if (hifiTableHtml) sdParts.push(hifiTableHtml);
-    parts.push(sdParts.join(''));
   }
 
-  if (!parts.length) return '';
-  return `<div class="sheet-sec"><h4>Sequencing-depth copy number &amp; segdup validation</h4>${parts.join('')}</div>`;
+  if (!summaryRows.length) return '';
+  const detailsHtml = detailBlocks.length
+    ? `<details class="depth-details"><summary>Show CN distributions &amp; per-sample tables</summary><div class="depth-details-body">${detailBlocks.join('')}</div></details>`
+    : '';
+  return `<div class="sheet-sec"><h4>Sequencing-depth copy number &amp; segdup validation</h4><dl class="kv depth-kv">${summaryRows.join('')}</dl>${detailsHtml}</div>`;
 }
 
 function renderHml2SchematicSvg(x, pt, linkedOrfs) {
@@ -5999,7 +6026,9 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   const isFrag = Boolean(x.frag || rt?.frag || (bp > 50 && bp < 5500 && !(x.cnv?.prv > 0)));
   const isArray = Boolean(x.et === 'tandem_array' || x.et === 'array_bucket' || (x.cnv && (x.cnv.max_cp >= 3 || x.cnv.mc >= 5)));
   const canZoomLtr = Boolean(!isEmptyRef && x.c && x.c.startsWith('chr') && x.s > 0 && (x.e - x.s) > 100);
-  const CANON_LEN = { gag: 666, pro: 334, pol: 956, env: 699, rec: 105, np9: 74 };
+  const CANON_LEN = pt === 'Type 1'
+    ? { gag: 666, pro: 334, pol: 874, env: 581, rec: 105, np9: 74 }
+    : { gag: 666, pro: 334, pol: 956, env: 699, rec: 105, np9: 74 };
   const K108_WIN = { gag: [1112, 3112], pro: [2938, 3918], pol: [3915, 6749], env: [6451, 8550], rec: [6700, 8450], np9: [6490, 8450] };
   const covFrac = (a, b) => {
     if (!Array.isArray(x.cov) || !x.cov.length || b <= a) return null;
@@ -6025,11 +6054,19 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
             return { mode: 'del_part', tag: `${d.pos || 'Del'} (${disPct}%)`, dels: d.dels || null, canon };
           }
           if ((d.fs || 0) >= (d.stop || 0) && (d.fs || 0) > 0) {
-            return { mode: 'break', tag: `${d.fs_aa ? 'FS@' + d.fs_aa : (d.pos || 'FS')} (${disPct}%)`, breakAa: d.fs_aa || null, canon };
+            const fsAa = d.fs_aa || (/^N-del\(/i.test(d.pos || '') ? 1 : null);
+            const shortLbl = d.fs_aa ? `FS@${d.fs_aa}` : (d.pos || 'FS');
+            const secStop = ((d.stop || 0) >= 0.04 * tot && d.stop_aa) ? { aa: d.stop_aa, lbl: `${d.stop_lbl || 'Stop@' + d.stop_aa} (${d.stop}/${tot})` } : null;
+            return { mode: 'break', kind: 'fs', shortLbl, tag: `${shortLbl} (${disPct}%)`, breakAa: fsAa, canon, countNote: `${d.fs} frameshift${d.stop ? `, ${d.stop} stop` : ''} of ${tot}`, sec: secStop };
           }
           if ((d.stop || 0) > 0) {
-            if (d.stop_aa) return { mode: 'break', tag: `${d.stop_lbl || 'Stop@' + d.stop_aa} (${disPct}%)`, breakAa: d.stop_aa, canon };
-            return { mode: 'unloc', tag: `Stop (${disPct}%)`, canon };
+            const secFs = ((d.fs || 0) >= 0.04 * tot && d.fs_aa) ? { aa: d.fs_aa, lbl: `FS@${d.fs_aa} (${d.fs}/${tot})` } : null;
+            const countNote = `${d.stop} premature stop${d.fs ? `, ${d.fs} frameshift` : ''} of ${tot}`;
+            if (d.stop_aa) {
+              const shortLbl = d.stop_lbl || `Stop@${d.stop_aa}`;
+              return { mode: 'break', kind: 'stop', shortLbl, tag: `${shortLbl} (${disPct}%)`, breakAa: d.stop_aa, canon, countNote, sec: secFs };
+            }
+            return { mode: 'unloc', kind: 'stop', tag: `Stop (${disPct}%)`, canon, countNote };
           }
           if ((d.ins || 0) > 0) return { mode: 'unloc', tag: `Ins (${disPct}%)`, canon };
           if ((d.start || 0) > 0) return { mode: 'break', tag: 'Start lost', breakAa: 1, canon };
@@ -6110,22 +6147,48 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
         <rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff7f7" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" font-weight="600" fill="#8b1a1a">${esc(lbl)} trunc.</text>`;
     }
 
-    // Exact localized frameshift or stop break right through the box at proportional AA coordinate!
+    // Exact localized frameshift or stop break right through the box at proportional AA coordinate
     if (st.mode === 'break' && st.breakAa != null) {
       const frac = Math.max(0.06, Math.min(0.94, st.breakAa / (st.canon || 600)));
       const bx = x0 + frac * w;
-      const lblX = Math.max(x0 + 22, Math.min(x0 + w - 22, bx));
+      const lblX = Math.max(x0 + 24, Math.min(x0 + w - 24, bx));
       const leftW = Math.max(2, bx - x0 - 1.5);
       const rightX = bx + 1.5;
       const rightW = Math.max(2, (x0 + w) - rightX);
-      const colL = fillOf(pVal);
-      const colR = pVal < 50 ? mutedFillOf(pVal) : colL;
-      return `<g><title>${esc(lbl)}: ${esc(st.tag)} (at AA ${st.breakAa} of ${st.canon} aa)</title>
-        <text x="${lblX.toFixed(1)}" y="18" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
-        <rect x="${x0}" y="25" width="${leftW.toFixed(1)}" height="25" rx="1" fill="${colL}"/>
-        <rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}"/>
-        <line x1="${bx.toFixed(1)}" y1="21" x2="${bx.toFixed(1)}" y2="53" stroke="#a61c1c" stroke-width="1.8"/>
-        <text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="600" fill="${txtOf(pVal)}">${esc(lbl)} ${pVal}%</text>
+      const isFixedBroken = pVal === 0;
+      const colL = isFixedBroken ? '#e6e6e6' : fillOf(pVal);
+      const colR = isFixedBroken ? '#fdf2f2' : (pVal < 50 ? mutedFillOf(pVal) : colL);
+      const rightRect = isFixedBroken
+        ? `<rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}" stroke="#c97a7a" stroke-width="0.9" stroke-dasharray="2.5,2"/><line x1="${(rightX + 2).toFixed(1)}" y1="37.5" x2="${(rightX + rightW - 2).toFixed(1)}" y2="37.5" stroke="#c97a7a" stroke-width="0.9" stroke-dasharray="2,2" opacity="0.5"/>`
+        : `<rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}"/>`;
+      const leftStroke = isFixedBroken ? ' stroke="#9aa5b4" stroke-width="0.6"' : '';
+      const stopCap = st.kind === 'stop'
+        ? `<polygon points="${bx.toFixed(1)},19.5 ${(bx + 2.6).toFixed(1)},22.2 ${bx.toFixed(1)},24.9 ${(bx - 2.6).toFixed(1)},22.2" fill="#a61c1c"/>`
+        : '';
+      const secTick = (st.sec && st.sec.aa)
+        ? (() => {
+            const sx = x0 + Math.max(0.06, Math.min(0.94, st.sec.aa / (st.canon || 600))) * w;
+            return Math.abs(sx - bx) > 5
+              ? `<line x1="${sx.toFixed(1)}" y1="24" x2="${sx.toFixed(1)}" y2="51" stroke="#a61c1c" stroke-width="1.1" stroke-dasharray="2,1.5" opacity="0.75"/>`
+              : '';
+          })()
+        : '';
+      const tipParts = [
+        `${lbl}: ${st.tag}`,
+        `AA ${st.breakAa} of ${st.canon} aa`,
+        st.countNote || '',
+        st.sec ? `Secondary: ${st.sec.lbl}` : '',
+        isFixedBroken ? 'Dashed region downstream of fixed break is not translated' : '',
+      ].filter(Boolean);
+      const txtHalo = isFixedBroken ? ' stroke="#ffffff" stroke-width="2.4" paint-order="stroke"' : '';
+      return `<g data-tip="${esc(tipParts.join('||'))}"><title>${esc(tipParts.join(' · '))}</title>
+        <text x="${lblX.toFixed(1)}" y="16.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
+        <rect x="${x0}" y="25" width="${leftW.toFixed(1)}" height="25" rx="1" fill="${colL}"${leftStroke}/>
+        ${rightRect}
+        ${secTick}
+        <line x1="${bx.toFixed(1)}" y1="21" x2="${bx.toFixed(1)}" y2="53" stroke="#a61c1c" stroke-width="2"/>
+        ${stopCap}
+        <text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="${isFixedBroken ? '700' : '600'}" fill="${isFixedBroken ? '#333333' : txtOf(pVal)}"${txtHalo}>${esc(lbl)} ${pVal}%</text>
       </g>`;
     }
 
@@ -6145,7 +6208,13 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   const ltr3Cov = covFrac(8505, 9472);
   const ltr5Del = (ltr5Cov !== null && ltr5Cov < 0.35) || (isFrag && bp > 0 && bp < 3500 && domainState('gag', pGag).mode === 'abs');
   const ltr3Del = (ltr3Cov !== null && ltr3Cov < 0.35);
-  const accLbl = accSt.mode === 'abs' ? `${accName} deleted` : (accSt.mode === 'unscored' ? `${accName} (${accSt.tag})` : `${accName} ${pAcc}% (spliced)`);
+  const accLbl = accSt.mode === 'abs'
+    ? `${accName} deleted`
+    : (accSt.mode === 'unscored'
+      ? `${accName} (${accSt.tag})`
+      : (pAcc === 0 && accSt.mode === 'break' && accSt.shortLbl
+        ? `${accName} 0% · ${accSt.shortLbl}`
+        : `${accName} ${pAcc}% (spliced)`));
   const accCol = (pAcc > 0 || accSt.mode === 'unscored') ? '#0b57a4' : '#767676';
   const headKind = isArray
     ? `${pt || 'HML-2'} tandem array (up to ${x.cnv?.max_cp || '2+'}x/hap)`

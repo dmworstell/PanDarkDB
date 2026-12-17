@@ -703,6 +703,16 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
 .kv { display: grid; grid-template-columns: 148px 1fr; gap: 6px 12px; font-size: 13px; margin: 0; }
 .kv dt { color: var(--muted); font-weight: 700; }
 .kv dd { margin: 0; color: var(--ink); word-break: break-word; }
+.depth-kv { font-size: 12.6px; gap: 4px 12px; }
+.depth-kv dd[data-tip] { cursor: help; }
+.depth-meta { color: var(--muted); font-weight: 400; font-size: 11.8px; }
+.depth-details { margin-top: 7px; }
+.depth-details > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; list-style: none; }
+.depth-details > summary::-webkit-details-marker { display: none; }
+.depth-details > summary::before { content: "▸"; font-size: 10px; transition: transform 0.12s ease; }
+.depth-details[open] > summary::before { transform: rotate(90deg); }
+.depth-details > summary:hover { color: var(--accent-hover); text-decoration: underline; }
+.depth-details-body { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 
 .ref-list { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .ref-list li { font-size: 13px; line-height: 1.4; }

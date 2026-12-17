@@ -22,6 +22,7 @@ FIG4_BURDEN = Path("/Users/Daniel/Documents/HML-2 manuscript work/project/manusc
 SAMPLE_FRAME = Path("/Users/Daniel/Documents/HML-2 manuscript work/project/runtime_deploys/dating_101_grouped_compact_panel_overlay_e8da94cd21b0ee39/inputs/sampling_frame/human_sample_frame.tsv")
 
 CANON_HML2_AA = {"gag": 666, "pro": 334, "pol": 956, "env": 699, "rec": 105, "np9": 74}
+CANON_HML2_AA_T1 = {"gag": 666, "pro": 334, "pol": 874, "env": 581, "rec": 105, "np9": 74}
 
 # ---------------------------------------------------------------------
 # STEP 1: Clean bleed-through & cross-clade artifacts in te_orfs & te_loci
@@ -304,7 +305,7 @@ KCON_ORF_SPANS_T2 = {
     "pro": [(2913, 3918)],
     "pol": [(3878, 6749)],
     "env": [(6450, 8550)],
-    "rec": [(6450, 6711), (8410, 8466)],
+    "rec": [(6450, 6711), (8410, 8467)],
     "np9": [(6450, 6494), (8410, 8591)],
 }
 KCON_ORF_SPANS_T1 = {
@@ -348,8 +349,13 @@ for loc, pt_val in hml2_pt_by_loc.items():
     recs = _read_kcon_msa(mp)
     if len(recs) < 2 or len(recs[0][1]) < 9400:
         continue
-    ref_seq = recs[0][1]
-    haps = [seq for hdr, seq in recs[1:] if "KCON" not in hdr.upper()]
+    ref_raw = recs[0][1]
+    keep = [i for i, ch in enumerate(ref_raw) if ch != "-"]
+    if len(keep) < 9400:
+        continue
+    ref_seq = "".join(ref_raw[i] for i in keep)
+    raw_haps = [seq for hdr, seq in recs[1:] if "KCON" not in hdr.upper()]
+    haps = ["".join(seq[i] for i in keep) for seq in raw_haps]
     span_tbl = KCON_ORF_SPANS_T1 if pt_val == "Type 1" else KCON_ORF_SPANS_T2
     for g in need_g:
         spans = span_tbl[g]
@@ -359,13 +365,27 @@ for loc, pt_val in hml2_pt_by_loc.items():
         stops = Counter()
         for seq in haps:
             dna = "".join(seq[a:b] for a, b in spans)
-            for k in range(0, max(0, canon_n - 5)):
+            for k in range(canon_n):
+                if ref_aa[k] in ("*", "X"):
+                    continue
                 c = dna[3*k:3*k+3]
-                if len(c) == 3 and CODON_TBL.get(c) == "*" and ref_aa[k] not in ("*", "X"):
+                if len(c) == 3 and CODON_TBL.get(c) == "*":
                     stops[(k + 1, f"{ref_aa[k]}{k+1}*")] += 1
                     break
         if stops:
             hml2_msa_stops[loc][g] = stops.most_common(1)[0][0]
+        else:
+            # Fallback for insertion-induced frameshift stops (e.g. rec exon-1 insertions)
+            raw_stops = Counter()
+            for rseq in raw_haps:
+                sdna = "".join(rseq[keep[a]:keep[b - 1] + 1] for a, b in spans if b > a).replace("-", "")
+                for k in range(len(sdna) // 3):
+                    if CODON_TBL.get(sdna[3*k:3*k+3]) == "*":
+                        if k + 1 < (CANON_HML2_AA_T1 if pt_val == "Type 1" else CANON_HML2_AA)[g]:
+                            raw_stops[(k + 1, f"Stop@{k+1} (ins)")] += 1
+                        break
+            if raw_stops:
+                hml2_msa_stops[loc][g] = raw_stops.most_common(1)[0][0]
 
 print(f"Exact MSA Nonsense stop codons resolved: {sum(len(v) for v in hml2_msa_stops.values())} locus-gene pairs across {len(hml2_msa_stops)} HML-2 loci")
 
@@ -393,7 +413,7 @@ for loc, ctr in hml2_counts.items():
             if sum(c.values()) > 0:
                 top_m = hml2_mut_pos[loc][g].most_common(1)
                 obj = dict(c)
-                obj["canon"] = CANON_HML2_AA[g]
+                obj["canon"] = (CANON_HML2_AA_T1 if pt == "Type 1" else CANON_HML2_AA)[g]
                 if top_m:
                     obj["pos"] = top_m[0][0]
                 top_fs = hml2_fs_aa[loc][g].most_common(1)
@@ -407,7 +427,7 @@ for loc, ctr in hml2_counts.items():
                         s_aa, s_lbl = hml2_msa_stops[loc][g]
                         obj["stop_aa"] = s_aa
                         obj["stop_lbl"] = s_lbl
-                        if not obj.get("pos"):
+                        if not obj.get("pos") or (c.get("stop", 0) > c.get("fs", 0) and obj["pos"].startswith("FS@")):
                             obj["pos"] = s_lbl
                     elif g in hml2_ref_aa.get(loc, {}):
                         obj["stop_aa"] = hml2_ref_aa[loc][g]
