@@ -40,8 +40,46 @@ class PanDarkHandler(BaseHTTPRequestHandler):
         limit = min(500, max(1, int(qs.get("limit", ["50"])[0])))
 
         if u.path in ("/", "/api/health"):
-            summary = json.load(open(os.path.join(DATA_DIR, "summary.json")))
-            return self._send_json({"status": "ok", "service": "PanDarkDB API", "version": summary["version"], "counts": summary["counts"]})
+            mpath = os.path.join(DATA_DIR, "manifest.json")
+            if os.path.exists(mpath):
+                with open(mpath, "r", encoding="utf-8") as fh:
+                    manifest = json.load(fh)
+            else:
+                manifest = {}
+            conn = sqlite3.connect(DB_PATH)
+            live_counts = {
+                tbl: conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+                for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome")
+            }
+            conn.close()
+            mc = manifest.get("counts", {})
+            expected = {
+                "ncorfs": mc.get("ncorf_records"),
+                "te_loci": mc.get("te_loci"),
+                "te_orfs": mc.get("pfam_te_orfs_optional"),
+                "poly_traits": mc.get("poly_traits"),
+                "noncoding_genes": mc.get("noncoding_transcripts"),
+                "epigenome": mc.get("epigenome_leads"),
+            }
+            mismatches = [
+                f"{k}: sqlite={live_counts[k]} != manifest={expected[k]}"
+                for k in live_counts
+                if expected[k] is not None and live_counts[k] != expected[k]
+            ]
+            ok = len(mismatches) == 0 and bool(manifest)
+            return self._send_json({
+                "status": "ok" if ok else "mismatch",
+                "service": "PanDarkDB API",
+                "build_date": manifest.get("build_date"),
+                "sqlite_counts": live_counts,
+                "manifest_expected_counts": expected,
+                "browser_catalog_records": mc.get("browser_catalog_records"),
+                "mismatches": mismatches,
+            })
+
+        if u.path == "/api/manifest":
+            with open(os.path.join(DATA_DIR, "manifest.json"), "r", encoding="utf-8") as fh:
+                return self._send_json(json.load(fh))
 
         if u.path == "/api/ncorfs":
             track = qs.get("track", [""])[0]
@@ -142,7 +180,8 @@ class PanDarkHandler(BaseHTTPRequestHandler):
 
         if u.path == "/api/fasta":
             fasta_path = os.path.join(DATA_DIR, "pandark_hprc_proteomics.fasta")
-            body = open(fasta_path, "rb").read()
+            with open(fasta_path, "rb") as fh:
+                body = fh.read()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.send_header("Content-Disposition", "attachment; filename=PanDarkDB_HPRC_Proteomics.fasta")
@@ -152,7 +191,7 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
-        return self._send_json({"error": "Not found", "endpoints": ["/api/health", "/api/ncorfs", "/api/te_loci", "/api/traits", "/api/fasta"]}, 404)
+        return self._send_json({"error": "Not found", "endpoints": ["/api/health", "/api/manifest", "/api/ncorfs", "/api/te_loci", "/api/te_orfs", "/api/traits", "/api/noncoding", "/api/epigenome", "/api/fasta"]}, 404)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?t=20261215" />
+  <link rel="stylesheet" href="css/style.css?t=20261217" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -106,7 +106,7 @@
             Reset all filters
           </button>
 
-          <div id="facet-scope-note" class="facet-scope-note">Catalog totals (66,520 loci)</div>
+          <div id="facet-scope-note" class="facet-scope-note">Catalog totals (65,669 catalog records)</div>
 
           <details class="facet-group" open>
             <summary>
@@ -207,7 +207,7 @@
               <div>
                 <h1 id="portal-title">Human Dark-Genome Pangenome Catalog</h1>
                 <div class="ctx-meta">
-                  <span id="load-note">Pre-alpha build &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 + Fiber-seq FIRE + HGSVC3 + ENCODE v3 &middot; Coffin Lab, Tufts</span>
+                  <span id="load-note">Pre-alpha research build (2026-12-17) &middot; 65,669 catalog records &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 (377 / 292 / 231 donors) &middot; Fiber-seq FIRE &middot; HGSVC3</span>
                   <span class="sep-dot">&middot;</span>
                   <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button></span>
                   <details class="inline-menu" id="examples-menu">
@@ -255,7 +255,7 @@
                   <summary>Columns &#9662;</summary>
                   <div class="inline-menu-pop right">
                     <label><input type="checkbox" id="col-tog-type" checked onchange="toggleOptCol('type', this.checked)" /> Type</label>
-                    <label><input type="checkbox" id="col-tog-reg" checked onchange="toggleOptCol('reg', this.checked)" /> Regulatory &amp; Context</label>
+                    <label><input type="checkbox" id="col-tog-reg" onchange="toggleOptCol('reg', this.checked)" /> Regulatory &amp; Context</label>
                   </div>
                 </details>
                 <span id="browse-export-btns" class="export-bar">
@@ -320,16 +320,15 @@
           <!-- View 1: Elements (serves both full faceted catalog & active search/BED lookup) -->
           <div id="view-browse-elements">
             <div class="table-wrap">
-              <table id="browse-table">
+              <table id="browse-table" class="hide-col-reg">
                 <thead id="browse-thead">
                   <tr>
-                    <th class="sortable" data-sort="name" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></button></th>
-                    <th class="sortable" data-sort="chr" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></button></th>
+                    <th class="col-cmp" style="width:76px;">Compare</th>
+                    <th class="sortable col-name" data-sort="name" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','name')">Element / Gene<span class="sort-ico"></span></button></th>
+                    <th class="sortable col-pos" data-sort="chr" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','chr')">Position<span class="sort-ico"></span></button></th>
                     <th class="sortable col-type" data-sort="type" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','type')">Type<span class="sort-ico"></span></button></th>
-                    <th class="sortable col-var" data-sort="var" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','var')">Variability<span class="sort-ico"></span></button></th>
-                    <th>Variation &amp; frequencies</th>
+                    <th class="sortable col-var" data-sort="var" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','var')">Primary observation &amp; variation<span class="sort-ico"></span></button></th>
                     <th class="sortable col-reg" data-sort="note" aria-sort="none"><button type="button" class="th-sort-btn" onclick="toggleSort('browse','note')">Regulatory &amp; Context<span class="sort-ico"></span></button></th>
-                    <th style="width:52px;text-align:right;">Pin</th>
                   </tr>
                 </thead>
                 <tbody id="browse-tbody"></tbody>
@@ -458,6 +457,7 @@
             <option value="EAS">EAS — East Asian</option>
             <option value="EUR">EUR — European</option>
             <option value="SAS">SAS — South Asian</option>
+            <option value="NA">Unassigned (NA)</option>
           </select>
           <select id="d-sex" onchange="dPage=1;renderDonors()">
             <option value="">Any karyotype</option>
@@ -524,12 +524,12 @@
               </tr>
               <tr>
                 <td><strong>HML-2 catalog — Type 1 vs. Type 2</strong></td>
-                <td class="note-line">349 loci with canonical frameshift routes, theoretical Type 1 Env, Gag-Pro-Pol-Env, CHM13 coords, UniProt &amp; CNV</td>
+                <td class="note-line">316 HML-2 records (103 with structural summaries: 99 localized structural summaries — 21 with both provirus and solo-LTR — plus 4 unlocalized buckets excluded from that count; includes 28 folded solo-LTRs; canonical frameshift routes, CHM13 coords, UniProt &amp; CNV)</td>
                 <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('herv','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('herv','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('herv','bed')">BED6</button></td>
               </tr>
               <tr>
                 <td><strong>Tandem arrays &amp; multi-copy CNV loci</strong></td>
-                <td class="note-line">51 multi-copy HML-2 loci including 7p22.1, 1p31.1b, acrocentric arrays, 8p23.1, and Yq11.23 copy distributions</td>
+                <td class="note-line">38 multi-copy HML-2 loci including 7p22.1, 1p31.1b, acrocentric arrays, 8p23.1, and Yq11.23 copy distributions</td>
                 <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('cnv','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('cnv','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('cnv','bed')">BED6</button></td>
               </tr>
               <tr>
@@ -593,26 +593,40 @@
               <table>
                 <thead><tr><th>Dataset</th><th>File</th></tr></thead>
                 <tbody>
-                  <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,790)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
-                  <tr><td>miRNAs, lncRNAs &amp; pseudogenes (with exons)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
-                  <tr><td>HML-2 catalog incl. frameshifts, K108a alignment &amp; CNV (316)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
+                  <tr><td><strong>Dated release manifest (2026-12-17)</strong> — counts, units, SHA-256</td><td><a href="data/manifest.json" download>manifest.json</a></td></tr>
+                  <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,790; 13,192 Alu/SVA)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
+                  <tr><td>miRNAs (1,918), lncRNAs (17,277) &amp; pseudogenes (14,699)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
+                  <tr><td>HML-2 catalog incl. 28 folded solo-LTRs (316 records; legacy filename)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
                   <tr><td>Sequencing-depth CNV (40 HML-2 &amp; 874 segdup loci)</td><td><a href="data/hml2_depth_cnv.json" download>hml2_depth_cnv.json</a> &middot; <a href="data/segdup_depth_cnv.json.gz" download>segdup_depth_cnv.json.gz</a></td></tr>
-                  <tr><td>Non-canonical &amp; Ribo-seq ORFs + AA/exons (7,391)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
-                  <tr><td>All Pfam-verified TE ORFs (15,052)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
-                  <tr><td>TE structural loci (9,359, incl. 213 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
-                  <tr><td>LINE-1 catalog (4,913)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
-                  <tr><td>Other ncRNAs (1,992) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
+                  <tr><td>Non-canonical &amp; Ribo-seq ORFs (7,391 rows; 7,380 distinct IDs across tracks)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
+                  <tr><td>Optional Pfam-verified TE ORFs (15,052; separate layer; legacy filename)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
+                  <tr><td>TE structural loci (9,359 pre-dedup; 186 overlap HML-2; 185 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
+                  <tr><td>LINE-1 catalog (4,913; 1,341 dual-intact RC)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
+                  <tr><td>Other ncRNAs (1,992; 1,963 deduped vs lncRNA/pseudogene) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
                 </tbody>
               </table>
             </div>
           </div>
 
           <div>
-            <div class="sec-head"><h2>Local REST API &amp; citation</h2></div>
+            <div class="sec-head"><h2>Three HPRC series, local API &amp; citation</h2></div>
+            <div class="table-wrap" style="margin-bottom:12px;">
+              <table>
+                <thead><tr><th>Series</th><th>Donors / Haps</th><th>Scope</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Domain survey</strong></td><td class="mono">377 (368 + 9 NA) / up to 754</td><td class="note-line">HPRC Rel. 2&ndash;3 TE &amp; Pfam ATG-ORF survey (chrX 560, chrY 189)</td></tr>
+                  <tr><td><strong>HML-2 structural</strong></td><td class="mono">292 / 584</td><td class="note-line">Artifact-filtered HPRC HML-2 series; 103 summaries (99 localized structural summaries, 21 dual provirus + solo-LTR; 4 unlocalized buckets excluded)</td></tr>
+                  <tr><td><strong>Rel. 2 graph &amp; ncORF</strong></td><td class="mono">231 / 462 (463 w/ CHM13)</td><td class="note-line">Minigraph-cactus wave VCF &amp; GENCODE Phase-I Ribo-seq genotyping</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="note-line" style="margin:0 0 10px;line-height:1.5;">
+              <strong>Distinct measures:</strong> Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures and are kept in separate export columns. Default browser total is <strong>65,669 catalog records</strong> (identifier-deduplicated across files: <code>186</code> HML-2 IDs also in <code>te_loci.json.gz</code> are counted once; a transcript, overlapping TE, ORF, and regulatory annotation can share a physical interval, so this is not a count of distinct genomic loci or rows in a single SQLite table; <code>15,052</code> optional ORF rows are separate).
+            </p>
             <div class="code-block" style="margin-bottom:14px;">python3 api/server.py --port 8010
-curl "http://127.0.0.1:8010/api/noncoding?biotype=lincRNA&amp;limit=20"
-curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"
-curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
+curl "http://127.0.0.1:8010/api/health"   # live SQLite COUNT(*) vs manifest.json
+curl "http://127.0.0.1:8010/api/manifest" # dated release manifest (2026-12-17)
+curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
             <p style="font-size:13px;color:var(--muted);margin:0;line-height:1.6;">
               Worstell D., Coffin Lab, Tufts University, 2026.<br/>
               Source: <a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">github.com/dmworstell/PanDarkDB</a> &middot;
@@ -633,11 +647,13 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
         <div id="sheet-sub" class="note-line" style="margin-top:3px;"></div>
       </div>
       <div class="link-bar" style="flex-shrink:0;">
-        <button type="button" class="act-link" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">Export record (TSV)</button><span class="sep-dot">&middot;</span>
-        <button type="button" class="act-link" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button><span class="sep-dot">&middot;</span>
+        <button type="button" class="act-link" id="sheet-copy-btn" onclick="copyCurrentSheetLink()">Copy link</button><span class="sep-dot pan-rec-sep">&middot;</span>
+        <button type="button" class="act-link" id="sheet-export-btn" onclick="exportCurrentSheetRecord()">Download row</button><span class="sep-dot pan-rec-sep">&middot;</span>
+        <button type="button" class="act-link" id="sheet-cite-btn" onclick="togglePanCiteBox()">Cite data</button><span class="sep-dot">&middot;</span>
         <button type="button" class="act-link" id="sheet-close-btn" onclick="closeSheet()" title="Close" aria-label="Close detail view"><svg class="bi" width="14" height="14" aria-hidden="true"><use href="#bi-x-lg"></use></svg></button>
       </div>
     </div>
+    <div id="sheet-cite-box" class="sheet-cite-box" style="display:none;"></div>
     <nav id="sheet-jump" class="sheet-jump" aria-label="Section navigation" style="display:none;"></nav>
     <div class="sheet-body" id="sheet-body"></div>
   </aside>
@@ -648,6 +664,6 @@ curl "http://127.0.0.1:8010/api/te_orfs?poly=1&amp;limit=20"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?t=20261216e"></script>
+  <script src="js/app.js?t=20261217"></script>
 </body>
 </html>

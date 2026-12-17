@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Regression tests for PanDarkDB data bundle, manifest, SQLite parity, API health, and frontend."""
+import gzip
+import hashlib
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import threading
+import unittest
+from collections import Counter
+from http.server import ThreadingHTTPServer
+from urllib.request import urlopen
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DOCS = os.path.join(ROOT, "docs")
+DATA = os.path.join(DOCS, "data")
+SQLITE = os.path.join(ROOT, "api", "pandarkdb.sqlite")
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_json(name):
+    p = os.path.join(DATA, name)
+    if name.endswith(".gz"):
+        with gzip.open(p, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+class TestPanDarkDB(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = load_json("manifest.json")
+        cls.summary = load_json("summary.json")
+        cls.hml2 = load_json("hml2_322.json")
+        cls.te_loci = load_json("te_loci.json.gz")
+        cls.te_orfs = load_json("te_orfs_16013.json.gz")
+        cls.poly_traits = load_json("poly_traits.json.gz")
+        cls.ncorfs = load_json("ncorfs.json.gz")
+        cls.noncoding = load_json("noncoding_1992.json.gz")
+        cls.epigenome = load_json("epigenome_76.json")
+        cls.donors = load_json("donors_377.json")
+        cls.fiberseq = load_json("fiberseq_fire.json.gz")
+
+    def test_manifest_and_summary_checksums_and_counts(self):
+        self.assertEqual(self.manifest["build_date"], "2026-12-17")
+        self.assertEqual(self.summary["build_date"], "2026-12-17")
+        self.assertNotIn("version", self.summary)
+        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 65669)
+        self.assertEqual(self.manifest["counts"]["te_loci_overlapping_hml2_deduped"], 186)
+        self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 15052)
+        for fname, info in self.manifest["files"].items():
+            fp = os.path.join(DATA, fname)
+            self.assertTrue(os.path.isfile(fp), fname)
+            self.assertEqual(sha256_file(fp), info["sha256"], fname)
+            self.assertEqual(os.path.getsize(fp), info["bytes"], fname)
+
+    def test_sqlite_parity_and_composite_pk(self):
+        conn = sqlite3.connect(SQLITE)
+        counts = {
+            tbl: conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+            for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome")
+        }
+        pk_cols = [r[1] for r in conn.execute("PRAGMA table_info(ncorfs)").fetchall() if r[5] > 0]
+        conn.close()
+        self.assertEqual(
+            counts,
+            {
+                "ncorfs": 7391,
+                "te_loci": 9359,
+                "te_orfs": 15052,
+                "poly_traits": 2432,
+                "noncoding_genes": 1992,
+                "epigenome": 76,
+            },
+        )
+        self.assertEqual(pk_cols, ["id", "track"])
+        self.assertEqual(counts["ncorfs"], len(self.ncorfs))
+        self.assertEqual(counts["te_loci"], len(self.te_loci))
+        self.assertEqual(counts["te_orfs"], len(self.te_orfs))
+        self.assertEqual(counts["poly_traits"], len(self.poly_traits))
+        self.assertEqual(counts["noncoding_genes"], len(self.noncoding))
+        self.assertEqual(counts["epigenome"], len(self.epigenome))
+
+    def test_hml2_counts_and_paired_examples(self):
+        self.assertEqual(len(self.hml2), 316)
+        with_cnv = [x for x in self.hml2 if x.get("cnv")]
+        phys = [x for x in with_cnv if x["cnv"].get("scope") == "physical_locus"]
+        unloc = [x for x in with_cnv if x["cnv"].get("scope") != "physical_locus"]
+        dual = [x for x in phys if (x["cnv"].get("prv") or 0) > 0 and (x["cnv"].get("sltr") or 0) > 0]
+        self.assertEqual(len(with_cnv), 103)
+        self.assertEqual(len(phys), 99)
+        self.assertEqual(len(unloc), 4)
+        self.assertEqual(len(dual), 21)
+
+        k102 = next(x for x in self.hml2 if x.get("loc") == "HML-2_1q22")
+        self.assertEqual((k102["cnv"]["prv"], k102["cnv"]["sltr"], k102["cnv"]["el"]), (581, 3, 584))
+        self.assertEqual((k102["routes"]["gag"], k102["routes"]["n"]), (223, 581))
+        k102_orfs = {o["ft"]: o for o in self.te_orfs if o["lid"] == k102["id"]}
+        self.assertEqual((k102_orfs["gag"]["n_int"], k102_orfs["gag"]["nh"], k102_orfs["gag"]["n_res"]), (751, 753, 295))
+
+        q8 = next(x for x in self.hml2 if x.get("loc") == "HML-2_8q11.23_new")
+        self.assertEqual((q8["cnv"]["prv"], q8["cnv"]["sltr"], q8["cnv"]["el"]), (1, 583, 584))
+
+        # kn + unk == el for all 99 localized structural summaries; 45 have unk > 0
+        self.assertEqual(sum(1 for x in phys if (x["cnv"].get("unk") or 0) > 0), 45)
+        for x in phys:
+            c = x["cnv"]
+            self.assertEqual(c["kn"] + c["unk"], c["el"], x.get("loc"))
+        yq = next(x for x in self.hml2 if x.get("loc") == "HML-2_Yq11.23a")
+        self.assertEqual((yq["c"], yq["cnv"]["kn"], yq["cnv"]["unk"], yq["cnv"]["el"]), ("chrY", 114, 30, 144))
+        xq = next(x for x in self.hml2 if x.get("loc") == "HML-2_Xq11.1")
+        self.assertEqual((xq["c"], xq["cnv"]["kn"], xq["cnv"]["unk"], xq["cnv"]["el"]), ("chrX", 430, 2, 432))
+        p10 = next(x for x in self.hml2 if x.get("loc") == "HML-2_10p14")
+        self.assertEqual((p10["c"], p10["cnv"]["kn"], p10["cnv"]["unk"], p10["cnv"]["el"]), ("chr10", 583, 1, 584))
+
+        # Fiber-seq 1q22 check
+        fs = self.fiberseq["loci"]["hml2:GEVE_HML-2_chr1_155627590"]
+        self.assertAlmostEqual(fs["pa"], 28.5, places=1)
+        self.assertEqual((fs["nh"], fs["nd"]), (20, 16))
+
+    def test_donors_and_zero_orphan_orfs(self):
+        self.assertEqual(len(self.donors), 377)
+        sp = Counter(d.get("sp") or "NA" for d in self.donors)
+        self.assertEqual(sp["NA"], 9)
+        self.assertEqual(sum(v for k, v in sp.items() if k != "NA"), 368)
+        valid_lids = {x["id"] for x in self.hml2} | {x["id"] for x in self.te_loci}
+        orphans = [o for o in self.te_orfs if o["lid"] not in valid_lids]
+        self.assertEqual(len(orphans), 0)
+
+    def test_frontend_syntax_and_clean_labels(self):
+        app_js = os.path.join(DOCS, "js", "app.js")
+        res = subprocess.run(["node", "--check", app_js], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        with open(app_js, encoding="utf-8") as fh:
+            js_txt = fh.read()
+        with open(os.path.join(DOCS, "index.html"), encoding="utf-8") as fh:
+            html_txt = fh.read()
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
+            readme_txt = fh.read()
+        with open(os.path.join(ROOT, "CITATION.cff"), encoding="utf-8") as fh:
+            cff_txt = fh.read()
+        self.assertNotIn("349 loci", html_txt)
+        self.assertNotIn("66,520", html_txt)
+        self.assertNotIn("deduplicated loci", html_txt.lower())
+        self.assertNotIn("deduplicated loci", readme_txt.lower())
+        self.assertIn("65,669 catalog records", html_txt)
+        self.assertIn("65,669 catalog records", readme_txt)
+        self.assertIn("pooled fiber percentage", js_txt)
+        self.assertNotIn("version: 1.0.0", cff_txt)
+        self.assertIn('version: "2026-12-17"', cff_txt)
+
+    def test_local_api_health(self):
+        sys.path.insert(0, os.path.join(ROOT, "api"))
+        import server as pan_api
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), pan_api.PanDarkHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{port}/api/health") as resp:
+                health = json.loads(resp.read())
+            self.assertEqual(health["status"], "ok", health)
+            self.assertEqual(health["sqlite_counts"]["ncorfs"], 7391)
+            self.assertEqual(health["mismatches"], [])
+            self.assertEqual(health["browser_catalog_records"], 65669)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

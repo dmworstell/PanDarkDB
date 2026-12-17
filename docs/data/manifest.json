@@ -1,0 +1,287 @@
+{
+  "resource": "PanDarkDB",
+  "build_date": "2026-12-17",
+  "status": "Pre-alpha research build",
+  "license": {
+    "code": "MIT",
+    "curated_data": "CC-BY 4.0"
+  },
+  "cohorts": {
+    "domain_survey_377": {
+      "donors": 377,
+      "superpopulation_assigned": 368,
+      "superpopulation_unassigned": 9,
+      "superpopulation_counts": {
+        "AFR": 127,
+        "AMR": 50,
+        "EAS": 76,
+        "EUR": 54,
+        "NA": 9,
+        "SAS": 61
+      },
+      "max_autosomal_haplotypes": 754,
+      "max_chrX_haplotypes": 560,
+      "max_chrY_haplotypes": 189,
+      "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey)"
+    },
+    "hml2_structural_292": {
+      "donors": 292,
+      "autosomal_haplotypes": 584,
+      "summaries_total": 103,
+      "localized_structural_summaries": 99,
+      "physical_loci_dual_provirus_and_sololtr": 21,
+      "unlocalized_buckets_excluded": 4,
+      "unlocalized_bucket_ids": [
+        "HML-2_8p23.1_duplicate_group_unresolved",
+        "HML-2_Yq11.23_duplicate_group_unresolved",
+        "HML-2_acro_type1",
+        "HML-2_acro_type2"
+      ],
+      "source": "Artifact-filtered HPRC HML-2 structural & canonical translation-route series (exact donor-ID overlap with the 377-donor and 231-donor series is not asserted here without a published per-donor intersection)"
+    },
+    "hprc_r2_graph_231": {
+      "diploid_assemblies": 231,
+      "haplotypes": 462,
+      "haplotypes_with_chm13": 463,
+      "max_chrX_haplotypes": 346,
+      "max_chrY_haplotypes": 116,
+      "source": "HPRC Release 2 minigraph-cactus graph & GENCODE Phase-I Ribo-seq ORF genotyping"
+    }
+  },
+  "counts": {
+    "browser_catalog_records": 65669,
+    "hml2_records": 316,
+    "hml2_with_structural_summary": 103,
+    "hml2_localized_structural_summaries": 99,
+    "hml2_physical_dual_prv_sltr": 21,
+    "hml2_unlocalized_buckets": 4,
+    "hml2_multicopy_loci": 38,
+    "te_loci": 9359,
+    "te_loci_overlapping_hml2_deduped": 186,
+    "te_loci_unique_in_browser": 9173,
+    "pfam_te_orfs_optional": 15052,
+    "rescued_te_orfs": 6165,
+    "poly_traits": 2432,
+    "line1_coding": 4913,
+    "line1_rc": 1341,
+    "sololtr_folded_total": 213,
+    "sololtr_folded_into_hml2": 28,
+    "sololtr_folded_into_te_loci": 185,
+    "mei_alu_sva_total": 14790,
+    "mei_alu_and_sva": 13192,
+    "mirnas": 1918,
+    "lncrnas": 17277,
+    "pseudogenes": 14699,
+    "noncoding_transcripts": 1992,
+    "noncoding_overlap_lnc_or_pg_deduped": 1963,
+    "noncoding_unique_in_browser": 29,
+    "ncorf_records": 7391,
+    "ncorf_distinct_ids": 7380,
+    "ncorf_shared_id_across_tracks": 11,
+    "gwas_qtl_links": 441,
+    "epigenome_leads": 76,
+    "fasta_sequences": 85,
+    "hml2_depth_cnv_loci": 40,
+    "segdup_depth_cnv_loci": 874,
+    "fiberseq_fire_loci": 23724
+  },
+  "deduplication_note": "Default browser catalog displays 65,669 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 316 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,359 total minus 186 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 17,277 lncRNAs + 14,699 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 29 other ncRNAs (1,992 total minus 1,963 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 15,052 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
+  "orf_calling_rules": {
+    "domain_survey_377": "Strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype (pan_herv/orf/clean_release.py). n_int counts haplotypes carrying at least one passing Pfam-verified ORF (not necessarily full canonical viral length). n_res (restoration call) counts haplotypes where eff_ref = max(ref_core_aa, ref_pad_aa) is 0, OR orf_aa_len >= 1.15 * eff_ref AND (orf_aa_len - eff_ref) >= 30 aa. For HML-2 1q22 gag, eff_ref = 434 aa, so restoration requires >= 500 aa (295 of 751 Pfam-ORF haplotypes; 751 of 753 scored).",
+    "hml2_structural_292": "Canonical full-length reading-frame and ribosomal-frameshift routes evaluated strictly across proviral alleles in the artifact-filtered 292-donor (584 autosomal haplotype) HML-2 series (e.g. 223 of 581 proviral alleles for 1q22 canonical gag)."
+  },
+  "sqlite": {
+    "path": "api/pandarkdb.sqlite",
+    "bytes": 8683520,
+    "sha256": "c086fdbc30d6642d8f1cd31f7e15851858caf22bfa52d61d8fdffc7f9f8f2ffe",
+    "table_counts": {
+      "ncorfs": 7391,
+      "te_loci": 9359,
+      "te_orfs": 15052,
+      "poly_traits": 2432,
+      "noncoding_genes": 1992,
+      "epigenome": 76
+    },
+    "ncorfs_primary_key": [
+      "id",
+      "track"
+    ]
+  },
+  "files": {
+    "cytobands_hg38.json": {
+      "record_unit": "GRCh38 cytoband interval",
+      "count": 863,
+      "source_and_release": "UCSC GRCh38 cytoBand",
+      "bytes": 32009,
+      "sha256": "2e50a747e1771930883b364078876da8e70087d42ee2d004361aac11facf7a49"
+    },
+    "donors_377.json": {
+      "record_unit": "phased HPRC donor",
+      "count": 377,
+      "source_and_release": "HPRC Release 2-3 (368 superpopulation-assigned + 9 unassigned)",
+      "bytes": 60695,
+      "sha256": "0a206749e57ec7ca63e29b825c96024049705d17d0cfb9af9bf5786f72c9869a"
+    },
+    "epigenome_76.json": {
+      "record_unit": "epigenome / chromatin lead",
+      "count": 76,
+      "source_and_release": "HPRC PacBio 5mC, Fiber-seq FIRE, Hi-C, Kinnex long-read RNA",
+      "bytes": 20158,
+      "sha256": "f21fcf13219a3f8748a2409fb9480c9dfcab5b1145fe9f1bfe08d366c189006c"
+    },
+    "fasta_catalog.json": {
+      "record_unit": "proteomics FASTA entry (JSON)",
+      "count": 85,
+      "source_and_release": "HPRC non-ref & polymorphic dark-ORF proteomics FASTA",
+      "bytes": 18696,
+      "sha256": "a309e2fc3477113828a48f46a391fcb8043263108780bd375cba27659a6bf141"
+    },
+    "fiberseq_fire.json.gz": {
+      "record_unit": "locus Fiber-seq FIRE summary",
+      "count": 23724,
+      "source_and_release": "HPRC Rel. 2 Fiber-seq FIRE (39 primary LCL donors / 78 haplotypes)",
+      "bytes": 839716,
+      "sha256": "0d1619a720d856ba3932c281a3eea783f3a30aa96616c734bdc778d87ae9939c"
+    },
+    "gwas_qtl_441.json": {
+      "record_unit": "GWAS / MAGE eQTL/sQTL link",
+      "count": 441,
+      "source_and_release": "GWAS Catalog / MAGE eQTL & sQTL tagged via 1KGP 30x LD",
+      "bytes": 136759,
+      "sha256": "72aed22ed60cf12ecec0d1e1cccf891133557484cc9c370d5a67836cb58c3fa0"
+    },
+    "hap_diversity.json.gz": {
+      "record_unit": "haplotype-level diversity summary",
+      "count": 2308,
+      "source_and_release": "HPRC Rel. 2-3 haplotype matrices for conditional stratification",
+      "bytes": 92397,
+      "sha256": "87f7c00c58020772ebbd1aac70f894e9d5ca7754ade6027d3fdc8417917259b8"
+    },
+    "hml2_322.json": {
+      "record_unit": "HML-2 catalog record",
+      "count": 316,
+      "source_and_release": "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)",
+      "bytes": 175135,
+      "sha256": "e4c8f82df1fe1d4765077de041f9fbf45cb993f0a894070eb9528a2c0fc720ee"
+    },
+    "hml2_depth_cnv.json": {
+      "record_unit": "HML-2 depth-CNV locus",
+      "count": 40,
+      "source_and_release": "Curated HML-2 read-depth CNV",
+      "bytes": 16715,
+      "sha256": "2289c0bd45c19336e83c245ce4cd1c14d84adc0676c6ea32e712adeb4397f767"
+    },
+    "hml2_gtex_burn2022.json.gz": {
+      "record_unit": "HML-2 GTEx v8 locus expression profile",
+      "count": 92,
+      "source_and_release": "Burn et al. 2022 PLOS Biol (Telescope median TPM, n=13,812, 53 tissues)",
+      "bytes": 20096,
+      "sha256": "31f300a9301e923c79779d6977c8a3791bc7d251dc1ef154df82f60dbd9183b0"
+    },
+    "line1_catalog.json.gz": {
+      "record_unit": "LINE-1 locus",
+      "count": 4913,
+      "source_and_release": "Pan-HERV HPRC Rel. 2-3 LINE-1 catalog (1,341 dual-intact RC)",
+      "bytes": 139708,
+      "sha256": "ee9de1c492c2fba1bffe8936e95f17297d7a7308447bad2b9b11e8032e739194"
+    },
+    "lncrna_te_exons.json.gz": {
+      "record_unit": "lncRNA gene",
+      "count": 17277,
+      "source_and_release": "GENCODE v46 GRCh38 with TE-exon overlap & ENCODE v3",
+      "bytes": 1397609,
+      "sha256": "3bb473c44ef0cfb7f4884e2327ff825254184dac7fbe8d34c32d843afd6fa362"
+    },
+    "mei_alu_sva.json.gz": {
+      "record_unit": "polymorphic MEI (Alu/SVA/L1)",
+      "count": 14790,
+      "source_and_release": "HGSVC3 phased callset + ENCODE v3 cCRE / TFBS",
+      "bytes": 566678,
+      "sha256": "c06825eb76644ca8daf902027eeb6afc9853bcbadfa3ec3d681f7a6eb7928e16"
+    },
+    "mirnas_1918.json.gz": {
+      "record_unit": "human miRNA locus",
+      "count": 1918,
+      "source_and_release": "GENCODE / miRBase GRCh38 with RepeatMasker TE overlap & ENCODE v3",
+      "bytes": 64691,
+      "sha256": "6ecb12adee220e2c83e35008761b816c2bc25d2ad4176845d2d0cff2a5030e3a"
+    },
+    "ncorfs.json.gz": {
+      "record_unit": "non-canonical ORF track record",
+      "count": 7391,
+      "source_and_release": "GENCODE Phase-I Ribo-seq (7,264) + nuORFdb (75) + Aim (a) (28) + RT-inducible (24); 7,380 distinct IDs (11 shared across 2 tracks)",
+      "bytes": 865794,
+      "sha256": "ff6aa76f1e09501b8e8ff99d11dcc20933707770bd393da15f39a085f7181828"
+    },
+    "noncoding_1992.json.gz": {
+      "record_unit": "non-coding dark transcript",
+      "count": 1992,
+      "source_and_release": "GENCODE non-coding RNA summary (1,963 overlap lncRNA/pseudogene tables and are deduped in browser)",
+      "bytes": 110787,
+      "sha256": "96b8474d83b8e26a3c16281562fcd91e848e5d2b5545d3881c9a697d7f676878"
+    },
+    "pandark_hprc_proteomics.fasta": {
+      "record_unit": "proteomics FASTA sequence",
+      "count": 85,
+      "source_and_release": "HPRC non-ref & polymorphic dark-ORF proteomics FASTA",
+      "bytes": 16570,
+      "sha256": "c0a76460e49a47ae5493d91f7ebd736b431b4282819545c38629e3e283d148b1"
+    },
+    "poly_traits.json.gz": {
+      "record_unit": "polymorphic retroelement trait",
+      "count": 2432,
+      "source_and_release": "Pan-HERV HPRC Rel. 2-3 + 1KGP 30x LD tagging",
+      "bytes": 197009,
+      "sha256": "5de44c1dfa56fda608832c975e264dd90777cee53e99206c677d1ebbf588fc9f"
+    },
+    "pseudogenes_te.json.gz": {
+      "record_unit": "pseudogene",
+      "count": 14699,
+      "source_and_release": "GENCODE v46 + v26 GRCh38 with TE-exon overlap & ENCODE v3",
+      "bytes": 680518,
+      "sha256": "20dff276f07f464983ae4837233002ed13659d0cc8e905e49870e26d168941f0"
+    },
+    "rescued_orfs.json.gz": {
+      "record_unit": "GRCh38-disrupted rescued TE ORF",
+      "count": 6165,
+      "source_and_release": "Pan-HERV HPRC Rel. 2-3 reference-baseline rescue summary (len >= 1.15x ref AND >= 30 aa longer)",
+      "bytes": 189707,
+      "sha256": "0cc4ab4770279e73490cca7fdbea7790df637c86845473f2849f30baa3ddf97f"
+    },
+    "segdup_depth_cnv.json.gz": {
+      "record_unit": "segdup locus depth-CNV summary",
+      "count": 874,
+      "source_and_release": "1KGP (n=3,202) + HGSVC3 HiFiCNV (n=39) + HPRC Winnowmap HiFi (n=16)",
+      "bytes": 175213,
+      "sha256": "9bd3fa124768085f80c55b065ae68fc689967f02dc1bc52f138e5234ac10ac4b"
+    },
+    "sololtr_217.json": {
+      "record_unit": "folded solo-LTR archive record",
+      "count": 213,
+      "source_and_release": "Folded into hml2_322.json (28) and te_loci.json.gz (185); kept for backward compatibility (filename retains legacy 217)",
+      "bytes": 78814,
+      "sha256": "b1eabdbb36ca33d0e700c0b07850661d1a8e235ff40e11467e04c317b70193a4"
+    },
+    "summary.json": {
+      "record_unit": "summary document",
+      "count": 1,
+      "source_and_release": "PanDarkDB build 2026-12-17 (generated from live docs/data/)",
+      "bytes": 10023,
+      "sha256": "952268ae21b3a82c58db557a7f194888bfa73d9e2b97e9a0f1c96f6bd2ff4adc"
+    },
+    "te_loci.json.gz": {
+      "record_unit": "TE structural locus (pre-dedup)",
+      "count": 9359,
+      "source_and_release": "UCSC GRCh38 rmsk + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; 186 IDs overlap hml2_322.json)",
+      "bytes": 502105,
+      "sha256": "cc421314f0ea7379e152ec8eade2fad7d7023705613ab1992374a39801aa1ec9"
+    },
+    "te_orfs_16013.json.gz": {
+      "record_unit": "Pfam-verified TE ATG-ORF (optional layer)",
+      "count": 15052,
+      "source_and_release": "Pan-HERV HPRC Rel. 2-3 (377 donors / up to 754 haps; min 100 aa strict-ATG + Pfam; filename retains legacy 16013)",
+      "bytes": 484433,
+      "sha256": "47e30538efe8d81cfa181f7622a23edca5ba680542c77949a7ce0d17ccd85e0b"
+    }
+  }
+}

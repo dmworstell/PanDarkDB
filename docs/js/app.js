@@ -273,8 +273,10 @@ function trimText(s, max = 50) {
   return (sp > max * 0.55 ? cut.slice(0, sp) : cut).replace(/[.,;:\s]+$/, '') + '…';
 }
 
+const PAN_BUILD_DATE = '2026-12-17';
 let activeLookupMode = false;
 let lastFocusedEl = null;
+let savedScrollY = 0;
 let suppressHashSync = false;
 let browseSortCustomized = false;
 
@@ -332,6 +334,9 @@ function syncUrlState(push = false) {
     if (checkedCodes.length < allCodes.length && checkedCodes.length) params.set('code', checkedCodes.join(','));
     const checkedOrfs = [...document.querySelectorAll('.b-orf-box:checked')].map(c => c.value);
     if (checkedOrfs.length) params.set('orf', checkedOrfs.join(','));
+  }
+  if (compareMap.size > 0) {
+    params.set('cmp', [...compareMap.keys()].join(','));
   }
   if (currentSheetUid && document.getElementById('sheet')?.classList.contains('open')) {
     params.set('uid', currentSheetUid);
@@ -400,6 +405,15 @@ function applyUrlState() {
     const qParam = params.get('q') || '';
     const vParam = params.get('view') || 'elements';
     const uidParam = params.get('uid') || '';
+
+    compareMap.clear();
+    const cmpParam = params.get('cmp') || '';
+    if (cmpParam) {
+      cmpParam.split(',').map(s => s.trim()).filter(Boolean).slice(0, 6).forEach(u => {
+        if (DB.byUid[u]) compareMap.set(u, DB.byUid[u]);
+      });
+    }
+    updateCompareBars();
 
     if (document.getElementById(`tab-${tab}`)) switchTab(tab, false);
     if (tab === 'browse') {
@@ -1077,8 +1091,13 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     });
   });
 
-  // 4. Non-canonical & Non-reference ORFs (7,391)
-  ncorfs.forEach(x => {
+  // 4. Non-canonical & Non-reference ORFs (7,391 records; 7,380 distinct IDs across tracks)
+  const seenOrfIds = new Set();
+  ncorfs.forEach((x, orfIdx) => {
+    const isDupOrfId = seenOrfIds.has(x.id);
+    seenOrfIds.add(x.id);
+    const trackSlug = String(x.track || orfIdx).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24);
+    const orfUid = isDupOrfId ? `orf:${x.id}__${trackSlug}` : `orf:${x.id}`;
     const isNonref = x.track.startsWith('Aim (a)');
     const gap = x.gap ?? 0;
     const intact = x.intact ?? 100;
@@ -1107,7 +1126,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     const typeLabel = cLbl.toLowerCase().includes('orf') ? cLbl : `${cLbl} ORF`;
 
     unified.push({
-      uid: `orf:${x.id}`, cat: 'ncorf',
+      uid: orfUid, cat: 'ncorf',
       name: x.sym, subId: x.id, chrom: x.c, start: x.s || 0, end: x.e || 0, strand: x.st || '',
       exons: Array.isArray(x.exons) && x.exons.length > 1 ? x.exons.map(ex => Array.isArray(ex) ? [ex[0], ex[1]] : [ex.s || ex.start, ex.e || ex.end]) : null,
       refGenome: isNonref ? 'Absent / disrupted in GRCh38' : 'GRCh38',
@@ -1151,7 +1170,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     });
   });
 
-  // 6. Master TE & Retroelement Structural Loci (9,988)
+  // 6. Master TE & Retroelement Structural Loci (9,359 pre-dedup)
   loci.forEach(x => {
     if (hml2Ids.has(x.id)) return;
     const tr = topTraitByLoc[x.id];
@@ -1270,7 +1289,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     });
   });
 
-  // 9. All 16,013 Pfam-verified TE ORFs
+  // 9. All 15,052 Pfam-verified TE ORFs
   teorfs.forEach(x => {
     const rescued = x.n_res > 0;
     const pDelta = popDeltaText(x.afr, x.amr, x.eas, x.eur, x.sas, false);
@@ -1554,6 +1573,9 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     if (r.hasMc5) r.search += ' 5mc methylation';
     if (intactOrfs.size) r.search += ' ' + [...intactOrfs].map(k => `intact_${k}`).join(' ');
     DB.byUid[r.uid] = r;
+    if (r.kind === 'ncorf' && r.raw?.id && !DB.byUid[`orf:${r.raw.id}`]) {
+      DB.byUid[`orf:${r.raw.id}`] = r;
+    }
     if (r.raw?.sl && (r.kind === 'locus' || r.kind === 'hml2')) {
       DB.byUid[`sltr:${r.raw.id}`] = r;
       if (r.raw.sl.lid) DB.byUid[`sltr:${r.raw.sl.lid}`] = r;
@@ -1707,24 +1729,24 @@ async function init() {
       fetchJsonMaybeGz('data/cytobands_hg38.json'),
       fetchJsonMaybeGz('data/ncorfs.json.gz'),
       fetchJsonMaybeGz('data/noncoding_1992.json.gz'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?t=20261216c'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?t=20261216c'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?t=20261216c'),
-      fetchJsonMaybeGz('data/epigenome_76.json'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json'),
-      fetchJsonMaybeGz('data/hml2_322.json?t=20261216c'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz'),
-      fetchJsonMaybeGz('data/donors_377.json'),
-      fetchJsonMaybeGz('data/fasta_catalog.json'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?t=20261215'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?t=20261216c').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?t=20261215').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?t=20261216c').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?t=20261216e').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/te_loci.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/epigenome_76.json?t=20261217'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?t=20261217'),
+      fetchJsonMaybeGz('data/hml2_322.json?t=20261217'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/donors_377.json?t=20261217'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?t=20261217'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?t=20261217'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?t=20261217').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?t=20261217').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?t=20261217').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?t=20261217').catch(() => ({ _meta: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -1738,7 +1760,7 @@ async function init() {
     buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, [], epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos);
 
     const nFire = DB.fireMeta.loci_with_fire_peaks || 0;
-    document.getElementById('load-note').textContent = `Pre-alpha build · GRCh38 / T2T-CHM13 · ${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci · HPRC Rel. 2–3 + Fiber-seq FIRE${nFire ? ' (' + nFire.toLocaleString() + ' open)' : ''} + HGSVC3 + ENCODE v3 · Coffin Lab, Tufts (2026)`;
+    document.getElementById('load-note').textContent = `Pre-alpha research build (${PAN_BUILD_DATE}) · ${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} catalog records · GRCh38 / T2T-CHM13 · HPRC Rel. 2–3 (377 / 292 / 231 donors) · Fiber-seq FIRE${nFire ? ' (' + nFire.toLocaleString() + ' open)' : ''} · HGSVC3`;
     populateFacetCounts();
     syncAllMasterCheckboxes();
     buildSummaryViews();
@@ -1880,7 +1902,7 @@ function renderRecordRows(tbodyId, rows) {
   if (!tb) return;
   tb.innerHTML = '';
   if (!rows.length) {
-    tb.innerHTML = `<tr><td colspan="7" style="color:var(--faint);padding:24px 18px;">No matching elements found. Try clearing filters or searching a cytoband, HERV, Alu, SVA, miRNA, lncRNA, pseudogene, TF name, enhancer class, GWAS rsID, or hg38 BED region.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="6" style="color:var(--faint);padding:24px 18px;">No matching elements found. Try clearing filters or searching a cytoband, HERV, Alu, SVA, miRNA, lncRNA, pseudogene, TF name, enhancer class, GWAS rsID, or hg38 BED region.</td></tr>`;
     return;
   }
   let shownRelatedDivider = false;
@@ -1889,7 +1911,7 @@ function renderRecordRows(tbodyId, rows) {
       shownRelatedDivider = true;
       const divTr = document.createElement('tr');
       divTr.className = 'match-divider';
-      divTr.innerHTML = `<td colspan="7">Related &amp; overlapping records</td>`;
+      divTr.innerHTML = `<td colspan="6">Related &amp; overlapping records</td>`;
       tb.appendChild(divTr);
     }
     const tr = document.createElement('tr');
@@ -1928,16 +1950,18 @@ function renderRecordRows(tbodyId, rows) {
       r.hasCnv && r.cnv ? `Copy number: ${r.cnv.mc}/${r.cnv.el || r.cnv.kn} multi-copy (max ${r.cnv.max_cp}x)` : '',
     ].filter(Boolean);
 
+    if (pinned) tr.classList.add('row-selected');
     tr.innerHTML = `
-      <td data-tip="${esc(nameTip)}"><a class="cell-link" href="${recHref}" onclick="event.preventDefault();event.stopPropagation();openRecordSheet(DB.byUid['${esc(r.uid)}'])">${esc(r.name)}</a><span class="sub mono">${esc(trimText(subTag, 38))}</span>${reasonHtml}</td>
-      <td class="pos-cell"${posTip ? ` data-tip="${esc(posTip)}"` : ''}><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
-      <td class="col-type"${r.routesStr || r.uniprot ? ` data-tip="${esc(typeTip)}"` : ''}><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(trimText(r.typeSub, 28))}</span></td>
-      <td class="col-var">${statusDot(r.varTier, r.varLabel)}${renderAncSpark(r)}</td>
-      <td data-tip="${esc(howTipParts.join('||'))}">${esc(howShort)}</td>
+      <td class="col-cmp" onclick="event.stopPropagation()">
+        <label class="cmp-lbl"><input type="checkbox" ${pinned ? 'checked' : ''} aria-label="${pinned ? 'Remove ' + esc(r.name) + ' from comparison' : 'Compare ' + esc(r.name)}" onchange="togglePin('${esc(r.uid)}')" /><span class="cmp-txt">${pinned ? 'Selected' : 'Compare'}</span></label>
+      </td>
+      <td class="col-name" data-tip="${esc(nameTip)}"><a class="cell-link" href="${recHref}" onclick="event.preventDefault();event.stopPropagation();openRecordSheet(DB.byUid['${esc(r.uid)}'])">${esc(r.name)}</a><span class="sub mono">${esc(trimText(subTag, 34))}</span>${reasonHtml}</td>
+      <td class="col-pos pos-cell"${posTip ? ` data-tip="${esc(posTip)}"` : ''}><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
+      <td class="col-type"${r.routesStr || r.uniprot ? ` data-tip="${esc(typeTip)}"` : ''}><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(trimText(r.typeSub, 26))}</span></td>
+      <td class="col-var" data-tip="${esc(howTipParts.join('||'))}">${statusDot(r.varTier, r.varLabel)}<div class="var-how">${esc(trimText(r.how, 76))}</div>${renderAncSpark(r)}</td>
       <td class="col-reg">${renderContextCellHtml(r)}</td>
-      <td style="text-align:right;vertical-align:middle;"><button type="button" class="pin-btn ${pinned ? 'pinned' : ''}" aria-label="${pinned ? 'Unpin ' + esc(r.name) + ' from comparison' : 'Pin ' + esc(r.name) + ' to compare'}" onclick="event.stopPropagation();togglePin('${esc(r.uid)}')">${pinned ? bi('check2', 12) + ' Pinned' : bi('plus-lg', 13)}</button></td>
     `;
-    tr.onclick = (ev) => { if (ev.target.closest('a, button')) return; openRecordSheet(r); };
+    tr.onclick = (ev) => { if (ev.target.closest('a, button, input, label.cmp-lbl')) return; openRecordSheet(r); };
     tb.appendChild(tr);
   });
 }
@@ -2050,12 +2074,20 @@ function updateSuggest() {
   const singleTok = toks.length === 1;
   const prefix = [];
   const substr = [];
+  const suggestTokMatches = (it, t) => {
+    if (CYTO_TOKEN_RE.test(t)) {
+      const bRe = new RegExp(`(?:^|[^a-z0-9])${escRegex(t)}(?=$|[^0-9a-z]|\\.[0-9])`, 'i');
+      return bRe.test(it.key);
+    }
+    return it.key.includes(t);
+  };
   for (let i = 0; i < DB.suggestItems.length; i++) {
     const it = DB.suggestItems[i];
     if (singleTok) {
+      if (!suggestTokMatches(it, q)) continue;
       if (it.label.toLowerCase().startsWith(q) || it.key.startsWith(q)) prefix.push(it);
-      else if (it.key.includes(q)) substr.push(it);
-    } else if (toks.every(t => it.key.includes(t))) {
+      else substr.push(it);
+    } else if (toks.every(t => suggestTokMatches(it, t))) {
       if (it.label.toLowerCase().startsWith(toks[0]) || it.key.startsWith(toks[0])) prefix.push(it);
       else substr.push(it);
     }
@@ -2151,6 +2183,7 @@ function togglePin(uid) {
   if (compareMap.has(uid)) compareMap.delete(uid);
   else if (compareMap.size < 6) compareMap.set(uid, r);
   updateCompareBars();
+  syncUrlState(false);
   if (activeLookupMode) renderLookupPage();
   else if (browseView === 'elements') renderBrowse();
 }
@@ -2158,6 +2191,7 @@ function togglePin(uid) {
 function clearCompare() {
   compareMap.clear();
   updateCompareBars();
+  syncUrlState(false);
   if (activeLookupMode) renderLookupPage();
   else if (browseView === 'elements') renderBrowse();
 }
@@ -2183,6 +2217,7 @@ function openCompareSheet() {
   const arr = [...compareMap.values()];
   if (!arr.length) return;
   currentSheetUid = '';
+  setPanSheetRecordActionsVisible(false, true);
   const f = v => v != null && !Number.isNaN(Number(v)) ? `${(Number(v) * 100).toFixed(1)}%` : '—';
   const fields = [
     ['Position', r => `${r.band || ''} ${r.chrom}:${r.start ? r.start.toLocaleString() : '—'}`],
@@ -2630,7 +2665,7 @@ function updateExportScopeLabel(n, isSubset) {
   const lbl = document.getElementById('export-scope-lbl');
   if (lbl) lbl.textContent = isSubset ? `Export results (${n.toLocaleString()}):` : `Export catalog (${n.toLocaleString()}):`;
   const mCnt = document.getElementById('mobile-browse-count');
-  if (mCnt) mCnt.textContent = `${n.toLocaleString()} element${n === 1 ? '' : 's'}`;
+  if (mCnt) mCnt.textContent = `${n.toLocaleString()} record${n === 1 ? '' : 's'}`;
 }
 
 function renderLookupPage() {
@@ -2902,7 +2937,7 @@ function updateDynamicFacetCounts(pool, isFiltered) {
   if (note) {
     note.textContent = isFiltered
       ? `Counts: in results (${pool.length.toLocaleString()}) / catalog total`
-      : `Catalog totals (${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} loci)`;
+      : `Catalog totals (${DB.unified.filter(x => x.cat !== 'teorf').length.toLocaleString()} catalog records)`;
   }
   const nOrf = document.querySelectorAll('.b-orf-box:checked').length;
   const orfBadge = document.getElementById('orf-active-cnt');
@@ -2987,7 +3022,9 @@ function renderBrowseComposition(pool, isNarrowed) {
       return `<button type="button" class="comp-btn ${on ? 'is-on' : ''}" onclick="toggleOrfFilterChip('${k}')" title="${on ? 'Remove' : 'Filter for'} intact ${lbl}">${esc(lbl)} <span class="mono">${orfCnt[k].toLocaleString()} (${pct(orfCnt[k])})</span></button>`;
     });
 
+  const nAnnotated = src.filter(r => r.hasCcre || r.hasTfbs || r.hasFire || r.hasTeExon || r.hasPolyTe || r.hasGwas).length;
   const rows = [];
+  rows.push(`<div class="comp-mobile-line"><strong>${N.toLocaleString()} record${N === 1 ? '' : 's'}</strong> &middot; ${nAnnotated.toLocaleString()} annotated</div>`);
   rows.push(`<div class="comp-row"><strong class="comp-lbl">Composition (${N.toLocaleString()})</strong>${catBits.join('<span class="sep-dot">&middot;</span>')}${(t1 + t2) > 0 ? `<span class="sep-dot">|</span><span class="comp-item">HML-2 subtype: <span class="mono">Type 1 ${t1} (${((t1 / (t1 + t2)) * 100).toFixed(0)}%) &middot; Type 2 ${t2} (${((t2 / (t1 + t2)) * 100).toFixed(0)}%)</span></span>` : ''}</div>`);
   if (anyOrfElem > 0 || activeOrfs.size > 0) {
     rows.push(`<div class="comp-row"><strong class="comp-lbl">Intact ORFs in set</strong>${orfBits.join('<span class="sep-dot">&middot;</span>')}<span class="note-line" style="font-size:11.5px;">(click any ORF to stack filter)</span></div>`);
@@ -3103,7 +3140,7 @@ function renderBrowse() {
   if (browseView === 'tf') { renderTfSummary(); syncUrlState(false); return; }
   updateSortHeaders('browse');
 
-  document.getElementById('browse-count').textContent = `${browseHits.length.toLocaleString()} elements`;
+  document.getElementById('browse-count').textContent = `${browseHits.length.toLocaleString()} catalog record${browseHits.length === 1 ? '' : 's'}`;
   updateExportScopeLabel(browseHits.length, narrowed);
   const totalPages = Math.max(1, Math.ceil(browseHits.length / PAGE_SIZE));
   bPage = Math.min(bPage, totalPages);
@@ -3137,29 +3174,37 @@ function fmtPct(v) { return (v != null && !Number.isNaN(Number(v))) ? (Number(v)
 
 function buildUnifiedExportRows(arr) {
   const hdr = [
-    'query_input', 'element_name', 'canonical_id', 'aliases', 'reference_genome',
+    'record_uid', 'release_date', 'query_input', 'element_name', 'canonical_id', 'aliases', 'reference_genome',
     'chrom_hg38', 'start_hg38', 'end_hg38', 'strand', 'cytoband', 'chm13_coords',
     'element_type', 'hml2_subtype', 'canonical_frameshift_routes', 'variability_class', 'how_it_varies',
     'global_freq_pct', 'afr_pct', 'amr_pct', 'eas_pct', 'eur_pct', 'sas_pct',
     'highest_ancestry', 'lowest_ancestry', 'max_ancestry_diff_or_fst',
-    'encode_ccre', 'encode_tfbs_top', 'encode_tfbs_count', 'fiberseq_fire_haps', 'fiberseq_pooled_act_pct', 'fiberseq_hsca_donors', 'pacbio_5mc_flank_delta_pct', 'te_exon_overlap', 'polymorphic_te_overlap',
-    'multicopy_haps', 'max_copies_per_hap', 'array_cn_distribution', 'structural_spectrum',
+    'encode_ccre', 'encode_tfbs_top', 'encode_tfbs_count', 'fiberseq_pooled_fiber_pct', 'fiberseq_fire_haps', 'fiberseq_fire_donors', 'fiberseq_hsca_donors', 'pacbio_5mc_flank_delta_pct', 'te_exon_overlap', 'polymorphic_te_overlap',
+    'series_292_scope', 'series_292_chrom_unit', 'series_292_eligible_haps', 'series_292_called_haps', 'series_292_provirus', 'series_292_sololtr', 'series_292_preintegration', 'series_292_deleted_provirus', 'series_292_remnant', 'series_292_missing_unk', 'series_292_multicopy_haps', 'series_292_max_copies', 'series_292_canon_gag_of_provirus', 'array_cn_distribution',
+    'series_377_scored_haps', 'series_377_presence_count', 'series_377_pfam_orfs',
     'short_read_tag_snp', 'tag_r2', 'ensembl_id', 'transcript_id', 'uniprot_ref',
     'origin_provenance', 'gwas_or_context', 'ucsc_hg38_url',
   ];
   const rows = arr.map(r => {
     const ext = popExtremes(r.afr, r.amr, r.eas, r.eur, r.sas, false);
     const cnv = r.cnv;
+    const x = r.raw || {};
     const distStr = (cnv && cnv.dist && cnv.dist.length) ? cnv.dist.map(([cp, n]) => `${cp}x:${n}`).join('; ') : '';
     const ucsc = (r.chrom && r.start > 0) ? `https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=${r.chrom}:${Math.max(1, r.start - 500)}-${Math.max(r.end, r.start + 500) + 500}` : '';
+    const rt = x.routes || null;
+    const gag292 = (rt && rt.n) ? `${rt.gag}/${rt.n}` : '';
+    const orfs377 = (r.kind === 'hml2' || r.kind === 'locus')
+      ? (DB.orfsByLocus[x.id] || []).map(o => `${o.ft}:${o.n_int}/${o.nh || 754}(res=${o.n_res || 0},ref=${o.ref_aa}aa)`).join('; ')
+      : '';
     return [
-      r.matchedQuery || '', r.name, r.subId, r.raw?.alias || '', r.refGenome || 'GRCh38',
+      r.uid, PAN_BUILD_DATE, r.matchedQuery || '', r.name, r.subId, x.alias || '', r.refGenome || 'GRCh38',
       r.chrom || '', r.start || '', r.end || '', r.strand || '', r.band || '', r.chm13 || '',
       r.typeLabel, r.hml2Type || '', r.routesStr || '', r.varLabel, r.how,
       fmtPct(r.globalFreq), fmtPct(r.afr), fmtPct(r.amr), fmtPct(r.eas), fmtPct(r.eur), fmtPct(r.sas),
       ext.hi, ext.lo, r.divScore ? r.divScore.toFixed(3) : '',
-      r.ccre || '', r.tfbs || '', r.ntf || '', r.fire?.nh ?? '', r.fire?.pa ?? (r.fire?.h2 ? r.fire.h2[2] : ''), r.fire?.hsca ?? '', r.fire?.mc5 ? r.fire.mc5[0] : '', r.teExonInfo || '', r.polyTeInfo || '',
-      cnv ? cnv.mc : '', cnv ? cnv.max_cp : '', distStr, cnv ? cnv.obs : '',
+      r.ccre || '', r.tfbs || '', r.ntf || '', r.fire?.pa ?? (r.fire?.h2 ? r.fire.h2[2] : ''), r.fire?.nh ?? '', r.fire?.nd ?? '', r.fire?.hsca ?? '', r.fire?.mc5 ? r.fire.mc5[0] : '', r.teExonInfo || '', r.polyTeInfo || '',
+      cnv ? (cnv.scope || '') : '', cnv ? (r.chrom === 'chrX' ? 'chrX haplotypes' : (r.chrom === 'chrY' ? 'chrY haplotypes' : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal haplotypes' : 'haplotypes'))) : '', cnv ? (cnv.el ?? '') : '', cnv ? (cnv.kn ?? '') : '', cnv ? (cnv.prv ?? '') : '', cnv ? (cnv.sltr ?? '') : '', cnv ? (cnv.pre ?? '') : '', cnv ? (cnv.delp ?? '') : '', cnv ? (cnv.rem ?? '') : '', cnv ? (cnv.unk ?? 0) : '', cnv ? (cnv.mc ?? '') : '', cnv ? (cnv.max_cp ?? '') : '', gag292, distStr,
+      (r.kind === 'hml2' || r.kind === 'locus') ? (x.nh ?? '') : '', (r.kind === 'hml2' || r.kind === 'locus') ? (x.np ?? '') : '', orfs377,
       r.tagSnp || '', r.tagR2 != null ? Number(r.tagR2).toFixed(2) : '',
       r.ensg || '', r.tx || '', r.uniprot || '', r.origin || '', r.note || '', ucsc,
     ];
@@ -3952,15 +3997,20 @@ function renderFiberSeqBlock(r) {
 
   const rows = [];
   if (f && f.nh > 0) {
-    const hapStr = `${f.nh}${totHap ? '/' + totHap : ''} haps · ${f.nd}${totDon ? '/' + totDon : ''} donors`;
     const fireTip = [
       'HPRC Release 2 Fiber-seq FIRE (LCLs)',
-      `Pooled open fibers: ${f.pa.toFixed(1)}%`,
+      `Pooled fiber percentage: ${f.pa.toFixed(1)}%`,
       `Median / Max haplotype: ${f.ma.toFixed(1)}% / ${f.xa.toFixed(1)}%`,
-      `Called carriers: ${f.nh}/${totHap || 78} haplotypes (${f.nd}/${totDon || 39} primary donors)`,
+      `Called carriers: ${f.nh} of ${totHap || 78} haplotypes (${f.nd} of ${totDon || 39} primary donors)`,
       `Consensus FIRE elements: ${f.npk} (rule: ≥20% open, ≥4 FIRE reads)`,
+      'Note: pooled fiber percentage is distinct from haplotype carrier fraction (nh / total haplotypes).',
     ].join('||');
-    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><span class="hover-hint" data-tip="${esc(fireTip)}"><strong>${f.pa.toFixed(1)}% open</strong> (${esc(hapStr)})</span><span class="sub">Med ${f.ma.toFixed(1)}% &middot; Max ${f.xa.toFixed(1)}% &middot; ${f.npk} peak${f.npk === 1 ? '' : 's'}</span></dd>`);
+    rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd class="fiber-lines" data-tip="${esc(fireTip)}">
+      <div><strong>${f.pa.toFixed(1)}%</strong> pooled fiber percentage <span class="note-line">(Med ${f.ma.toFixed(1)}% &middot; Max ${f.xa.toFixed(1)}% &middot; ${f.npk} peak${f.npk === 1 ? '' : 's'})</span></div>
+      <div class="mono" style="font-size:12px;">${f.nh} of ${totHap || 78} haplotypes</div>
+      <div class="mono" style="font-size:12px;">${f.nd} of ${totDon || 39} donors</div>
+      <div class="note-line" style="font-size:11px;">Pooled fiber percentage and called haplotype count are distinct measurements (do not equate with ${f.nh}/${totHap || 78} = ${((f.nh / (totHap || 78)) * 100).toFixed(1)}%).</div>
+    </dd>`);
   } else {
     rows.push(`<dt>HPRC Rel. 2 FIRE</dt><dd><span class="note-line">0 peaks in HPRC LCLs${totDon ? ' (' + totDon + ' donors)' : ''}</span></dd>`);
   }
@@ -5284,12 +5334,16 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
       if (cnv.delp) segs.push({ lbl: 'Deleted provirus', pct: (cnv.delp / N) * 100, cnt: `${cnv.delp}/${N}`, cls: 'seg-fs' });
       if (cnv.pre) segs.push({ lbl: 'Pre-integration (absent)', pct: (cnv.pre / N) * 100, cnt: `${cnv.pre}/${N}`, cls: 'seg-miss' });
       if (cnv.rem) segs.push({ lbl: 'Remnant', pct: (cnv.rem / N) * 100, cnt: `${cnv.rem}/${N}`, cls: 'seg-miss' });
-      rows.push(renderProbRow('Structural state', `${N} artifact-filtered HPRC haplotypes`, segs));
+      const elN = cnv.el || N;
+      const unkN = cnv.unk ?? Math.max(0, elN - N);
+      const chrUnitW = r.chrom === 'chrX' ? 'chrX' : (r.chrom === 'chrY' ? 'chrY' : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal' : 'HPRC'));
+      const structSub = unkN > 0 ? `${N} called of ${elN} eligible ${chrUnitW} haplotypes (${unkN} uncalled)` : `${N} called ${chrUnitW} haplotypes (${elN} eligible)`;
+      rows.push(renderProbRow('Structural state', structSub, segs));
       if (cnv.mc > 0) {
-        const mcPct = (cnv.mc / N) * 100;
-        rows.push(renderProbRow('Copy number', `max ${cnv.max_cp}x per haplotype`, [
-          { lbl: 'Single-copy (1x)', pct: Math.max(0, 100 - mcPct), cnt: `${N - cnv.mc}/${N}`, cls: 'seg-ok' },
-          { lbl: `Multi-copy (2–${cnv.max_cp}x)`, pct: mcPct, cnt: `${cnv.mc}/${N}`, cls: 'seg-alt' },
+        const mcPct = (cnv.mc / elN) * 100;
+        rows.push(renderProbRow('Copy number', `max ${cnv.max_cp}x per haplotype (${elN} eligible)`, [
+          { lbl: 'Single-copy (1x)', pct: Math.max(0, 100 - mcPct), cnt: `${elN - cnv.mc}/${elN}`, cls: 'seg-ok' },
+          { lbl: `Multi-copy (2–${cnv.max_cp}x)`, pct: mcPct, cnt: `${cnv.mc}/${elN}`, cls: 'seg-alt' },
         ]));
       }
     } else if (x.nh > 0) {
@@ -7513,16 +7567,146 @@ function renderPanRefsHtml(r) {
     ).join('')}</ul></div>`;
 }
 
+function renderCohortSummaryTable(r, linkedOrfs) {
+  const x = r.raw || {};
+  const cnv = r.cnv || null;
+  const rt = (r.kind === 'hml2' && x.routes) ? x.routes : null;
+  const orfs = Array.isArray(linkedOrfs) ? linkedOrfs : [];
+  if (!cnv && !orfs.length) return '';
+
+  const trs = [];
+  let leadHtml = '';
+
+  if (cnv && (cnv.el || cnv.kn)) {
+    const calledN = cnv.kn ?? 0;
+    const eligibleN = cnv.el ?? calledN;
+    const unkN = cnv.unk ?? Math.max(0, eligibleN - calledN);
+    const chrUnit = r.chrom === 'chrX'
+      ? 'chrX haplotypes'
+      : (r.chrom === 'chrY'
+        ? 'chrY haplotypes'
+        : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal haplotypes' : 'haplotypes'));
+    const isUnloc = cnv.scope && cnv.scope !== 'physical_locus';
+    const grpTitle = isUnloc
+      ? `292-donor artifact-filtered HML-2 series (unlocalized bucket — excluded from the 99 localized structural summaries)`
+      : `292-donor artifact-filtered HML-2 structural series (${calledN} called, ${unkN} missing/uncalled of ${eligibleN} eligible ${chrUnit})`;
+    const calledUnitNote = unkN > 0
+      ? `Called ${chrUnit} in the 292-donor series (${eligibleN} eligible; ${unkN} uncalled)`
+      : `Called ${chrUnit} in the 292-donor structural series (${eligibleN} eligible)`;
+    trs.push(`<tr class="cohort-grp-row"><td colspan="3">${esc(grpTitle)}</td></tr>`);
+    if (calledN > 0 || (cnv.prv ?? 0) > 0) {
+      trs.push(`<tr><th scope="row">Provirus</th><td class="mono"><strong>${cnv.prv ?? 0} of ${calledN}</strong></td><td>${esc(calledUnitNote)}</td></tr>`);
+    }
+    if (calledN > 0 || (cnv.sltr ?? 0) > 0) {
+      trs.push(`<tr><th scope="row">Solo-LTR</th><td class="mono"><strong>${cnv.sltr ?? 0} of ${calledN}</strong></td><td>Same called chromosomes as above</td></tr>`);
+    }
+    if (cnv.pre) trs.push(`<tr><th scope="row">Pre-integration (absent)</th><td class="mono">${cnv.pre} of ${calledN}</td><td>Same called chromosomes as above</td></tr>`);
+    if (cnv.delp) trs.push(`<tr><th scope="row">Deleted provirus</th><td class="mono">${cnv.delp} of ${calledN}</td><td>Same called chromosomes as above</td></tr>`);
+    if (cnv.rem) trs.push(`<tr><th scope="row">Remnant</th><td class="mono">${cnv.rem} of ${calledN}</td><td>Same called chromosomes as above</td></tr>`);
+    if (unkN > 0) {
+      trs.push(`<tr><th scope="row">Missing / uncalled</th><td class="mono"><strong>${unkN} of ${eligibleN}</strong></td><td>Eligible ${esc(chrUnit)} uncalled in the 292-donor series (${calledN} called; distinct from absent)</td></tr>`);
+    }
+    if (cnv.mc > 0 || (cnv.max_cp || 0) > 1) {
+      trs.push(`<tr><th scope="row">Multi-copy / array (&ge;2x)</th><td class="mono">${cnv.mc} of ${eligibleN} (max ${cnv.max_cp}x)</td><td>Eligible ${esc(chrUnit)} in the 292-donor series</td></tr>`);
+    }
+    if (rt && rt.n > 0) {
+      trs.push(`<tr><th scope="row">Canonical gag ORF</th><td class="mono"><strong>${rt.gag ?? 0} of ${rt.n}</strong></td><td>Proviral alleles in that series</td></tr>`);
+      if (rt.gag_pro > 0) trs.push(`<tr><th scope="row">Canonical gag-pro</th><td class="mono">${rt.gag_pro} of ${rt.n}</td><td>Proviral alleles in that series (ribosomal frameshift)</td></tr>`);
+      if (rt.gag_pro_pol > 0) trs.push(`<tr><th scope="row">Canonical gag-pro-pol</th><td class="mono">${rt.gag_pro_pol} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
+      if (rt.gag_pro_pol_env > 0) trs.push(`<tr><th scope="row">Canonical gag-pro-pol-env</th><td class="mono">${rt.gag_pro_pol_env} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
+      if (rt.env > 0) trs.push(`<tr><th scope="row">Canonical Env (Type 2)</th><td class="mono">${rt.env} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
+      if (rt.t1_env > 0) trs.push(`<tr><th scope="row">Theoretical Type 1 Env</th><td class="mono">${rt.t1_env} of ${rt.n}</td><td>Proviral alleles in that series (&Delta;292)</td></tr>`);
+      if (rt.rec > 0) trs.push(`<tr><th scope="row">Spliced Rec</th><td class="mono">${rt.rec} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
+      if (rt.np9 > 0) trs.push(`<tr><th scope="row">Spliced Np9</th><td class="mono">${rt.np9} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
+    }
+
+    const parts = [];
+    if (cnv.prv > 0) parts.push(`a provirus was present on ${cnv.prv} chromosome${cnv.prv === 1 ? '' : 's'}`);
+    if (cnv.sltr > 0) parts.push(`a solo-LTR on ${cnv.sltr}`);
+    if (cnv.pre > 0) parts.push(`an empty pre-integration site on ${cnv.pre}`);
+    if (cnv.delp > 0) parts.push(`a deleted provirus on ${cnv.delp}`);
+    if (cnv.rem > 0) parts.push(`a remnant on ${cnv.rem}`);
+    if (parts.length) {
+      const sent = parts.length === 1 ? parts[0] : (parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]);
+      const unkClause = unkN > 0 ? ` (${calledN} called, ${unkN} uncalled of ${eligibleN} eligible ${chrUnit})` : ` (of ${calledN} called / ${eligibleN} eligible ${chrUnit})`;
+      leadHtml = `<p class="lead-plain">${esc(sent.charAt(0).toUpperCase() + sent.slice(1))}${esc(unkClause)}. <button type="button" class="act-link" onclick="document.getElementById('sec-cohort-counts')?.scrollIntoView({behavior:'smooth',block:'start'})">View the 292-donor series</button>.</p>`;
+    }
+  }
+
+  if (orfs.length) {
+    trs.push(`<tr class="cohort-grp-row"><td colspan="3">377-donor broader TE domain survey (HPRC Rel. 2&ndash;3; 368 assigned + 9 unassigned)</td></tr>`);
+    orfs.slice(0, 4).forEach(o => {
+      const nh = o.nh || (r.chrom === 'chrX' ? 560 : (r.chrom === 'chrY' ? 189 : 754));
+      const fl = formatOrfLabel(o, x.pt || '');
+      const ftName = fl.title || o.ft;
+      trs.push(`<tr><th scope="row">${esc(ftName)} sequence in broader survey</th><td class="mono"><strong>${o.n_int} of ${nh}</strong></td><td>Haplotypes scored in the domain survey (strict-ATG &ge;100 aa + Pfam-A; not necessarily full canonical length)</td></tr>`);
+      if (o.n_res > 0) {
+        const refAa = Number(o.ref_aa || 0);
+        const ruleTxt = refAa > 0
+          ? `Subset of preceding calls. Rule: ORF &ge; 1.15&times; ref AND &ge; 30 aa longer than ref (${refAa} aa &rarr; &ge; ${Math.max(refAa + 30, Math.ceil(refAa * 1.15))} aa).`
+          : `Subset of preceding calls. Rule: GRCh38 reference baseline = 0 aa (restored &ge;100 aa Pfam-A ATG-ORF).`;
+        trs.push(`<tr><th scope="row">${esc(ftName)} restoration call</th><td class="mono"><strong>${o.n_res} of ${o.n_int}</strong></td><td>${ruleTxt}</td></tr>`);
+      }
+    });
+  }
+
+  if (!trs.length) return '';
+  const locHeading = (r.kind === 'hml2' && x.loc)
+    ? `At ${x.loc.replace(/^HML-2_/, '')}${x.alias ? ' (' + x.alias + ')' : ''}`
+    : `Measurement`;
+  return `${leadHtml}<div class="sheet-sec" id="sec-cohort-counts">
+    <h4>Counts by cohort series</h4>
+    <table class="cohort-tbl">
+      <colgroup><col style="width:32%" /><col style="width:20%" /><col style="width:48%" /></colgroup>
+      <thead><tr><th>${esc(locHeading)}</th><th>Result</th><th>Unit and source</th></tr></thead>
+      <tbody>${trs.join('')}</tbody>
+    </table>
+    <p class="note-line" style="font-size:11.5px;margin:0;">Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures. Both series are exported in separate columns.</p>
+  </div>`;
+}
+
+function setPanSheetRecordActionsVisible(isRecord, allowDownload = false) {
+  const cp = document.getElementById('sheet-copy-btn');
+  const dlBtn = document.getElementById('sheet-export-btn');
+  const ct = document.getElementById('sheet-cite-btn');
+  if (cp) cp.style.display = isRecord ? 'inline-flex' : 'none';
+  if (dlBtn) dlBtn.style.display = (isRecord || allowDownload) ? 'inline-flex' : 'none';
+  if (ct) ct.style.display = isRecord ? 'inline-flex' : 'none';
+  document.querySelectorAll('.pan-rec-sep').forEach(el => {
+    el.style.display = isRecord ? 'inline' : 'none';
+  });
+}
+
+function togglePanCiteBox() {
+  const box = document.getElementById('sheet-cite-box');
+  const r = DB.byUid[currentSheetUid];
+  if (!box || !r) return;
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  const url = `${window.location.origin}${window.location.pathname}#browse?uid=${encodeURIComponent(r.uid)}`;
+  const coord = r.chrom && r.start ? `${r.chrom}:${r.start}-${r.end || r.start} (${r.strand || '.'})` : (r.chrom || 'unplaced');
+  const txt = `PanDarkDB (build ${PAN_BUILD_DATE}), record ${r.uid} (${r.name}, GRCh38 ${coord}). Source: ${r.origin || 'PanDarkDB catalog'}. URL: ${url}. See docs/data/manifest.json for cohort denominators and SHA-256 checksums. Worstell D., Coffin Lab, Tufts University.`;
+  box.innerHTML = `<strong>Cite this record (build ${PAN_BUILD_DATE})</strong>
+    <pre id="pan-cite-pre">${esc(txt)}</pre>
+    <div class="link-bar">
+      <button type="button" class="act-link" onclick="navigator.clipboard?.writeText(document.getElementById('pan-cite-pre').textContent);this.textContent='Copied citation';setTimeout(()=>this.textContent='Copy citation',1500)">Copy citation</button>
+      <span class="sep-dot">&middot;</span>
+      <a class="act-link" href="data/manifest.json" download>Download manifest.json</a>
+    </div>`;
+  box.style.display = 'block';
+}
+
 function openRecordSheet(r, pushUrl = true) {
   if (!r) return;
   currentSheetUid = r.uid;
+  setPanSheetRecordActionsVisible(true, true);
   const copyBtn = document.getElementById('sheet-copy-btn');
-  if (copyBtn) copyBtn.innerHTML = `${bi('link-45deg', 12)} Copy link`;
+  if (copyBtn) copyBtn.textContent = 'Copy link';
 
   const x = r.raw;
   const topLinkedOrfs = (r.kind === 'hml2' || r.kind === 'locus') ? (DB.orfsByLocus[x.id] || []) : [];
   const topL1 = (r.kind === 'hml2' || r.kind === 'locus') ? (r.l1 || DB.l1ByLocus[x.id]) : null;
-  let body = renderWhatVariesHere(r, topLinkedOrfs, topL1);
+  let body = renderCohortSummaryTable(r, topLinkedOrfs);
+  body += renderWhatVariesHere(r, topLinkedOrfs, topL1);
   body += `<div class="sheet-sec"><h4>Summary &amp; Provenance</h4><p style="margin:0 0 12px;font-size:13.5px;">${statusDot(r.varTier, r.varLabel)} — ${esc(r.how)}</p>`;
 
   if (r.kind === 'mei') {
@@ -7724,15 +7908,18 @@ function openRecordSheet(r, pushUrl = true) {
       body += arrayDistBars(cnv.dist, cnv.kn || cnv.el);
     }
     if (cnv) {
-      body += `<div class="sheet-sec"><h4>Structural &amp; copy-number spectrum</h4>
+      const specCalled = cnv.kn ?? 0;
+      const specElig = cnv.el ?? specCalled;
+      const specUnk = cnv.unk ?? Math.max(0, specElig - specCalled);
+      body += `<div class="sheet-sec"><h4>Structural &amp; copy-number spectrum (292-donor series)</h4>
         <div class="table-surface"><table>
-          <thead><tr><th>Pre-integ</th><th>Solo-LTR</th><th>Provirus</th><th>Del-prov</th><th>Remnant</th><th>Multi-copy</th><th>Max cp</th></tr></thead>
+          <thead><tr><th>Pre-integ</th><th>Solo-LTR</th><th>Provirus</th><th>Del-prov</th><th>Remnant</th><th>Called (kn)</th><th>Missing (unk)</th><th>Eligible (el)</th><th>Multi-copy</th><th>Max cp</th></tr></thead>
           <tbody><tr>
             <td class="mono">${cnv.pre}</td><td class="mono">${cnv.sltr}</td><td class="mono">${cnv.prv}</td>
-            <td class="mono">${cnv.delp}</td><td class="mono">${cnv.rem}</td><td class="mono"><strong>${cnv.mc}</strong></td><td class="mono"><strong>${cnv.max_cp}</strong></td>
+            <td class="mono">${cnv.delp}</td><td class="mono">${cnv.rem}</td><td class="mono"><strong>${specCalled}</strong></td><td class="mono">${specUnk}</td><td class="mono">${specElig}</td><td class="mono"><strong>${cnv.mc}</strong></td><td class="mono"><strong>${cnv.max_cp}</strong></td>
           </tr></tbody>
         </table></div>
-        <p class="note-line" style="margin-top:6px;">${esc(cnv.obs)}</p></div>`;
+        <p class="note-line" style="margin-top:6px;">${esc(cnv.obs)} &middot; Called (${specCalled}) + Missing/uncalled (${specUnk}) = Eligible (${specElig}) &middot; Scope: ${esc(cnv.scope === 'physical_locus' ? 'Localized physical locus (counted in 99 localized summaries)' : 'Unlocalized record bucket (excluded from the 99 localized summaries)')}</p></div>`;
     }
     body += renderDepthCnvSection(r);
 
@@ -7926,17 +8113,28 @@ function openRecordSheet(r, pushUrl = true) {
   linkRow.push(`<a class="act-link" href="https://dmworstell.github.io/DarkEpi/#find?q=${encodeURIComponent(epSearch)}&from=pandark" target="_blank" rel="noopener">Search DarkEpi for ${esc(epSearch)} ${bi('box-arrow-up-right', 11)}</a>`);
   body += `<div class="link-bar" style="padding-top:10px;border-top:1px solid var(--line-soft);">${linkRow.join('<span class="sep-dot">&middot;</span>')}</div>`;
 
+  const strandWord = r.strand === '+' ? 'Plus strand' : (r.strand === '-' ? 'Minus strand' : '');
+  const isCleanHml2 = r.kind === 'hml2' && x.loc;
+  const headerTitle = isCleanHml2
+    ? `HML-2 ${x.loc.replace(/^HML-2_/, '')}${x.alias ? ' (' + x.alias + ')' : ''}`
+    : r.name;
   const subParts = [];
-  const subSeen = new Set();
-  [r.typeLabel, ...(r.typeSub ? String(r.typeSub).split(' · ') : []), ...(r.subId ? String(r.subId).split(' · ') : [])].forEach(tok => {
-    const t = String(tok || '').trim();
-    if (!t) return;
-    const k = t.toLowerCase();
-    if (subSeen.has(k)) return;
-    subSeen.add(k);
-    subParts.push(t);
-  });
-  openSheet(r.name, subParts.join(' · '), body);
+  if (isCleanHml2) {
+    subParts.push(r.refGenome || 'GRCh38');
+    if (strandWord) subParts.push(strandWord);
+    if (r.chrom && r.start > 0) subParts.push(`${r.chrom}:${r.start.toLocaleString()}–${(r.end || r.start).toLocaleString()}`);
+  } else {
+    const subSeen = new Set();
+    [r.typeLabel, ...(r.typeSub ? String(r.typeSub).split(' · ') : []), ...(r.subId ? String(r.subId).split(' · ') : [])].forEach(tok => {
+      const t = String(tok || '').trim();
+      if (!t) return;
+      const k = t.toLowerCase();
+      if (subSeen.has(k)) return;
+      subSeen.add(k);
+      subParts.push(t);
+    });
+  }
+  openSheet(headerTitle, subParts.join(' · '), body);
   if (pushUrl) syncUrlState(true);
   if (LOCUS_STRAT_STATE) updateLocusStratifier();
   if (document.getElementById('pan-gtex-sec')) fetchLivePanGtex(r);
@@ -7958,10 +8156,10 @@ function exportCurrentSheetRecord() {
 
 function copyCurrentSheetLink() {
   if (!currentSheetUid) return;
-  const url = `${window.location.origin}${window.location.pathname}#lookup?uid=${encodeURIComponent(currentSheetUid)}`;
+  const url = `${window.location.origin}${window.location.pathname}#browse?uid=${encodeURIComponent(currentSheetUid)}`;
   navigator.clipboard?.writeText(url).catch(() => {});
   const btn = document.getElementById('sheet-copy-btn');
-  if (btn) { btn.innerHTML = `${bi('check2', 12)} Copied`; setTimeout(() => { btn.innerHTML = `${bi('link-45deg', 12)} Copy link`; }, 1500); }
+  if (btn) { btn.textContent = 'Copied link'; setTimeout(() => { btn.textContent = 'Copy link'; }, 1500); }
 }
 
 // =====================================================================
@@ -8005,8 +8203,11 @@ function renderPager(elId, page, totalPages, totalRows, onGo) {
 
 function openSheet(title, sub, html) {
   if (!document.getElementById('sheet').classList.contains('open')) {
+    savedScrollY = window.scrollY;
     lastFocusedEl = document.activeElement;
   }
+  const citeBox = document.getElementById('sheet-cite-box');
+  if (citeBox) citeBox.style.display = 'none';
   const titleEl = document.getElementById('sheet-title');
   titleEl.textContent = title;
   document.getElementById('sheet-sub').textContent = sub;
@@ -8038,7 +8239,7 @@ function openSheet(title, sub, html) {
 
   document.getElementById('backdrop').classList.add('open');
   document.getElementById('sheet').classList.add('open');
-  requestAnimationFrame(() => titleEl.focus());
+  requestAnimationFrame(() => titleEl.focus({ preventScroll: true }));
 }
 
 function closeSheet(pushUrl = true) {
@@ -8046,12 +8247,22 @@ function closeSheet(pushUrl = true) {
   const wasOpen = sheet.classList.contains('open');
   document.getElementById('backdrop').classList.remove('open');
   sheet.classList.remove('open');
+  const citeBox = document.getElementById('sheet-cite-box');
+  if (citeBox) citeBox.style.display = 'none';
   currentSheetUid = '';
   if (wasOpen && pushUrl) syncUrlState(false);
-  if (wasOpen && lastFocusedEl && typeof lastFocusedEl.focus === 'function' && document.contains(lastFocusedEl)) {
-    lastFocusedEl.focus();
+  if (wasOpen) {
+    window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function' && document.contains(lastFocusedEl)) {
+      const target = lastFocusedEl;
+      lastFocusedEl = null;
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    } else {
+      lastFocusedEl = null;
+    }
+  } else {
+    lastFocusedEl = null;
   }
-  lastFocusedEl = null;
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
