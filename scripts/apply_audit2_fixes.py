@@ -79,7 +79,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "docs" / "data"
 PAN_REF = ROOT.parent / "pan_herv_reference_v1.0" / "tables"
+SINGLEFRAME_754 = ROOT / "data_sources" / "04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz"
+TABLE_04 = PAN_REF / "04_orf_intactness_by_locus_GRCh38.tsv"
 MS_ROOT = Path("/Users/Daniel/Documents/HML-2 manuscript work")
+
+# Alignment-verified stop codons omitted from missense_* in catalog_reclassified.tsv
+# because the caller truncated at '*' or emitted a deletion token:
+# - HML-2_19q13.42 rec: CCA -> TGA (P105*) in 587/587 cluster_rec_alignment_slices.jsonl.gz records
+#   (emitted as P105del after the 2026-09-15 Rec exon-boundary correction).
+# - HML-2_19p12d pro: TCA -> TAA (S264*) in HG02451 pat type1_KCON MSA (emitted as S264del).
+# - HML-2_1q24.1 rec: R20* in HG03209 h1 cluster_rec_alignment_slices.jsonl.gz (15-27del patch).
+VERIFIED_STOP_PATCHES = {
+    ("HML-2_19q13.42", "rec"): (105, "P105*", True),
+    ("HML-2_19p12d", "pro"): (264, "S264*", True),
+    ("HML-2_1q24.1", "rec"): (20, "R20*", False),
+}
 
 F1_CELLS = MS_ROOT / "project/manuscript/supplement/Figure_1_structural_observation_cells.tsv"
 TABLE_S5 = MS_ROOT / "project/manuscript/supplement/Table_S5_artifact_filtered_structural_spectrum.tsv"
@@ -449,9 +463,17 @@ def main():
             for k in ("ok", "fs", "stop", "del", "start", "ins", "abs", "miss"):
                 if gc.get(k, 0):
                     d_obj[k] = int(gc[k])
+            od_eff = dict(od)
+            patch = VERIFIED_STOP_PATCHES.get((loc, g))
+            if patch and d_obj.get("stop", 0) > 0:
+                s_aa, s_lbl, set_pos = patch
+                od_eff.setdefault("stop_aa", s_aa)
+                od_eff.setdefault("stop_lbl", s_lbl)
+                if set_pos:
+                    od_eff.setdefault("pos", s_lbl)
             for pk in preserve_keys:
-                if pk in od:
-                    d_obj[pk] = od[pk]
+                if pk in od_eff:
+                    d_obj[pk] = od_eff[pk]
             d_obj["canon"] = canon_map[g]
             new_dis[g] = d_obj
 
@@ -559,6 +581,11 @@ def main():
                     n_routes_s8 += 1
                 else:
                     x.pop("routes_s8", None)
+                if x.get("acc") and x.get("routes_s8"):
+                    acc_g = "np9" if x.get("acc") == "Np9" else "rec"
+                    an = x["routes_s8"]["n"]
+                    ao = x["routes_s8"].get(acc_g, 0)
+                    x["acc_st"] = f"Intact ({ao}/{an} proviral copy rows)" if ao > 0 else f"Disrupted / deleted (0/{an} proviral copy rows)"
                 n_unloc_fixed += 1
                 continue
 
@@ -635,6 +662,41 @@ def main():
             else:
                 x.pop("frag", None)
 
+            # Recompute acc_st cleanly from reconciled 292-donor panel counts and Rec boundary fix
+            if x.get("acc"):
+                acc_g = "np9" if x.get("pt") == "Type 1" or x.get("acc") == "Np9" else "rec"
+                if x.get("routes_all_prv"):
+                    a_tot = x["routes_all_prv"]["n"]
+                    a_ok = x["routes_all_prv"].get(acc_g, 0)
+                    a_unit = "proviruses"
+                elif x.get("frag_routes"):
+                    a_tot = x["frag_routes"]["n"]
+                    a_ok = x["frag_routes"].get(acc_g, 0)
+                    a_unit = "fragments"
+                else:
+                    a_tot = 0
+                    a_ok = 0
+                    a_unit = ""
+                if a_tot > 0:
+                    if a_ok > 0:
+                        x["acc_st"] = f"Intact ({a_ok}/{a_tot} {a_unit})"
+                    else:
+                        ad = (new_hml2_div.get(loc) or {}).get("dis", {}).get(acc_g) or {}
+                        dom_k = max(
+                            ("stop", "fs", "start", "ins", "del", "abs", "miss"),
+                            key=lambda k: int(ad.get(k) or 0),
+                        )
+                        dom_v = int(ad.get(dom_k) or 0)
+                        if dom_k == "stop" and dom_v > 0 and ad.get("stop_lbl"):
+                            x["acc_st"] = f"Nonsense · {ad['stop_lbl']} (0/{a_tot} {a_unit})"
+                        elif dom_k in ("stop", "fs", "start", "ins") and dom_v > 0:
+                            lbl_map = {"stop": "Nonsense", "fs": "Frameshift", "start": "Start lost", "ins": "Insertion"}
+                            x["acc_st"] = f"{lbl_map[dom_k]} (0/{a_tot} {a_unit})"
+                        else:
+                            x["acc_st"] = f"Disrupted / deleted (0/{a_tot} {a_unit})"
+                else:
+                    x["acc_st"] = ""
+
         elif x.get("routes") and not x.get("cnv"):
             # E.g. HML-2_17p13.1_hg38 (not in Table S5)
             old_rt = dict(x["routes"])
@@ -643,41 +705,56 @@ def main():
             x["routes_non_s5"] = old_rt
             x["routes"] = None
 
+        # Ensure HGNC:39026 ERVK-19 alias is searchable on CURATED_ERVK-28 (HML-2_19q12 / K(C19),
+        # verified identical locus chr19:27,637,497-27,646,574 - matching UniProt O71037 5/5 peptides).
+        if x.get("id") == "CURATED_ERVK-28":
+            aliases = [a.strip() for a in (x.get("alias") or "").split(",") if a.strip()]
+            if "ERVK-19" not in aliases:
+                if "ERVK-28" in aliases:
+                    aliases.insert(aliases.index("ERVK-28") + 1, "ERVK-19")
+                else:
+                    aliases.append("ERVK-19")
+                x["alias"] = ", ".join(aliases)
+
     save_json(DATA / "hml2_322.json", hml2)
 
-    # 4. Fix te_orfs_16013.json.gz denominators (Issue 2a) and durable unique UIDs (Issue 5a)
-    # Always derive nh directly from upstream 02_master_locus_catalog_GRCh38.tsv (and the exact
-    # autosomal 377-donor panel ceiling of 754 phased haplotypes) so repeated runs are byte-identical
-    # and never depend on mutable fields or ambiguous 03_polymorphic_traits feature-subset counts.
+    # 4. Fix te_orfs_16013.json.gz denominators (single-frame 754-haplotype combine) and durable unique UIDs.
+    # Uses data_sources/04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz aggregated directly from
+    # pan_herv_orf_records_GRCh38.tsv (752 haps, excluding collapsed hg002v1#1, fail-closed presence_call)
+    # plus split hg002v1#mat and hg002v1#pat extraction manifests and pan_herv_clean_pfam_orfs_GRCh38.tsv.gz.
     r02 = {}
-    with open(PAN_REF / "02_master_locus_catalog_GRCh38.tsv", encoding="utf-8") as fh:
-        for r in csv.DictReader(fh, delimiter="\t"):
-            r02[r["locus_id"]] = int(r["n_interrogated_haps"])
+    if (PAN_REF / "02_master_locus_catalog_GRCh38.tsv").is_file():
+        with open(PAN_REF / "02_master_locus_catalog_GRCh38.tsv", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                r02[r["locus_id"]] = int(r["n_interrogated_haps"])
 
-    # Exact upstream alias for the 3 HML-2_19p12c ORF rows renamed during HML-2 merge
+    r04_by_coord = defaultdict(list)
+    if TABLE_04.is_file():
+        with open(TABLE_04, encoding="utf-8") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                r04_by_coord[(r["chrom"], int(r["start"]), int(r["end"]), r["feature_name"])].append(r)
+
+    te754 = {}
+    with gzip.open(SINGLEFRAME_754, "rt", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            te754[(r["locus_id"], r["feature_name"])] = r
+
+    # Exact upstream aliases for renamed/merged HML-2 ORF rows (also resolved via TABLE_04 coordinates)
     alias_02 = {
         "HML-2_19p12c": "DISCOV_HERV_K_chr19_22231576_22231577",
     }
 
-    n_panel_754 = 0
-    n_withheld_xy = 0
-    n_withheld_auto = 0
-    n_withheld_missing = 0
-    n_recomp = 0
+    n_sf754 = 0
+    n_withheld = 0
     seen_uids = set()
-    mismatch_note = (
-        "Withheld: intact count comes from the split 754-haplotype ORF table "
-        "(hg002v1 mat/pat), whereas the only local locus-level callable denominator is the "
-        "pre-split 753-haplotype catalog count, so intact count exceeds interrogated count by 1."
-    )
-    missing_note = "Withheld: no verified local locus-level callable haplotype denominator is available."
+    missing_note = "Withheld: no verified single-frame 754-haplotype callable count is available."
 
     for o in te_orfs:
         lid = o["lid"]
         ft = o["ft"]
         chrom = o.get("c") or ""
-        s = o.get("s") or 0
-        e = o.get("e") or 0
+        s = int(o.get("s") or 0)
+        e = int(o.get("e") or 0)
         st = o.get("st") or "."
         uid = f"teorf:{lid}:{ft}:{chrom}:{s}-{e}:{st}"
         assert uid not in seen_uids, f"Duplicate durable UID: {uid}"
@@ -685,56 +762,50 @@ def main():
         o["uid"] = uid
 
         n_int = int(o.get("n_int") or 0)
-        geve_src = o.get("geve_src") or lid
-        nh_02 = r02.get(geve_src)
-        src_tag = "02_catalog_753"
-        if nh_02 is None:
-            nh_02 = r02.get(lid)
-        if nh_02 is None and lid in alias_02:
-            nh_02 = r02.get(alias_02[lid])
-            src_tag = "02_catalog_753_alias"
+        rec = None
+        cands = r04_by_coord.get((chrom, s, e, ft), [])
+        if len(cands) == 1:
+            rec = te754.get((cands[0]["locus_id"], ft))
+        elif len(cands) > 1:
+            for cr in cands:
+                if int(cr["n_haplotypes_intact"]) == n_int and (cr["locus_id"], ft) in te754:
+                    rec = te754[(cr["locus_id"], ft)]
+                    break
+        if rec is None:
+            geve_src = o.get("geve_src") or lid
+            rec = te754.get((geve_src, ft)) or te754.get((lid, ft)) or te754.get((alias_02.get(lid, ""), ft))
 
         # Reset derived denominator fields deterministically before assigning fresh values
         for fk in ("nh_753", "nh_flag", "nh_note", "nh_src"):
             o.pop(fk, None)
 
-        if chrom not in ("chrX", "chrY") and n_int == 754:
-            # 377 diploid donors = 754 total phased haplotypes; n_int == 754 forces nh == 754 exactly.
-            assert nh_02 == 753, f"{uid}: unexpected nh_02={nh_02} for n_int=754"
-            o["nh"] = 754
-            o["freq"] = 1.0
-            o["nh_753"] = 753
-            o["nh_src"] = "panel_max_754"
-            n_panel_754 += 1
-        elif nh_02 is not None and nh_02 > 0 and n_int <= nh_02:
-            o["nh"] = int(nh_02)
-            o["freq"] = round(n_int / nh_02, 4)
-            o["nh_src"] = src_tag
-            n_recomp += 1
-        elif nh_02 is not None and n_int > nh_02:
-            assert n_int - nh_02 == 1, f"{uid}: unexpected excess n_int={n_int} vs nh_02={nh_02}"
-            o["nh_753"] = int(nh_02)
-            o["nh"] = None
-            o["freq"] = None
-            o["nh_src"] = "withheld_hg002_split"
-            o["nh_flag"] = "denom_mismatch_hg002_split"
-            o["nh_note"] = mismatch_note
-            if chrom in ("chrX", "chrY"):
-                n_withheld_xy += 1
-            else:
-                n_withheld_auto += 1
+        if rec is not None:
+            src_lid = rec["locus_id"]
+            n_int_sf = int(rec["n_intact_754"])
+            nh_sf = int(rec["n_interrogated"])
+            assert n_int_sf == n_int, f"{uid}: n_int {n_int} != single-frame {n_int_sf} ({src_lid})"
+            assert 0 < nh_sf <= 754, f"{uid}: invalid nh_sf={nh_sf}"
+            assert 0 <= n_int <= nh_sf, f"{uid}: n_int {n_int} > nh_sf {nh_sf}"
+            o["nh"] = nh_sf
+            o["freq"] = round(n_int / nh_sf, 4)
+            o["nh_src"] = "singleframe_754_combine"
+            nh_02 = r02.get(src_lid)
+            if nh_02 is not None and nh_02 != nh_sf:
+                o["nh_753"] = int(nh_02)
+            n_sf754 += 1
         else:
             o["nh"] = None
             o["freq"] = None
             o["nh_src"] = "withheld_missing_denom"
             o["nh_flag"] = "denom_missing_local"
             o["nh_note"] = missing_note
-            n_withheld_missing += 1
+            n_withheld += 1
 
-    # Double-check zero rows exceed denominator and zero capped/orphaned ratios remain
+    # Double-check zero rows exceed denominator and zero capped/orphaned/withheld ratios remain
     bad = [o for o in te_orfs if o.get("nh") is not None and (o["n_int"] > o["nh"] or o["nh"] <= 0)]
     assert not bad, f"Found {len(bad)} rows still exceeding denominator!"
-    assert all(bool(o.get("nh_src")) for o in te_orfs), "Every te_orfs row must carry nh_src!"
+    assert n_withheld == 0, f"Expected 0 withheld te_orfs rows, got {n_withheld}!"
+    assert all(o.get("nh_src") == "singleframe_754_combine" for o in te_orfs), "Unexpected nh_src!"
     assert all((o.get("nh") is None) == (o.get("freq") is None) for o in te_orfs), "nh/freq null mismatch!"
     save_json(DATA / "te_orfs_16013.json.gz", te_orfs)
 
@@ -743,9 +814,8 @@ def main():
     print(f"  HML-2 unk_r loci: {len(new_unk_r)}")
     print(f"  HML-2 routes: prv_hap={n_routes_prv}, table_s8_copy={n_routes_s8}, frag_hap={n_routes_frag}, unloc_cleaned={n_unloc_fixed}")
     print(
-        f"  TE ORFs ({len(te_orfs)}): unique_uids={len(seen_uids)}, catalog_753={n_recomp}, "
-        f"panel_max_754={n_panel_754}, withheld_xy={n_withheld_xy}, withheld_auto={n_withheld_auto}, "
-        f"withheld_missing={n_withheld_missing}"
+        f"  TE ORFs ({len(te_orfs)}): unique_uids={len(seen_uids)}, singleframe_754_combine={n_sf754}, "
+        f"withheld={n_withheld}"
     )
 
 

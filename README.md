@@ -19,7 +19,7 @@ Reference annotation, insertion presence, proviral structure, and intact coding 
 | **HPRC Release 2 graph & ncORF series** | **231 diploid assemblies** | `462` (`463` incl. CHM13; up to `346` chrX, `116` chrY) | HPRC Release 2 minigraph-cactus wave VCF full-span structural variation and GENCODE Phase-I Ribo-seq ORF genotyping. |
 
 Paired examples in the 292-donor structural series:
-- **HML-2 1q22 (`K102`, `ERVK-7`):** `581` provirus and `3` solo-LTR of `584` autosomal haplotypes; canonical `gag` ORF on `223` of `581` proviral alleles. In the separate 377-donor domain survey: `751` of `753` scored haplotypes carry a passing Pfam-verified `gag` ATG-ORF (`ref_core_max_aa = 434 aa`), and `295` of `751` meet the restoration length rule (`>= 500 aa`).
+- **HML-2 1q22 (`K102`, `ERVK-7`):** `581` provirus and `3` solo-LTR of `584` autosomal haplotypes; canonical `gag` ORF on `223` of `581` proviral alleles. In the separate 377-donor domain survey (single-frame 754-haplotype denominators including split `hg002v1` mat/pat): `751` of `754` scored haplotypes carry a passing Pfam-verified `gag` ATG-ORF (`ref_core_max_aa = 434 aa`), and `295` of `751` meet the restoration length rule (`>= 500 aa`).
 - **HML-2 8q11.23 (`HML-2_8q11.23_new`):** `1` provirus and `583` solo-LTR of `584` autosomal haplotypes.
 
 ### Fiber-seq Single-Molecule Chromatin (HPRC Release 2 FIRE)

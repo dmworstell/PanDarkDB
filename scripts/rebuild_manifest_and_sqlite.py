@@ -480,14 +480,13 @@ def main():
             "domain_survey_377": (
                 "Strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype "
                 "(pan_herv/orf/clean_release.py, split 754-haplotype frame). n_int counts haplotypes carrying at least one passing Pfam-verified ORF "
-                "(not necessarily full canonical viral length). Callable denominators (nh) come from 02_master_locus_catalog_GRCh38.tsv "
-                "(pre-split 753-haplotype frame) when n_int <= nh_02, or 754 when autosomal n_int == 754 (panel_max_754). "
-                "When n_int exceeds nh_02 by 1 (the hg002v1#1 split difference) and is below 754, nh and freq are explicitly withheld (NULL) "
-                "rather than capped at 1.0 (denom_mismatch_hg002_split). Rows with n_int <= nh_02 can differ in denominator by at most 1 haplotype "
-                "until the full per-haplotype ORF table on HPC is re-aggregated in one frame. "
+                "(not necessarily full canonical viral length). Callable denominators (nh) are re-aggregated in the exact same split 754-haplotype frame "
+                "(data_sources/04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz; 752 haplotypes from pan_herv_orf_records_GRCh38.tsv with fail-closed "
+                "presence_call excluding collapsed hg002v1#1, plus split hg002v1#mat and hg002v1#pat extraction manifests and clean_pfam_orfs). "
+                "All 15,052 rows have exact single-frame denominators (0 withheld; nh_753_ref retains the legacy 753-haplotype catalog count where it differs). "
                 "n_res (restoration call) counts haplotypes where eff_ref = max(ref_core_aa, ref_pad_aa) "
                 "is 0, OR orf_aa_len >= 1.15 * eff_ref AND (orf_aa_len - eff_ref) >= 30 aa. "
-                "For HML-2 1q22 gag, eff_ref = 434 aa, so restoration requires >= 500 aa (295 of 751 Pfam-ORF haplotypes; 751 of 753 scored)."
+                "For HML-2 1q22 gag, eff_ref = 434 aa, so restoration requires >= 500 aa (295 of 751 Pfam-ORF haplotypes; 751 of 754 scored)."
             ),
             "hml2_structural_292": (
                 "Canonical full-length reading-frame and ribosomal-frameshift routes evaluated strictly across proviral alleles "
@@ -502,6 +501,14 @@ def main():
             "ncorfs_primary_key": ["id", "track"],
             "te_orfs_primary_key": ["record_uid"],
         },
+        "source_tables": {
+            "te_orf_754hap_singleframe_counts": {
+                "path": "data_sources/04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz",
+                "bytes": os.path.getsize(os.path.join(ROOT, "data_sources", "04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz")),
+                "sha256": sha256_file(os.path.join(ROOT, "data_sources", "04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz")),
+                "rows": 16013,
+            },
+        } if os.path.isfile(os.path.join(ROOT, "data_sources", "04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz")) else {},
         "assets": asset_sha256,
         "files": files_manifest,
     }

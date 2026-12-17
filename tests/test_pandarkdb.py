@@ -106,7 +106,7 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertEqual((k102["cnv"]["prv"], k102["cnv"]["sltr"], k102["cnv"]["el"]), (581, 3, 584))
         self.assertEqual((k102["routes"]["gag"], k102["routes"]["n"]), (223, 581))
         k102_orfs = {o["ft"]: o for o in self.te_orfs if o["lid"] == k102["id"]}
-        self.assertEqual((k102_orfs["gag"]["n_int"], k102_orfs["gag"]["nh"], k102_orfs["gag"]["n_res"]), (751, 753, 295))
+        self.assertEqual((k102_orfs["gag"]["n_int"], k102_orfs["gag"]["nh"], k102_orfs["gag"]["n_res"]), (751, 754, 295))
 
         q8 = next(x for x in self.hml2 if x.get("loc") == "HML-2_8q11.23_new")
         self.assertEqual((q8["cnv"]["prv"], q8["cnv"]["sltr"], q8["cnv"]["el"]), (1, 583, 584))
@@ -242,10 +242,8 @@ console.log(JSON.stringify(out));
         self.assertEqual((d1["gag"]["stop_lbl"], d1["pro"]["stop_lbl"], d1["pol"]["stop_lbl"]), ("R179*", "R9*", "R178*"))
         self.assertEqual((d1["pol"]["canon"], d1["env"]["canon"]), (874, 581))
         self.assertEqual(hml2_div["HML-2_Xq28a"]["dis"]["env"]["stop_lbl"], "W132*")
-        # Every HML-2 domain whose primary disruption is stop >= 5% must carry stop_aa,
-        # except HML-2_19p12d pro (stop=1; absent from solo-LTR carrier MSA) and
-        # HML-2_19q13.42 rec (LTR-bearing remnant reclassified as Nonsense with P105del in
-        # catalog_reclassified.tsv; no stop index is emitted in missense_rec).
+        # Every HML-2 domain whose primary disruption is stop >= 5% must carry stop_aa
+        # (including HML-2_19q13.42 rec P105* and HML-2_19p12d pro S264*, verified from alignments).
         unloc = []
         for loc, entry in hml2_div.items():
             if not isinstance(entry, dict):
@@ -259,11 +257,22 @@ console.log(JSON.stringify(out));
                 if (d.get("stop") or 0) > (d.get("fs") or 0) and (d.get("stop") or 0) > (d.get("del") or 0):
                     if not d.get("stop_aa"):
                         unloc.append((loc, g, d.get("stop")))
-        self.assertEqual(
-            unloc,
-            [("HML-2_19p12d", "pro", 1), ("HML-2_19q13.42", "rec", 583)],
-            f"Unexpected unlocalized HML-2 stops: {unloc}",
-        )
+        self.assertEqual(unloc, [], f"Unexpected unlocalized HML-2 stops: {unloc}")
+        d19q = hml2_div["HML-2_19q13.42"]["dis"]["rec"]
+        self.assertEqual((d19q.get("stop_aa"), d19q.get("stop_lbl"), d19q.get("pos")), (105, "P105*", "P105*"))
+        d19p = hml2_div["HML-2_19p12d"]["dis"]["pro"]
+        self.assertEqual((d19p.get("stop_aa"), d19p.get("stop_lbl")), (264, "S264*"))
+        d1q24 = hml2_div["HML-2_1q24.1"]["dis"]["rec"]
+        self.assertEqual((d1q24.get("stop_aa"), d1q24.get("stop_lbl")), (20, "R20*"))
+        by_loc_h = {x.get("loc"): x for x in self.hml2 if x.get("loc")}
+        self.assertEqual(by_loc_h["HML-2_19q13.42"]["acc_st"], "Nonsense · P105* (0/583 fragments)")
+        self.assertNotIn("Intact", by_loc_h["HML-2_1q21.3"].get("acc_st") or "")
+        for x in self.hml2:
+            if (x.get("cnv") or {}).get("scope") == "physical_locus":
+                ast = x.get("acc_st") or ""
+                for stale in ("/585 ", "/586 ", "/587 ", "/588 ", "588 proviruses"):
+                    self.assertNotIn(stale, ast, f"Stale acc_st on {x.get('loc')}: {ast}")
+        self.assertIn("ERVK-19", by_loc_h["HML-2_19q12"].get("alias") or "")
 
         # Verify multi-lesion schematic labels on 1q22 and 5q33.3 via Node vm
         app_js = os.path.join(DOCS, "js", "app.js")
@@ -366,24 +375,24 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
         self.assertNotEqual(fh[0]["uid"], fh[1]["uid"])
         withheld = []
         for o in self.te_orfs:
-            self.assertTrue(o.get("nh_src"), o["uid"])
+            self.assertEqual(o.get("nh_src"), "singleframe_754_combine", o["uid"])
             self.assertEqual(o.get("nh") is None, o.get("freq") is None, o["uid"])
             if o.get("nh") is not None:
+                self.assertGreater(o["nh"], 0, o["uid"])
+                self.assertLessEqual(o["nh"], 754, o["uid"])
                 self.assertLessEqual(o["n_int"], o["nh"], o["uid"])
             else:
-                self.assertEqual(o.get("nh_flag"), "denom_mismatch_hg002_split", o["uid"])
-                self.assertEqual(o["n_int"] - o["nh_753"], 1, o["uid"])
                 withheld.append(o)
-        self.assertEqual(len(withheld), 1110)
+        self.assertEqual(len(withheld), 0)
 
-        # SQLite te_orfs schema & NULL withheld values
+        # SQLite te_orfs schema & zero NULL denominators
         conn = sqlite3.connect(SQLITE)
         pk_cols = [r[1] for r in conn.execute("PRAGMA table_info(te_orfs)").fetchall() if r[5] > 0]
-        null_cnt = conn.execute("SELECT COUNT(*) FROM te_orfs WHERE total_haps IS NULL AND intact_freq IS NULL").fetchone()[0]
+        null_cnt = conn.execute("SELECT COUNT(*) FROM te_orfs WHERE total_haps IS NULL OR intact_freq IS NULL").fetchone()[0]
         over_cnt = conn.execute("SELECT COUNT(*) FROM te_orfs WHERE total_haps IS NOT NULL AND n_intact > total_haps").fetchone()[0]
         conn.close()
         self.assertEqual(pk_cols, ["record_uid"])
-        self.assertEqual(null_cnt, 1110)
+        self.assertEqual(null_cnt, 0)
         self.assertEqual(over_cnt, 0)
 
         # Release ID & manifest checks
@@ -432,8 +441,9 @@ const code = sliceFn('const PAN_BUILD_DATE =', '\nfunction toggleMobileFilters('
   + '\n' + sliceFn('function buildUnifiedExportRows(', '\nfunction exportUnifiedBed6(')
   + '\n' + sliceFn('function exportLookupOrfs(', '\nfunction exportActiveTable(')
   + '\nconst mk = (x, kind="hml2") => ({uid: kind+":"+x.id, kind, name:x.loc||x.id, subId:x.id, chrom:x.c, start:x.s, end:x.e, strand:x.st, globalFreq:x.pf, cnv:x.cnv, raw:x, isUnlocalized:isUnlocalizedBucket(x.cnv,x), how:"", varLabel:"", typeLabel:"", origin:"", note:""});'
-  + '\nconst DB = { orfsByLocus: { [p.xp_orf.lid]: [p.xp_orf] } };'
-  + '\nconst xpRec = { uid:"loc:"+p.xp_orf.lid, kind:"locus", name:p.xp_orf.lid, subId:p.xp_orf.lid, chrom:"chrX", start:1, end:2, strand:"+", raw:{id:p.xp_orf.lid, c:"chrX", nh:560, np:560}, cnv:null };'
+  + '\nconst synthWithheld = Object.assign({}, p.xp_orf, { uid: "teorf:SYNTH:orf:chr1:1-2:+", nh: null, freq: null, nh_flag: "denom_mismatch_hg002_split", nh_753: 560 });'
+  + '\nconst DB = { orfsByLocus: { [p.xp_orf.lid]: [p.xp_orf, synthWithheld] } };'
+  + '\nconst xpRec = { uid:"loc:"+p.xp_orf.lid, kind:"locus", name:p.xp_orf.lid, subId:p.xp_orf.lid, chrom:"chrX", start:1, end:2, strand:"+", raw:{id:p.xp_orf.lid, c:"chrX", nh:561, np:561}, cnv:null };'
   + '\nconst lookupHits = [xpRec];'
   + '\nexportLookupOrfs();'
   + '\nconst uni = buildUnifiedExportRows([mk(p.k102), mk(p.p7), mk(p.q11), mk(p.acro2), xpRec]);'
@@ -448,9 +458,15 @@ vm.runInNewContext(code, ctx);
         self.assertEqual(orow["record_uid"], xp_orf["uid"])
         self.assertEqual(orow["release_id"], rid)
         self.assertEqual(orow["intact_haps"], 561)
-        self.assertEqual(orow["total_haps"], "")
-        self.assertEqual(orow["intact_pct"], "")
-        self.assertEqual(orow["denom_flag"], "denom_mismatch_hg002_split")
+        self.assertEqual(orow["total_haps"], 561)
+        self.assertEqual(orow["intact_pct"], "100.0")
+        self.assertEqual(orow["denom_flag"], "")
+        self.assertEqual(orow["denom_source"], "singleframe_754_combine")
+        # Defensive check: a synthetic null-denominator row still exports blank & withheld (never capped)
+        srow = dict(zip(oh, out["orfExp"]["rows"][1]))
+        self.assertEqual(srow["total_haps"], "")
+        self.assertEqual(srow["intact_pct"], "")
+        self.assertEqual(srow["denom_flag"], "denom_mismatch_hg002_split")
         uh = out["uni"]["hdr"]
         urows = [dict(zip(uh, r)) for r in out["uni"]["rows"]]
         self.assertEqual(urows[0]["series_292_canon_gag_of_provirus"], "223/581")
@@ -463,7 +479,7 @@ vm.runInNewContext(code, ctx);
         self.assertEqual(urows[3]["global_freq_pct"], "")
         self.assertEqual(urows[3]["series_292_eligible_haps"], "")
         self.assertEqual(urows[3]["series_292_group_observed_haps"], 277)
-        self.assertIn("withheld", urows[4]["series_377_pfam_orfs"])
+        self.assertIn("561/561", urows[4]["series_377_pfam_orfs"])
         self.assertNotIn("561/560", urows[4]["series_377_pfam_orfs"])
 
     def test_audit2_settings_import_preserves_chip_sort_and_privacy(self):
@@ -584,8 +600,10 @@ vm.runInNewContext(body, ctx);
                 rows = json.loads(resp.read())["results"]
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["n_intact"], 561)
-            self.assertIsNone(rows[0]["total_haps"])
-            self.assertIsNone(rows[0]["intact_freq"])
+            self.assertEqual(rows[0]["total_haps"], 561)
+            self.assertEqual(rows[0]["intact_freq"], 1.0)
+            self.assertEqual(rows[0]["denom_source"], "singleframe_754_combine")
+            self.assertIsNone(rows[0]["denom_flag"])
         finally:
             srv.shutdown()
             srv.server_close()

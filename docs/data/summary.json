@@ -1,7 +1,7 @@
 {
   "build_date": "2026-12-17",
-  "release_id": "2026-12-17-399b2f9b",
-  "release_short_id": "399b2f9b",
+  "release_id": "2026-12-17-43ab6030",
+  "release_short_id": "43ab6030",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -57,12 +57,9 @@
     "te_loci_overlapping_hml2_deduped": 186,
     "te_loci_unique_in_browser": 9173,
     "pfam_te_orfs_optional": 15052,
-    "pfam_te_orfs_withheld_denom": 1110,
+    "pfam_te_orfs_withheld_denom": 0,
     "pfam_te_orfs_denom_sources": {
-      "02_catalog_753": 11518,
-      "02_catalog_753_alias": 3,
-      "panel_max_754": 2421,
-      "withheld_hg002_split": 1110
+      "singleframe_754_combine": 15052
     },
     "rescued_te_orfs": 6165,
     "poly_traits": 2432,

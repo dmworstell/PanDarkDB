@@ -274,7 +274,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-17';
-const PAN_RELEASE_ID = '2026-12-17-399b2f9b';
+const PAN_RELEASE_ID = '2026-12-17-43ab6030';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 let activeLookupMode = false;
 let lastFocusedEl = null;
@@ -2010,27 +2010,27 @@ async function init() {
 
   try {
     const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv] = await Promise.all([
-      fetchJsonMaybeGz('data/cytobands_hg38.json?r=399b2f9b'),
-      fetchJsonMaybeGz('data/ncorfs.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/epigenome_76.json?r=399b2f9b'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=399b2f9b'),
-      fetchJsonMaybeGz('data/hml2_322.json?r=399b2f9b'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/donors_377.json?r=399b2f9b'),
-      fetchJsonMaybeGz('data/fasta_catalog.json?r=399b2f9b'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=399b2f9b'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=399b2f9b').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=399b2f9b').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=399b2f9b').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=399b2f9b').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/cytobands_hg38.json?r=43ab6030'),
+      fetchJsonMaybeGz('data/ncorfs.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/epigenome_76.json?r=43ab6030'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=43ab6030'),
+      fetchJsonMaybeGz('data/hml2_322.json?r=43ab6030'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/donors_377.json?r=43ab6030'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?r=43ab6030'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=43ab6030'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=43ab6030').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=43ab6030').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=43ab6030').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=43ab6030').catch(() => ({ _meta: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -8722,7 +8722,7 @@ function openRecordSheet(r, pushUrl = true) {
     if (allDisplayOrfs.length) {
       const firstVerifiedNh = allDisplayOrfs.map(o => o.isCuratedRoute ? o.nh : getOrfVerifiedNh(o)).find(v => v != null) || null;
       const orfHdrNote = firstVerifiedNh != null ? `${firstVerifiedNh} HPRC haps` : '377-donor scan';
-      const orfSecTip = `Automated Pfam-A domain scan||Share of scored HPRC haplotypes carrying any strict-ATG ≥100 aa ORF with a Pfam-A domain (377-donor pan-TE scan). This includes truncated ORFs below canonical full-length protein size and is distinct from full-length canonical intactness. Rows whose intact count exceeds the pre-split 753-haplotype catalog denominator have their rate withheld.`;
+      const orfSecTip = `Automated Pfam-A domain scan||Share of scored HPRC haplotypes carrying any strict-ATG ≥100 aa ORF with a Pfam-A domain (377-donor, 754-haplotype pan-TE scan, denominators re-aggregated in the exact same split 754-haplotype frame including hg002v1 mat/pat). This includes truncated ORFs below canonical full-length protein size and is distinct from full-length canonical intactness.`;
       const rtMap = hasCuratedHml2Routes ? { gag: ['gag', 'canonical Gag'], pro: ['gag_pro', 'Gag-Pro'], pol: ['gag_pro_pol', 'Gag-Pro-Pol'], env: [hml2Pt === 'Type 1' ? 't1_env' : 'env', hml2Pt === 'Type 1' ? 'T1 Env (theor.)' : 'canonical Env'] } : {};
       const orfTableHtml = `<div class="table-surface"><table>
           <colgroup><col style="width:44%" /><col style="width:28%" /><col style="width:28%" /></colgroup>
