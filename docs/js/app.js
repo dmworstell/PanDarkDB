@@ -211,7 +211,7 @@ function buildHml2ExtraOrfRows(x, existingOrfs) {
   if (pt === 'Type 1' && (rt.t1_env || 0) > 0 && !existingFts.has('env')) {
     extra.push({
       ft: 't1_env', title: 'Type 1 Env (theoretical, Δ292)', dom: 'Δ292 reading frame (lacks Env signal peptide)',
-      ref_aa: 602, mod_aa: 602, max_aa: 602, n_int: rt.t1_env, nh: n, freq: rt.t1_env / n, n_res: 0, isCuratedRoute: true,
+      ref_aa: 581, mod_aa: 581, max_aa: 581, n_int: rt.t1_env, nh: n, freq: rt.t1_env / n, n_res: 0, isCuratedRoute: true,
     });
   }
   if ((pt === 'Type 2' || (rt.rec || 0) > 0) && !existingFts.has('rec')) {
@@ -1342,7 +1342,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     const how = rescued
       ? `${fl.title} restoration call (377-donor survey): ${x.n_res}/${x.n_int || x.nh || 754} scored haps (max ${x.max_aa || x.mod_aa} vs. ref ${x.ref_aa} aa)`
       : (x.env_cls ? `${x.env_cls} · ${x.mod_aa} aa · ${Math.round((x.freq ?? 0) * 100)}%`
-        : `Intact ${x.mod_aa} aa ${fl.title} in ${Math.round((x.freq ?? 0) * 100)}% of haps` + (pDelta ? ` · ${pDelta}` : ''));
+        : `${x.mod_aa} aa ${fl.title} Pfam ORF in ${Math.round((x.freq ?? 0) * 100)}% of haps` + (pDelta ? ` · ${pDelta}` : ''));
     unified.push({
       uid: `teorf:${x.lid}:${x.ft}`, cat: 'teorf',
       name: `${x.lid}`, subId: `${x.sub} · ${fl.title}`,
@@ -1352,7 +1352,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       origin: 'HPRC Release 2+3 Pfam-verified TE ORF catalog',
       typeLabel: `${cleanClassLabel(x.cls)} ORF`, typeSub: fl.title, hml2Type: x.pt || '', accOrf: '',
       varTier, varLabel, how,
-      note: x.gn ? `Near ${x.gn}` : `${x.n_int} / ${x.nh || 754} intact`,
+      note: x.gn ? `Near ${x.gn}` : `${x.n_int} / ${x.nh || 754} ≥100 aa Pfam ORF`,
       ccre: '', tfbs: '', ntf: 0, hasCcre: false, hasTfbs: false,
       teExonInfo: '', hasTeExon: false, polyTeInfo: '', hasPolyTe: false, routesStr: '',
       globalFreq: x.freq, afr: x.afr, amr: x.amr, eas: x.eas, eur: x.eur, sas: x.sas, tagSnp: '', tagR2: null, hasCnv: false, isArray: false, cnv: null,
@@ -1602,7 +1602,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     } else if (r.kind === 'sololtr') {
       r.freqWhat = `${r.raw.sub} solo-LTR presence`;
     } else if (r.kind === 'teorf') {
-      r.freqWhat = `Intact ${formatOrfLabel(r.raw, r.raw.pt).title} (${r.raw.mod_aa} aa)`;
+      r.freqWhat = `${formatOrfLabel(r.raw, r.raw.pt).title} ≥100 aa Pfam ORF (${r.raw.mod_aa} aa)`;
     } else {
       r.freqWhat = '';
     }
@@ -3854,6 +3854,44 @@ function arrayDistBars(dist, total) {
   }).join('')}</div>`;
 }
 
+function findOverlappingRnaRecords(r) {
+  if (!r || !r.chrom || !(r.start > 0) || !Array.isArray(DB.unified)) return [];
+  const rEnd = Math.max(r.end || r.start, r.start);
+  const hits = DB.unified.filter(it =>
+    it.uid !== r.uid &&
+    (it.cat === 'pseudogene' || it.cat === 'lncrna' || it.cat === 'mirna' || it.cat === 'noncoding') &&
+    it.chrom === r.chrom && it.start > 0 && Math.max(it.end || it.start, it.start) >= r.start && it.start <= rEnd
+  );
+  const rnaTxt = String(r.raw?.rna || '').toLowerCase();
+  hits.sort((a, b) => {
+    const aNamed = rnaTxt && a.name && rnaTxt.includes(a.name.split(' (')[0].toLowerCase()) ? 0 : 1;
+    const bNamed = rnaTxt && b.name && rnaTxt.includes(b.name.split(' (')[0].toLowerCase()) ? 0 : 1;
+    if (aNamed !== bNamed) return aNamed - bNamed;
+    const aPg = a.cat === 'pseudogene' ? 0 : 1;
+    const bPg = b.cat === 'pseudogene' ? 0 : 1;
+    if (aPg !== bPg) return aPg - bPg;
+    return ((a.end || a.start) - a.start) - ((b.end || b.start) - b.start);
+  });
+  return hits.slice(0, 6);
+}
+
+function renderOverlappingRnaHtml(r) {
+  const hits = findOverlappingRnaRecords(r);
+  const bits = hits.map(it => {
+    const strand = it.strand ? ` (${it.strand})` : '';
+    const sub = it.ensg ? ` · ${it.ensg}` : '';
+    const label = it.name || it.subId || it.uid;
+    return `<button type="button" class="act-link" onclick="openRecordSheet(DB.byUid['${esc(it.uid)}'])">${esc(label)}</button><span class="note-line"> ${esc(it.typeLabel || it.cat)}${esc(strand)}${esc(sub)}</span>`;
+  });
+  const rawRna = String(r.raw?.rna || '').trim();
+  if (rawRna) {
+    const firstTok = rawRna.split(/[;,]/)[0].split(' (')[0].trim().toLowerCase();
+    const already = hits.some(it => String(it.name || '').toLowerCase().includes(firstTok));
+    if (!already) bits.unshift(`<span>${esc(rawRna)}</span>`);
+  }
+  return bits.join('<br/>');
+}
+
 function renderRegBlock(r) {
   if (!r.hasCcre && !r.hasTfbs && !r.teExonInfo && !r.polyTeInfo) return '';
   const tfBtns = r.tfbs
@@ -3911,7 +3949,7 @@ function renderPanGtexBlock(r) {
   const burnKey = resolveHml2BurnKey(r);
   if (burnKey === '__K113_ABSENT__') {
     return `<div class="sheet-sec" id="pan-gtex-sec">
-      <h4>Normal human tissue expression (GTEx)</h4>
+      <h4>Normal human tissue expression</h4>
       <div class="svg-flat" style="font-size:12px;line-height:1.5;color:#334155;">
         <strong>Not quantifiable in standard GRCh38 GTEx atlases.</strong> Polymorphic non-reference HML-2 insertions such as HERV-K113 are absent from GRCh38 (and T2T-CHM13), so Burn et al. 2022 (<em>PLOS Biology</em>) explicitly excluded them from GTEx v8 Telescope quantification. Note that the row labeled <span class="mono">19p12b</span> in Burn et al. 2022 S1 Data corresponds to a distinct hg38-present 19p12 locus, not HERV-K113.
       </div>
@@ -3919,14 +3957,14 @@ function renderPanGtexBlock(r) {
   }
   if (burnKey) {
     return `<div class="sheet-sec" id="pan-gtex-sec">
-      <h4>Normal human tissue expression (GTEx v8 HML-2 Telescope · Burn et al. 2022)</h4>
+      <h4>Normal human tissue expression</h4>
       <div id="pan-gtex-host"></div>
     </div>`;
   }
   const ensg = (r?.ensg || '').split('.')[0];
   if (!ensg || !ensg.startsWith('ENSG')) return '';
   return `<div class="sheet-sec" id="pan-gtex-sec" style="display:none;">
-    <h4>Normal human tissue expression (GTEx v8 · 54 tissues)</h4>
+    <h4>Normal human tissue expression</h4>
     <div id="pan-gtex-host"><span class="note-line">Loading GTEx v8 expression for ${esc(ensg)}...</span></div>
   </div>`;
 }
@@ -5002,6 +5040,30 @@ function renderProbRow(title, denomNote, segments, extraRightHtml = '') {
   </div>`;
 }
 
+const UNCALLED_REASON_LABELS = {
+  EMPTY_SITE_POSITIVE_EVIDENCE_MISSING: 'Assembly/graph lacked both an insertion call and a positively confirmed empty-site junction (so marked uncalled, not absent).',
+  NO_EXPLICIT_CALLABLE_FLANK_EMPTY_JUNCTION_EVIDENCE: 'Flanking or empty-junction evidence was not callable in this repetitive region.',
+  UNRESOLVED_IN_TABLE_S5: 'Unresolved structural state after artifact filtering.',
+};
+
+function formatUncalledBadge(r, cnv) {
+  if (!cnv) return '';
+  const elN = cnv.el ?? cnv.kn ?? 0;
+  const knN = cnv.kn ?? 0;
+  const unkN = cnv.unk ?? Math.max(0, elN - knN);
+  if (!(unkN > 0)) return '';
+  const chrUnit = r.chrom === 'chrX' ? 'chrX' : (r.chrom === 'chrY' ? 'chrY' : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal' : 'HPRC'));
+  const locKey = r.raw?.loc || '';
+  const codes = DB.hapDiv?.unk_r?.[locKey] || [];
+  const reasons = codes.map(c => UNCALLED_REASON_LABELS[c] || c);
+  const tip = [
+    `${unkN} of ${elN} eligible ${chrUnit} haplotypes uncalled (${knN} called)`,
+    'Distinct from confirmed absent/pre-integration sites.',
+    ...reasons,
+  ].join('||');
+  return `<span class="unk-note" data-tip="${esc(tip)}">+ ${unkN} uncalled</span>`;
+}
+
 function updateLocusStratifier() {
   const host = document.getElementById('what-varies-interactive');
   if (!host || !LOCUS_STRAT_STATE) return;
@@ -5152,10 +5214,11 @@ function updateLocusStratifier() {
     pushSt('S', 'Solo-LTR', 'seg-alt');
     pushSt('F', 'Fragment', 'seg-fs');
     pushSt('A', 'Absent / empty site', 'seg-miss');
-    probRows.push(renderProbRow('Structural state', `${totalSub} ${hasFilter ? 'matched' : 'artifact-filtered'} HPRC haplotypes`, stSegs));
+    const cnv = r.cnv;
+    const unkBadge = !hasFilter ? formatUncalledBadge(r, cnv) : '';
+    probRows.push(renderProbRow('Structural state', `${totalSub} ${hasFilter ? 'matched' : 'artifact-filtered'} HPRC haplotypes`, stSegs, unkBadge));
 
     // Copy number bar (locus-level CNV spectrum from Table S5 when multi-copy)
-    const cnv = r.cnv;
     if (!hasFilter && cnv && cnv.mc > 0 && (cnv.kn || cnv.el)) {
       const Ncnv = cnv.kn || cnv.el;
       const mcPct = (cnv.mc / Ncnv) * 100;
@@ -5184,7 +5247,7 @@ function updateLocusStratifier() {
         if (sc.S) segs.push({ lbl: `Premature stop${stopLbl ? ' (' + stopLbl + ')' : ''}`, pct: (sc.S / sTot) * 100, cnt: `${sc.S}/${sTot}`, cls: 'seg-stop' });
         if (sc.D) segs.push({ lbl: `Major deletion${pos && pos.startsWith('del') ? ' (' + pos + ')' : ''}`, pct: (sc.D / sTot) * 100, cnt: `${sc.D}/${sTot}`, cls: 'seg-del' });
         if (sc.T) segs.push({ lbl: 'Start lost', pct: (sc.T / sTot) * 100, cnt: `${sc.T}/${sTot}`, cls: 'seg-alt' });
-        if (sc.N) segs.push({ lbl: 'Disrupting insertion', pct: (sc.N / sTot) * 100, cnt: `${sc.N}/${sTot}`, cls: 'seg-alt' });
+        if (sc.N) segs.push({ lbl: `Disrupting insertion${disMeta.ins_lbl ? ' (' + disMeta.ins_lbl + (disMeta.ins_detail ? ' ' + disMeta.ins_detail : '') + ')' : ''}`, pct: (sc.N / sTot) * 100, cnt: `${sc.N}/${sTot}`, cls: 'seg-alt' });
         if (sc.A) segs.push({ lbl: 'Structurally deleted', pct: (sc.A / sTot) * 100, cnt: `${sc.A}/${sTot}`, cls: 'seg-miss' });
         if (sc.M) segs.push({ lbl: 'Not called / missing', pct: (sc.M / sTot) * 100, cnt: `${sc.M}/${sTot}`, cls: 'seg-miss' });
 
@@ -5382,8 +5445,8 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
       const elN = cnv.el || N;
       const unkN = cnv.unk ?? Math.max(0, elN - N);
       const chrUnitW = r.chrom === 'chrX' ? 'chrX' : (r.chrom === 'chrY' ? 'chrY' : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal' : 'HPRC'));
-      const structSub = unkN > 0 ? `${N} called of ${elN} eligible ${chrUnitW} haplotypes (${unkN} uncalled)` : `${N} called ${chrUnitW} haplotypes (${elN} eligible)`;
-      rows.push(renderProbRow('Structural state', structSub, segs));
+      const structSub = `${N} called ${chrUnitW} haplotypes (${elN} eligible)`;
+      rows.push(renderProbRow('Structural state', structSub, segs, formatUncalledBadge(r, cnv)));
       if (cnv.mc > 0) {
         const mcPct = (cnv.mc / elN) * 100;
         rows.push(renderProbRow('Copy number', `max ${cnv.max_cp}x per haplotype (${elN} eligible)`, [
@@ -5431,8 +5494,10 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
         const disLbl = o.brk ? formatBreakMechanism(o.brk) : 'Stop / FS / truncated / absent';
         const disCls = o.brk?.m === 'fs' ? 'seg-fs' : (o.brk?.m === 'del' ? 'seg-del' : 'seg-stop');
         const subMeta = o.brk ? `${nh} HPRC haplotypes · ${o.brk.v}` : `${nh} HPRC haplotypes`;
-        rows.push(renderProbRow(`${fl.title} coding frame (${o.mod_aa} aa)`, subMeta, [
-          { lbl: 'Intact ORF', pct: p, cnt: `${nOk}/${nh}`, cls: 'seg-ok' },
+        const profO = getOrfLengthProfile(o);
+        const okLbl = (profO.isFragment || (o.mod_aa > 0 && o.mod_aa < 0.85 * profO.canon)) ? '≥100 aa Pfam ORF (incl. truncated)' : '≥100 aa Pfam ORF';
+        rows.push(renderProbRow(`${fl.title} domain scan (${o.mod_aa} aa modal)`, subMeta, [
+          { lbl: okLbl, pct: p, cnt: `${nOk}/${nh}`, cls: 'seg-ok' },
           { lbl: disLbl, pct: Math.max(0, 100 - p), cnt: `${Math.max(0, nh - nOk)}/${nh}`, cls: disCls },
         ]));
       });
@@ -5863,6 +5928,8 @@ function renderDepthCnvSection(r) {
   const hit = r.kind === 'hml2' ? getHml2DepthCnv(x) : null;
   if (hit) {
     const d = hit.data;
+    const pctFmt = v => v != null ? `${Math.round(v * 100)}%` : '—';
+    const c44 = d.c44 || null;
     if (d.n_rows > 0) {
       const clsStr = d.classes
         ? Object.entries(d.classes).map(([k, v]) => `${k}: ${v}`).join(', ')
@@ -5872,18 +5939,16 @@ function renderDepthCnvSection(r) {
         `Diploid-scaled 2× (body/flank): median ${d.hc_med.toFixed(2)}, range ${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)}`,
         d.body_med != null && d.flank_med != null ? `Median depth: body ${d.body_med.toFixed(1)}× vs. flank ${d.flank_med.toFixed(1)}×${d.het_med != null ? ` · NucFreq het ${d.het_med}%` : ''}` : '',
         clsStr ? `Classes: ${clsStr}` : '',
+        c44 ? `Bayesian multi-copy QC (n=${c44.n}): P(CNV) ${pctFmt(c44.p_cnv)} · P(segdup) ${pctFmt(c44.p_sd)} · P(array) ${pctFmt(c44.p_arr)} · P(assembly error) ${pctFmt(c44.p_err)}` : '',
         '~2.0 = 1 copy/haplotype (diploid); ~1.0 = haploid/hemizygous',
       ].filter(Boolean).join('||');
       summaryRows.push(`<dt>HML-2 read depth</dt><dd class="mono" data-tip="${esc(tip)}"><strong>median CN ${d.hc_med.toFixed(2)}</strong> <span class="depth-meta">(${d.hc_min.toFixed(2)}–${d.hc_max.toFixed(2)}; ${d.n_samp} sample${d.n_samp === 1 ? '' : 's'}, ${d.n_rows} region${d.n_rows === 1 ? '' : 's'})</span></dd>`);
     }
-    if (d.c44) {
-      const c = d.c44;
-      const pctFmt = v => v != null ? `${Math.round(v * 100)}%` : '—';
-      const tip = [
-        `Bayesian multi-copy QC (${c.n} evaluated candidate${c.n === 1 ? '' : 's'})`,
-        `P(true CNV): ${pctFmt(c.p_cnv)} · P(segdup): ${pctFmt(c.p_sd)} · P(array): ${pctFmt(c.p_arr)} · P(assembly error): ${pctFmt(c.p_err)}`,
-      ].join('||');
-      summaryRows.push(`<dt>Multi-copy QC</dt><dd class="mono" data-tip="${esc(tip)}">P(CNV) ${pctFmt(c.p_cnv)} &middot; P(segdup) ${pctFmt(c.p_sd)} &middot; P(array) ${pctFmt(c.p_arr)} &middot; P(err) ${pctFmt(c.p_err)} <span class="depth-meta">(n=${c.n})</span></dd>`);
+    if (c44) {
+      detailBlocks.push(`<div class="note-line" style="font-size:11.3px;margin-bottom:6px;">
+        <strong>Bayesian multi-copy QC</strong> (${c44.n} evaluated candidate${c44.n === 1 ? '' : 's'}):
+        <span class="mono">P(true CNV) ${pctFmt(c44.p_cnv)} &middot; P(segdup) ${pctFmt(c44.p_sd)} &middot; P(array) ${pctFmt(c44.p_arr)} &middot; P(assembly error) ${pctFmt(c44.p_err)}</span>
+      </div>`);
     }
     if (Array.isArray(d.hap_dist) && d.hap_dist.length) {
       const hd = d.hap_dist.map(([cn, n]) => `<span class="mono">${esc(cn)}&times; (${n})</span>`).join(', ');
@@ -5995,11 +6060,19 @@ function renderDepthCnvSection(r) {
     }
   }
 
-  if (!summaryRows.length) return '';
-  const detailsHtml = detailBlocks.length
-    ? `<details class="depth-details"><summary>Show CN distributions &amp; per-sample tables</summary><div class="depth-details-body">${detailBlocks.join('')}</div></details>`
-    : '';
-  return `<div class="sheet-sec"><h4>Sequencing-depth copy number &amp; segdup validation</h4><dl class="kv depth-kv">${summaryRows.join('')}</dl>${detailsHtml}</div>`;
+  if (!summaryRows.length && !detailBlocks.length) return '';
+  const hoverBits = ['Sequencing-depth copy number & segdup validation (click to expand)'];
+  if (hit && hit.data?.n_rows > 0) {
+    hoverBits.push(`HML-2 read depth: median CN ${hit.data.hc_med.toFixed(2)} (${hit.data.hc_min.toFixed(2)}–${hit.data.hc_max.toFixed(2)}; ${hit.data.n_samp} samples)`);
+  }
+  if (sdRec?.hifi?.n > 0) hoverBits.push(`HPRC HiFi: median CN ${sdRec.hifi.cn_med.toFixed(2)} (n=${sdRec.hifi.n})`);
+  if (sdRec?.kgp) hoverBits.push(`1000G RD-CNV: median ${sdRec.kgp.med}× (n=${Number(sdRec.kgp.n).toLocaleString()})`);
+  if (sdRec?.hificnv) hoverBits.push(`HGSVC3 HiFiCNV: ${sdRec.hificnv.n_var}/${sdRec.hificnv.n} variant`);
+  const summaryHtml = summaryRows.length ? `<dl class="kv depth-kv">${summaryRows.join('')}</dl>` : '';
+  return `<details class="depth-details depth-sec-toggle">
+    <summary data-tip="${esc(hoverBits.join('||'))}">Sequencing-depth copy number &amp; segdup validation</summary>
+    <div class="depth-details-body">${summaryHtml}${detailBlocks.length ? `<div style="margin-top:${summaryHtml ? '8px' : '0'};">${detailBlocks.join('')}</div>` : ''}</div>
+  </details>`;
 }
 
 function renderHml2SchematicSvg(x, pt, linkedOrfs) {
@@ -6049,27 +6122,54 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
         }
         const disN = tot - (d.ok || 0);
         const disPct = Math.round((disN / tot) * 100);
-        if (disPct >= 5) {
-          if ((d.del || 0) >= (d.fs || 0) && (d.del || 0) >= (d.stop || 0) && (d.del || 0) > 0) {
+        const fsN = d.fs || 0;
+        const stN = d.stop || 0;
+        const insN = d.ins || 0;
+        const startN = d.start || 0;
+        const delN = d.del || 0;
+        const isRecurrent = cnt => cnt > 0 && ((cnt / tot) >= 0.04 || cnt >= 10);
+        const pctStr = cnt => {
+          const p = Math.round((cnt / tot) * 100);
+          return p > 0 ? `${p}%` : '<1%';
+        };
+        const maxPoint = Math.max(fsN, stN, insN, startN);
+        if (disPct >= 4 || isRecurrent(fsN) || isRecurrent(stN) || isRecurrent(insN) || isRecurrent(startN)) {
+          if (delN >= maxPoint && delN > 0) {
             return { mode: 'del_part', tag: `${d.pos || 'Del'} (${disPct}%)`, dels: d.dels || null, canon };
           }
-          if ((d.fs || 0) >= (d.stop || 0) && (d.fs || 0) > 0) {
-            const fsAa = d.fs_aa || (/^N-del\(/i.test(d.pos || '') ? 1 : null);
+          const breaks = [];
+          const fsAa = d.fs_aa || (/^N-del\(/i.test(d.pos || '') ? 1 : null);
+          const want = cnt => cnt > 0 && (isRecurrent(cnt) || (cnt === maxPoint && disPct >= 5));
+          if (want(fsN)) {
             const shortLbl = d.fs_aa ? `FS@${d.fs_aa}` : (d.pos || 'FS');
-            const secStop = ((d.stop || 0) >= 0.04 * tot && d.stop_aa) ? { aa: d.stop_aa, lbl: `${d.stop_lbl || 'Stop@' + d.stop_aa} (${d.stop}/${tot})` } : null;
-            return { mode: 'break', kind: 'fs', shortLbl, tag: `${shortLbl} (${disPct}%)`, breakAa: fsAa, canon, countNote: `${d.fs} frameshift${d.stop ? `, ${d.stop} stop` : ''} of ${tot}`, sec: secStop };
+            breaks.push({ kind: 'fs', aa: fsAa, n: fsN, pct: Math.round((fsN / tot) * 100), shortLbl, tag: `${shortLbl} (${pctStr(fsN)})` });
           }
-          if ((d.stop || 0) > 0) {
-            const secFs = ((d.fs || 0) >= 0.04 * tot && d.fs_aa) ? { aa: d.fs_aa, lbl: `FS@${d.fs_aa} (${d.fs}/${tot})` } : null;
-            const countNote = `${d.stop} premature stop${d.fs ? `, ${d.fs} frameshift` : ''} of ${tot}`;
-            if (d.stop_aa) {
-              const shortLbl = d.stop_lbl || `Stop@${d.stop_aa}`;
-              return { mode: 'break', kind: 'stop', shortLbl, tag: `${shortLbl} (${disPct}%)`, breakAa: d.stop_aa, canon, countNote, sec: secFs };
+          if (want(stN)) {
+            const shortLbl = d.stop_aa ? (d.stop_lbl || `Stop@${d.stop_aa}`) : 'Stop';
+            breaks.push({ kind: 'stop', aa: d.stop_aa || null, n: stN, pct: Math.round((stN / tot) * 100), shortLbl, tag: `${shortLbl} (${pctStr(stN)})` });
+          }
+          if (want(insN)) {
+            const shortLbl = d.ins_aa ? (d.ins_lbl || `Ins@${d.ins_aa}`) : 'Ins';
+            const detail = d.ins_detail ? ` ${d.ins_detail}` : '';
+            breaks.push({ kind: 'ins', aa: d.ins_aa || null, n: insN, pct: Math.round((insN / tot) * 100), shortLbl, detail, tag: `${shortLbl} (${pctStr(insN)})` });
+          }
+          if (want(startN)) {
+            breaks.push({ kind: 'start', aa: 1, n: startN, pct: Math.round((startN / tot) * 100), shortLbl: 'Start lost', tag: `Start lost (${pctStr(startN)})` });
+          }
+          if (breaks.length) {
+            breaks.sort((a, b) => (b.n - a.n) || ((a.aa ?? 9999) - (b.aa ?? 9999)));
+            const primary = breaks[0];
+            const countBits = [];
+            if (stN) countBits.push(`${stN} stop (${pctStr(stN)})`);
+            if (fsN) countBits.push(`${fsN} frameshift (${pctStr(fsN)})`);
+            if (insN) countBits.push(`${insN} disrupting insertion (${pctStr(insN)})`);
+            if (startN) countBits.push(`${startN} start lost (${pctStr(startN)})`);
+            const countNote = `${countBits.join(', ')} of ${tot}`;
+            if (breaks.some(b => b.aa != null)) {
+              return { mode: 'break', kind: primary.kind, shortLbl: primary.shortLbl, tag: primary.tag, breakAa: primary.aa, breaks, canon, countNote };
             }
-            return { mode: 'unloc', kind: 'stop', tag: `Stop (${disPct}%)`, canon, countNote };
+            return { mode: 'unloc', kind: primary.kind, tag: primary.tag, canon, countNote };
           }
-          if ((d.ins || 0) > 0) return { mode: 'unloc', tag: `Ins (${disPct}%)`, canon };
-          if ((d.start || 0) > 0) return { mode: 'break', tag: 'Start lost', breakAa: 1, canon };
           if ((d.abs || 0) > 0) return { mode: 'unloc', tag: `Del (${disPct}%)`, canon };
         }
         return { mode: 'solid', tag: '', canon };
@@ -6084,6 +6184,34 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     }
     if (isFrag && pVal === 0) return { mode: 'abs', tag: '', canon: CANON_LEN[gKey] || 600 };
     return { mode: 'solid', tag: '', canon: CANON_LEN[gKey] || 600 };
+  };
+
+  // Collect top-of-box labels across all domains so multi-lesion annotations never overlap
+  const pendingLabels = [];
+  const queueLabel = (bx, text, isStop = false) => {
+    const estW = Math.max(20, String(text || '').length * 4.15 + 4);
+    pendingLabels.push({ bx, text, estW, isStop });
+  };
+  const renderPendingLabels = () => {
+    const sorted = [...pendingLabels].sort((a, b) => a.bx - b.bx);
+    const laneRight = [-999, -999, -999];
+    const laneY = [16.5, 6.5, -2.5];
+    let out = '';
+    sorted.forEach(it => {
+      const lx = Math.max(it.estW / 2 + 2, Math.min(538 - it.estW / 2, it.bx));
+      const left = lx - it.estW / 2;
+      let lane = 0;
+      if (left < laneRight[0] + 3) {
+        lane = (left >= laneRight[1] + 3) ? 1 : 2;
+      }
+      laneRight[lane] = lx + it.estW / 2;
+      const ly = laneY[lane];
+      if (lane > 0) {
+        out += `<line x1="${it.bx.toFixed(1)}" y1="${(ly + 2.2).toFixed(1)}" x2="${it.bx.toFixed(1)}" y2="20.5" stroke="#a61c1c" stroke-width="0.7" stroke-dasharray="1.5,1.5" opacity="0.65"/>`;
+      }
+      out += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="7.3" font-weight="700" fill="#a61c1c">${esc(it.text)}</text>`;
+    });
+    return out;
   };
 
   const drawBox = (gKey, x0, w, pVal, lbl) => {
@@ -6137,66 +6265,70 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
       });
       const gapMidX = Math.max(x0 + 22, Math.min(x0 + w - 22, x0 + (((biggestGap[0] + biggestGap[1]) / 2) / canon) * w));
       const delDesc = merged.length === 1 ? `del ${merged[0][0] + 1}–${merged[0][1]}aa` : st.tag;
-      svg += `<text x="${gapMidX.toFixed(1)}" y="18" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(delDesc)}</text>`;
+      queueLabel(gapMidX, delDesc, false);
       svg += `<text x="${cx}" y="41" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(lbl)} ${st.mode === 'del' ? 'trunc.' : pVal + '%'}</text>`;
       return `<g><title>${esc(lbl)}: ${esc(st.tag)} (breaks at AA ${merged.map(([a, b]) => `${a + 1}-${b}`).join(', ')} of ${canon} aa)</title>${svg}</g>`;
     }
 
     if (st.mode === 'del') {
-      return `<text x="${cx}" y="18" text-anchor="middle" font-size="7.6" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
-        <rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff7f7" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" font-weight="600" fill="#8b1a1a">${esc(lbl)} trunc.</text>`;
+      queueLabel(cx, st.tag, false);
+      return `<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff7f7" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" font-weight="600" fill="#8b1a1a">${esc(lbl)} trunc.</text>`;
     }
 
-    // Exact localized frameshift or stop break right through the box at proportional AA coordinate
-    if (st.mode === 'break' && st.breakAa != null) {
-      const frac = Math.max(0.06, Math.min(0.94, st.breakAa / (st.canon || 600)));
-      const bx = x0 + frac * w;
-      const lblX = Math.max(x0 + 24, Math.min(x0 + w - 24, bx));
-      const leftW = Math.max(2, bx - x0 - 1.5);
-      const rightX = bx + 1.5;
-      const rightW = Math.max(2, (x0 + w) - rightX);
-      const isFixedBroken = pVal === 0;
-      const colL = isFixedBroken ? '#e6e6e6' : fillOf(pVal);
-      const colR = isFixedBroken ? '#fdf2f2' : (pVal < 50 ? mutedFillOf(pVal) : colL);
-      const rightRect = isFixedBroken
-        ? `<rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}" stroke="#c97a7a" stroke-width="0.9" stroke-dasharray="2.5,2"/><line x1="${(rightX + 2).toFixed(1)}" y1="37.5" x2="${(rightX + rightW - 2).toFixed(1)}" y2="37.5" stroke="#c97a7a" stroke-width="0.9" stroke-dasharray="2,2" opacity="0.5"/>`
-        : `<rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}"/>`;
-      const leftStroke = isFixedBroken ? ' stroke="#9aa5b4" stroke-width="0.6"' : '';
-      const stopCap = st.kind === 'stop'
-        ? `<polygon points="${bx.toFixed(1)},19.5 ${(bx + 2.6).toFixed(1)},22.2 ${bx.toFixed(1)},24.9 ${(bx - 2.6).toFixed(1)},22.2" fill="#a61c1c"/>`
-        : '';
-      const secTick = (st.sec && st.sec.aa)
-        ? (() => {
-            const sx = x0 + Math.max(0.06, Math.min(0.94, st.sec.aa / (st.canon || 600))) * w;
-            return Math.abs(sx - bx) > 5
-              ? `<line x1="${sx.toFixed(1)}" y1="24" x2="${sx.toFixed(1)}" y2="51" stroke="#a61c1c" stroke-width="1.1" stroke-dasharray="2,1.5" opacity="0.75"/>`
-              : '';
-          })()
-        : '';
-      const tipParts = [
-        `${lbl}: ${st.tag}`,
-        `AA ${st.breakAa} of ${st.canon} aa`,
-        st.countNote || '',
-        st.sec ? `Secondary: ${st.sec.lbl}` : '',
-        isFixedBroken ? 'Dashed region downstream of fixed break is not translated' : '',
-      ].filter(Boolean);
-      const txtHalo = isFixedBroken ? ' stroke="#ffffff" stroke-width="2.4" paint-order="stroke"' : '';
-      return `<g data-tip="${esc(tipParts.join('||'))}"><title>${esc(tipParts.join(' · '))}</title>
-        <text x="${lblX.toFixed(1)}" y="16.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>
-        <rect x="${x0}" y="25" width="${leftW.toFixed(1)}" height="25" rx="1" fill="${colL}"${leftStroke}/>
-        ${rightRect}
-        ${secTick}
-        <line x1="${bx.toFixed(1)}" y1="21" x2="${bx.toFixed(1)}" y2="53" stroke="#a61c1c" stroke-width="2"/>
-        ${stopCap}
-        <text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="${isFixedBroken ? '700' : '600'}" fill="${isFixedBroken ? '#333333' : txtOf(pVal)}"${txtHalo}>${esc(lbl)} ${pVal}%</text>
-      </g>`;
+    // Exact localized frameshift or stop break(s) right through the box at proportional AA coordinate(s)
+    if (st.mode === 'break') {
+      const allBreaks = Array.isArray(st.breaks) && st.breaks.length
+        ? st.breaks
+        : (st.breakAa != null ? [{ kind: st.kind || 'fs', aa: st.breakAa, n: 1, pct: 0, shortLbl: st.shortLbl || st.tag, tag: st.tag }] : []);
+      const locBreaks = allBreaks.filter(b => b.aa != null);
+      if (locBreaks.length) {
+        const primary = locBreaks[0];
+        const xOfAa = aa => x0 + Math.max(0.05, Math.min(0.95, aa / (st.canon || 600))) * w;
+        const pBx = xOfAa(primary.aa);
+        const leftW = Math.max(2, pBx - x0 - 1.5);
+        const rightX = pBx + 1.5;
+        const rightW = Math.max(2, (x0 + w) - rightX);
+        const isFixedBroken = pVal === 0;
+        const colL = isFixedBroken ? '#e6e6e6' : fillOf(pVal);
+        const colR = isFixedBroken ? '#fdf2f2' : (pVal < 50 ? mutedFillOf(pVal) : colL);
+        const rightRect = isFixedBroken
+          ? `<rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}" stroke="#c97a7a" stroke-width="0.9" stroke-dasharray="2.5,2"/><line x1="${(rightX + 2).toFixed(1)}" y1="37.5" x2="${(rightX + rightW - 2).toFixed(1)}" y2="37.5" stroke="#c97a7a" stroke-width="0.9" stroke-dasharray="2,2" opacity="0.5"/>`
+          : `<rect x="${rightX.toFixed(1)}" y="25" width="${rightW.toFixed(1)}" height="25" rx="1" fill="${colR}"/>`;
+        const leftStroke = isFixedBroken ? ' stroke="#9aa5b4" stroke-width="0.6"' : '';
+        let markersSvg = '';
+        locBreaks.forEach((b, idx) => {
+          const bx = xOfAa(b.aa);
+          const sw = idx === 0 ? 1.9 : 1.5;
+          markersSvg += `<line x1="${bx.toFixed(1)}" y1="21" x2="${bx.toFixed(1)}" y2="53" stroke="#a61c1c" stroke-width="${sw}"/>`;
+          if (b.kind === 'stop') {
+            markersSvg += `<polygon points="${bx.toFixed(1)},19.5 ${(bx + 2.5).toFixed(1)},22.2 ${bx.toFixed(1)},24.9 ${(bx - 2.5).toFixed(1)},22.2" fill="#a61c1c"/>`;
+          } else if (b.kind === 'ins') {
+            markersSvg += `<polygon points="${(bx - 2.8).toFixed(1)},19.8 ${(bx + 2.8).toFixed(1)},19.8 ${bx.toFixed(1)},24.8" fill="#a61c1c"/>`;
+          }
+          queueLabel(bx, b.tag, b.kind === 'stop');
+        });
+        const unlocBreaks = allBreaks.filter(b => b.aa == null);
+        unlocBreaks.forEach(b => queueLabel(cx, b.tag, b.kind === 'stop'));
+        const tipParts = [
+          `${lbl}: ${allBreaks.map(b => b.tag).join(' · ')}`,
+          ...locBreaks.map(b => `${b.shortLbl}${b.detail || ''}: AA ${b.aa} of ${st.canon} aa (${b.n} haps)`),
+          st.countNote ? `Total disrupted: ${st.countNote}` : '',
+          isFixedBroken ? 'Dashed region downstream of primary fixed break is not translated' : '',
+        ].filter(Boolean);
+        const txtHalo = isFixedBroken ? ' stroke="#ffffff" stroke-width="2.4" paint-order="stroke"' : '';
+        return `<g data-tip="${esc(tipParts.join('||'))}"><title>${esc(tipParts.join(' · '))}</title>
+          <rect x="${x0}" y="25" width="${leftW.toFixed(1)}" height="25" rx="1" fill="${colL}"${leftStroke}/>
+          ${rightRect}
+          ${markersSvg}
+          <text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="${isFixedBroken ? '700' : '600'}" fill="${isFixedBroken ? '#333333' : txtOf(pVal)}"${txtHalo}>${esc(lbl)} ${pVal}%</text>
+        </g>`;
+      }
     }
 
     // Unlocalized stop/disruption (no exact AA index in table): show clean status text above box, NO misleading center notch
-    const topTxt = st.tag
-      ? `<text x="${cx}" y="18" text-anchor="middle" font-size="7.5" font-weight="700" fill="#a61c1c">${esc(st.tag)}</text>`
-      : '';
-    return `${topTxt}<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="${fillOf(pVal)}"/><text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="600" fill="${txtOf(pVal)}">${esc(lbl)} ${pVal}%</text>`;
+    if (st.tag) queueLabel(cx, st.tag, st.kind === 'stop');
+    const unlocTip = st.countNote ? ` data-tip="${esc(`${lbl}: ${st.tag}||${st.countNote}`)}"` : '';
+    return `<g${unlocTip}><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="${fillOf(pVal)}"/><text x="${cx}" y="41" text-anchor="middle" font-size="${w > 122 ? '8.9' : '9'}" font-weight="600" fill="${txtOf(pVal)}">${esc(lbl)} ${pVal}%</text></g>`;
   };
 
   const isT1 = pt === 'Type 1';
@@ -6243,17 +6375,24 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     ? `<div class="note-line" style="font-size:11px;margin-top:4px;">HPRC Rel. 2 graph VCF support at insertion site: <strong>${x.hp2_ac}/${x.hp2_an}</strong> phased haplotypes (${((x.hp2_ac / x.hp2_an) * 100).toFixed(1)}%)${x.ins_bp ? ` · modal +${x.ins_bp.toLocaleString()} bp` : ''}.</div>`
     : '';
 
+  const gagBox = drawBox('gag', 49, 95, pGag, 'Gag');
+  const proBox = drawBox('pro', 147, 64, pPro, 'Pro');
+  const polBox = drawBox('pol', 214, polW, pPol, 'Gag-Pro-Pol');
+  const envBox = drawBox('env', envX, envW, pEnv, envLbl);
+  const topLabelsSvg = renderPendingLabels();
+
   return `<div class="sheet-sec"><h4>${isEmptyRef ? 'Non-reference HML-2 insertion architecture &amp; deletions' : (isFrag ? 'HML-2 proviral fragment architecture &amp; deletions' : 'HML-2 provirus architecture &amp; coding routes')}</h4>
     <div class="svg-flat">
-    <svg viewBox="0 0 540 112" width="100%" style="display:block;">
-      <text x="2" y="11" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(headKind)} · ${rt ? 'intactness &amp; proportional breaks' : 'retained structure'} (${esc(subN)})</text>
-      <g transform="translate(0,12)">
+    <svg viewBox="0 0 540 124" width="100%" style="display:block;">
+      <text x="2" y="10" font-size="9.5" font-weight="600" fill="#4d4d4d">${esc(headKind)} · ${rt ? 'intactness &amp; proportional breaks' : 'retained structure'} (${esc(subN)})</text>
+      <g transform="translate(0,22)">
       <g ${ltr5Click}><title>${canZoomLtr && !ltr5Del ? 'Click to zoom into 5\' LTR TFBS & ENCODE cCREs' : (ltr5Del ? '5\' LTR deleted / truncated' : '5\' LTR')}</title><rect x="2" y="25" width="44" height="25" rx="1" fill="${ltr5Del ? '#fff5f5' : '#e0e0e0'}" stroke="${ltr5Del ? '#b91c1c' : (canZoomLtr ? '#9aa5b4' : 'none')}" stroke-dasharray="${ltr5Del ? '3,2' : ''}"/><text x="24" y="41" text-anchor="middle" font-size="8.8" font-weight="600" fill="${ltr5Del ? '#991b1b' : '#1a1a1a'}">${ltr5Del ? '5\' del' : '5\' LTR'}</text></g>
-      ${drawBox('gag', 49, 95, pGag, 'Gag')}
-      ${drawBox('pro', 147, 64, pPro, 'Pro')}
-      ${drawBox('pol', 214, polW, pPol, 'Gag-Pro-Pol')}
+      ${gagBox}
+      ${proBox}
+      ${polBox}
       ${d292Svg}
-      ${drawBox('env', envX, envW, pEnv, envLbl)}
+      ${envBox}
+      ${topLabelsSvg}
       <g ${ltr3Click}><title>${canZoomLtr && !ltr3Del ? 'Click to zoom into 3\' LTR TFBS & ENCODE cCREs' : (ltr3Del ? '3\' LTR deleted / truncated' : '3\' LTR')}</title><rect x="494" y="25" width="44" height="25" rx="1" fill="${ltr3Del ? '#fff5f5' : '#e0e0e0'}" stroke="${ltr3Del ? '#b91c1c' : (canZoomLtr ? '#9aa5b4' : 'none')}" stroke-dasharray="${ltr3Del ? '3,2' : ''}"/><text x="516" y="41" text-anchor="middle" font-size="9" font-weight="600" fill="${ltr3Del ? '#991b1b' : '#1a1a1a'}">${ltr3Del ? '3\' del' : '3\' LTR'}</text></g>
       ${isT1 && pGppe > 0 ? `<text x="265" y="84" text-anchor="middle" font-size="8.5" fill="#4d4d4d">Gag-Pro-Pol-Env route: ${pGppe}%</text>` : ''}
       ${pt ? `<path d="M 380 54 Q 440 76 494 54" fill="none" stroke="${accCol}" stroke-width="1.2" stroke-dasharray="3,2"/><text x="442" y="84" text-anchor="middle" font-size="9" font-weight="600" fill="${accCol}">${esc(accLbl)}</text>` : ''}
@@ -7133,6 +7272,8 @@ function renderLocalLocusTrackInto() {
         const aOv = (a.end >= curItem.start && a.start <= curItem.end) ? 0 : 1;
         const bOv = (b.end >= curItem.start && b.start <= curItem.end) ? 0 : 1;
         if (aOv !== bOv) return aOv - bOv;
+        const isRnaCat = c => (c === 'pseudogene' || c === 'lncrna' || c === 'mirna' || c === 'noncoding') ? 0 : 1;
+        if (aOv === 0 && isRnaCat(a.cat) !== isRnaCat(b.cat)) return isRnaCat(a.cat) - isRnaCat(b.cat);
         return Math.abs((a.start + (a.end || a.start)) / 2 - center) - Math.abs((b.start + (b.end || b.start)) / 2 - center);
       })
     : [];
@@ -7382,16 +7523,17 @@ function renderLocalLocusTrackInto() {
     nearPan.slice(0, 14).forEach(n => {
       const sx = Math.max(20, Math.min(516, xOf(Math.max(winStart, n.start))));
       const ex = Math.max(sx + 6, Math.min(520, xOf(Math.min(winEnd, Math.max(n.end || n.start + 1, n.start + 1)))));
-      const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), 18) + (n.exons && n.exons.length > 1 ? ` (${n.exons.length} ex)` : '');
-      const occEnd = Math.max(ex + 6, Math.min(520, sx + Math.min(130, shortLbl.length * 5.0 + 8) + 6));
+      const isRna = n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' || n.cat === 'noncoding';
+      const shortLbl = trimText(String(n.name || '').replace(/^GEVE_/, ''), isRna ? 34 : 18) + (n.exons && n.exons.length > 1 ? ` (${n.exons.length} ex)` : '');
+      const occEnd = Math.max(ex + 6, Math.min(520, sx + Math.min(isRna ? 210 : 130, shortLbl.length * 4.8 + 8) + 6));
       let li = pLanes.findIndex(iv => iv.every(([a, b]) => occEnd < a || sx > b));
       if (li === -1) { if (pLanes.length >= 4) return; li = pLanes.length; pLanes.push([]); }
       pLanes[li].push([sx, occEnd]);
       const yMid = curY + li * 21 + 9;
-      const isRna = n.cat === 'lncrna' || n.cat === 'mirna' || n.cat === 'pseudogene' || n.cat === 'noncoding';
       const color = isRna ? '#1b7340' : (n.hasCcre ? '#dc6803' : '#52606d');
-      const lx = Math.max(20, Math.min(430, sx));
-      bodySvg += `<g style="cursor:pointer" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
+      const lx = Math.max(20, Math.min(isRna ? 330 : 430, sx));
+      const nTip = `${n.name}||${n.typeLabel}${n.exons && n.exons.length > 1 ? ` (${n.exons.length} exons)` : ''}${n.strand ? ` · ${n.strand} strand` : ''}||${n.varLabel}||Click to open record`;
+      bodySvg += `<g style="cursor:pointer" data-tip="${esc(nTip)}" onclick="openRecordSheet(DB.byUid['${esc(n.uid)}'])">
         <title>${esc(n.name)} · ${esc(n.typeLabel)}${n.exons && n.exons.length > 1 ? ` (${n.exons.length} exons)` : ''} · ${esc(n.varLabel)}</title>
         <text x="${lx.toFixed(1)}" y="${(yMid - 5.5).toFixed(1)}" font-size="8" font-family="Menlo,Consolas,monospace" fill="#374151">${esc(shortLbl)}</text>
         ${drawGeneModelSvg(n, yMid, xOf, winStart, winEnd, color, isRna ? 8 : 7, false)}
@@ -7684,99 +7826,60 @@ function renderPanRefsHtml(r) {
 function renderCohortSummaryTable(r, linkedOrfs) {
   const x = r.raw || {};
   const cnv = r.cnv || null;
+  if (!cnv || !(cnv.el || cnv.kn)) return '';
   const rt = (r.kind === 'hml2' && x.routes) ? x.routes : null;
   const orfs = Array.isArray(linkedOrfs) ? linkedOrfs : [];
-  if (!cnv && !orfs.length) return '';
 
-  const trs = [];
-  let leadHtml = '';
+  const calledN = cnv.kn ?? 0;
+  const eligibleN = cnv.el ?? calledN;
+  const unkN = cnv.unk ?? Math.max(0, eligibleN - calledN);
+  const chrUnit = r.chrom === 'chrX'
+    ? 'chrX haplotypes'
+    : (r.chrom === 'chrY'
+      ? 'chrY haplotypes'
+      : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal haplotypes' : 'haplotypes'));
+  const scopeNote = cnv.scope && cnv.scope !== 'physical_locus'
+    ? 'Unlocalized record bucket (excluded from the 99 localized summaries)'
+    : 'Localized physical locus (counted in 99 localized summaries)';
 
-  if (cnv && (cnv.el || cnv.kn)) {
-    const calledN = cnv.kn ?? 0;
-    const eligibleN = cnv.el ?? calledN;
-    const unkN = cnv.unk ?? Math.max(0, eligibleN - calledN);
-    const chrUnit = r.chrom === 'chrX'
-      ? 'chrX haplotypes'
-      : (r.chrom === 'chrY'
-        ? 'chrY haplotypes'
-        : (r.chrom && /^chr\d+$/.test(r.chrom) ? 'autosomal haplotypes' : 'haplotypes'));
-    const isUnloc = cnv.scope && cnv.scope !== 'physical_locus';
-    const grpTitle = isUnloc
-      ? `292-donor artifact-filtered HML-2 series (unlocalized bucket — excluded from the 99 localized structural summaries)`
-      : `292-donor artifact-filtered HML-2 structural series (${calledN} called, ${unkN} missing/uncalled of ${eligibleN} eligible ${chrUnit})`;
-    const calledUnitNote = unkN > 0
-      ? `Called ${chrUnit} in the 292-donor series (${eligibleN} eligible; ${unkN} uncalled)`
-      : `Called ${chrUnit} in the 292-donor structural series (${eligibleN} eligible)`;
-    trs.push(`<tr class="cohort-grp-row"><td colspan="3">${esc(grpTitle)}</td></tr>`);
-    if (calledN > 0 || (cnv.prv ?? 0) > 0) {
-      trs.push(`<tr><th scope="row">Provirus</th><td class="mono"><strong>${cnv.prv ?? 0} of ${calledN}</strong></td><td>${esc(calledUnitNote)}</td></tr>`);
+  const orfRows = orfs.slice(0, 4).map(o => {
+    const nh = o.nh || (r.chrom === 'chrX' ? 560 : (r.chrom === 'chrY' ? 189 : 754));
+    const fl = formatOrfLabel(o, x.pt || '');
+    const ftName = fl.title || o.ft;
+    let out = `<tr><th scope="row">${esc(ftName)} domain-survey call</th><td class="mono"><strong>${o.n_int} of ${nh}</strong></td><td>Strict-ATG &ge;100 aa + Pfam-A (not necessarily canonical full length)</td></tr>`;
+    if (o.n_res > 0) {
+      const refAa = Number(o.ref_aa || 0);
+      const ruleTxt = refAa > 0
+        ? `Subset of preceding calls; &ge;1.15&times; ref and &ge;30 aa longer (${refAa} &rarr; &ge;${Math.max(refAa + 30, Math.ceil(refAa * 1.15))} aa)`
+        : `Subset of preceding calls; GRCh38 ref = 0 aa (restored &ge;100 aa)`;
+      out += `<tr><th scope="row">${esc(ftName)} restoration call</th><td class="mono"><strong>${o.n_res} of ${o.n_int}</strong></td><td>${ruleTxt}</td></tr>`;
     }
-    if (calledN > 0 || (cnv.sltr ?? 0) > 0) {
-      trs.push(`<tr><th scope="row">Solo-LTR</th><td class="mono"><strong>${cnv.sltr ?? 0} of ${calledN}</strong></td><td>Same called chromosomes as above</td></tr>`);
-    }
-    if (cnv.pre) trs.push(`<tr><th scope="row">Pre-integration (absent)</th><td class="mono">${cnv.pre} of ${calledN}</td><td>Same called chromosomes as above</td></tr>`);
-    if (cnv.delp) trs.push(`<tr><th scope="row">Deleted provirus</th><td class="mono">${cnv.delp} of ${calledN}</td><td>Same called chromosomes as above</td></tr>`);
-    if (cnv.rem) trs.push(`<tr><th scope="row">Remnant</th><td class="mono">${cnv.rem} of ${calledN}</td><td>Same called chromosomes as above</td></tr>`);
-    if (unkN > 0) {
-      trs.push(`<tr><th scope="row">Missing / uncalled</th><td class="mono"><strong>${unkN} of ${eligibleN}</strong></td><td>Eligible ${esc(chrUnit)} uncalled in the 292-donor series (${calledN} called; distinct from absent)</td></tr>`);
-    }
-    if (cnv.mc > 0 || (cnv.max_cp || 0) > 1) {
-      trs.push(`<tr><th scope="row">Multi-copy / array (&ge;2x)</th><td class="mono">${cnv.mc} of ${eligibleN} (max ${cnv.max_cp}x)</td><td>Eligible ${esc(chrUnit)} in the 292-donor series</td></tr>`);
-    }
-    if (rt && rt.n > 0) {
-      trs.push(`<tr><th scope="row">Canonical gag ORF</th><td class="mono"><strong>${rt.gag ?? 0} of ${rt.n}</strong></td><td>Proviral alleles in that series</td></tr>`);
-      if (rt.gag_pro > 0) trs.push(`<tr><th scope="row">Canonical gag-pro</th><td class="mono">${rt.gag_pro} of ${rt.n}</td><td>Proviral alleles in that series (ribosomal frameshift)</td></tr>`);
-      if (rt.gag_pro_pol > 0) trs.push(`<tr><th scope="row">Canonical gag-pro-pol</th><td class="mono">${rt.gag_pro_pol} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
-      if (rt.gag_pro_pol_env > 0) trs.push(`<tr><th scope="row">Canonical gag-pro-pol-env</th><td class="mono">${rt.gag_pro_pol_env} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
-      if (rt.env > 0) trs.push(`<tr><th scope="row">Canonical Env (Type 2)</th><td class="mono">${rt.env} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
-      if (rt.t1_env > 0) trs.push(`<tr><th scope="row">Theoretical Type 1 Env</th><td class="mono">${rt.t1_env} of ${rt.n}</td><td>Proviral alleles in that series (&Delta;292)</td></tr>`);
-      if (rt.rec > 0) trs.push(`<tr><th scope="row">Spliced Rec</th><td class="mono">${rt.rec} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
-      if (rt.np9 > 0) trs.push(`<tr><th scope="row">Spliced Np9</th><td class="mono">${rt.np9} of ${rt.n}</td><td>Proviral alleles in that series</td></tr>`);
-    }
+    return out;
+  }).join('');
 
-    const parts = [];
-    if (cnv.prv > 0) parts.push(`a provirus was present on ${cnv.prv} chromosome${cnv.prv === 1 ? '' : 's'}`);
-    if (cnv.sltr > 0) parts.push(`a solo-LTR on ${cnv.sltr}`);
-    if (cnv.pre > 0) parts.push(`an empty pre-integration site on ${cnv.pre}`);
-    if (cnv.delp > 0) parts.push(`a deleted provirus on ${cnv.delp}`);
-    if (cnv.rem > 0) parts.push(`a remnant on ${cnv.rem}`);
-    if (parts.length) {
-      const sent = parts.length === 1 ? parts[0] : (parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]);
-      const unkClause = unkN > 0 ? ` (${calledN} called, ${unkN} uncalled of ${eligibleN} eligible ${chrUnit})` : ` (of ${calledN} called / ${eligibleN} eligible ${chrUnit})`;
-      leadHtml = `<p class="lead-plain">${esc(sent.charAt(0).toUpperCase() + sent.slice(1))}${esc(unkClause)}. <button type="button" class="act-link" onclick="document.getElementById('sec-cohort-counts')?.scrollIntoView({behavior:'smooth',block:'start'})">View the 292-donor series</button>.</p>`;
-    }
-  }
-
-  if (orfs.length) {
-    trs.push(`<tr class="cohort-grp-row"><td colspan="3">377-donor broader TE domain survey (HPRC Rel. 2&ndash;3; 368 assigned + 9 unassigned)</td></tr>`);
-    orfs.slice(0, 4).forEach(o => {
-      const nh = o.nh || (r.chrom === 'chrX' ? 560 : (r.chrom === 'chrY' ? 189 : 754));
-      const fl = formatOrfLabel(o, x.pt || '');
-      const ftName = fl.title || o.ft;
-      trs.push(`<tr><th scope="row">${esc(ftName)} sequence in broader survey</th><td class="mono"><strong>${o.n_int} of ${nh}</strong></td><td>Haplotypes scored in the domain survey (strict-ATG &ge;100 aa + Pfam-A; not necessarily full canonical length)</td></tr>`);
-      if (o.n_res > 0) {
-        const refAa = Number(o.ref_aa || 0);
-        const ruleTxt = refAa > 0
-          ? `Subset of preceding calls. Rule: ORF &ge; 1.15&times; ref AND &ge; 30 aa longer than ref (${refAa} aa &rarr; &ge; ${Math.max(refAa + 30, Math.ceil(refAa * 1.15))} aa).`
-          : `Subset of preceding calls. Rule: GRCh38 reference baseline = 0 aa (restored &ge;100 aa Pfam-A ATG-ORF).`;
-        trs.push(`<tr><th scope="row">${esc(ftName)} restoration call</th><td class="mono"><strong>${o.n_res} of ${o.n_int}</strong></td><td>${ruleTxt}</td></tr>`);
-      }
-    });
-  }
-
-  if (!trs.length) return '';
   const locHeading = (r.kind === 'hml2' && x.loc)
-    ? `At ${x.loc.replace(/^HML-2_/, '')}${x.alias ? ' (' + x.alias + ')' : ''}`
-    : `Measurement`;
-  return `${leadHtml}<div class="sheet-sec" id="sec-cohort-counts">
-    <h4>Counts by cohort series</h4>
-    <table class="cohort-tbl">
-      <colgroup><col style="width:32%" /><col style="width:20%" /><col style="width:48%" /></colgroup>
-      <thead><tr><th>${esc(locHeading)}</th><th>Result</th><th>Unit and source</th></tr></thead>
-      <tbody>${trs.join('')}</tbody>
-    </table>
-    <p class="note-line" style="font-size:11.5px;margin:0;">Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures. Both series are exported in separate columns.</p>
-  </div>`;
+    ? `${x.loc.replace(/^HML-2_/, '')}`
+    : 'Locus';
+
+  return `<details class="depth-details cohort-details" id="sec-cohort-counts">
+    <summary>Exact structural counts &amp; cohort comparison (292- vs. 377-donor)</summary>
+    <div class="depth-details-body">
+      <div class="table-surface" style="margin-bottom:8px;"><table>
+        <thead><tr><th>Pre-integ</th><th>Solo-LTR</th><th>Provirus</th><th>Del-prov</th><th>Remnant</th><th>Called</th><th>Uncalled</th><th>Eligible</th><th>Multi-copy</th><th>Max cp</th></tr></thead>
+        <tbody><tr>
+          <td class="mono">${cnv.pre}</td><td class="mono">${cnv.sltr}</td><td class="mono">${cnv.prv}</td>
+          <td class="mono">${cnv.delp}</td><td class="mono">${cnv.rem}</td><td class="mono"><strong>${calledN}</strong></td><td class="mono">${unkN}</td><td class="mono">${eligibleN}</td><td class="mono"><strong>${cnv.mc}</strong></td><td class="mono"><strong>${cnv.max_cp}</strong></td>
+        </tr></tbody>
+      </table></div>
+      <p class="note-line" style="font-size:11.2px;margin:0 0 8px;">Curated HML-2 dataset (292 HPRC donors): Called (${calledN}) + Uncalled (${unkN}) = Eligible (${eligibleN} ${esc(chrUnit)}).${rt && rt.n ? ` Canonical gag ORF: <strong>${rt.gag ?? 0}/${rt.n}</strong> proviral alleles.` : ''} ${esc(scopeNote)}.</p>
+      ${orfRows ? `<table class="cohort-tbl">
+        <colgroup><col style="width:32%" /><col style="width:20%" /><col style="width:48%" /></colgroup>
+        <thead><tr><th>${esc(locHeading)} (377-donor scan)</th><th>Result</th><th>Calling rule</th></tr></thead>
+        <tbody>${orfRows}</tbody>
+      </table>
+      <p class="note-line" style="font-size:11px;margin:4px 0 0;">Automated pan-TE scan across 377 HPRC Rel. 2&ndash;3 donors (368 assigned + 9 unassigned); exported in separate columns from the 292-donor HML-2 series.</p>` : ''}
+    </div>
+  </details>`;
 }
 
 function setPanSheetRecordActionsVisible(isRecord, allowDownload = false) {
@@ -7819,8 +7922,10 @@ function openRecordSheet(r, pushUrl = true) {
   const x = r.raw;
   const topLinkedOrfs = (r.kind === 'hml2' || r.kind === 'locus') ? (DB.orfsByLocus[x.id] || []) : [];
   const topL1 = (r.kind === 'hml2' || r.kind === 'locus') ? (r.l1 || DB.l1ByLocus[x.id]) : null;
-  let body = renderCohortSummaryTable(r, topLinkedOrfs);
-  body += renderWhatVariesHere(r, topLinkedOrfs, topL1);
+  let topSchematic = '';
+  let body = renderWhatVariesHere(r, topLinkedOrfs, topL1);
+  const cohortToggle = renderCohortSummaryTable(r, topLinkedOrfs);
+  if (cohortToggle) body += cohortToggle;
   body += `<div class="sheet-sec"><h4>Summary &amp; Provenance</h4><p style="margin:0 0 12px;font-size:13.5px;">${statusDot(r.varTier, r.varLabel)} — ${esc(r.how)}</p>`;
 
   if (r.kind === 'mei') {
@@ -7833,13 +7938,13 @@ function openRecordSheet(r, pushUrl = true) {
       ${x.tsd ? `<dt>Target-site dup</dt><dd class="mono">${esc(x.tsd)}</dd>` : ''}
       ${x.tail ? `<dt>Poly-A/T tail</dt><dd>${esc(x.tail)}</dd>` : ''}
     </dl></div>`;
-    body += renderMeiOrSoloSchematicSvg(r);
+    topSchematic = renderMeiOrSoloSchematicSvg(r);
     body += popBars(
       x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HGSVC3',
       x.src === 'NONREF' ? `Non-ref ${x.sub} insertion presence` : `GRCh38 ${x.sub} allele retention`,
       `% of ${x.nh} phased HGSVC3 haplotypes per superpopulation ${x.src === 'NONREF' ? 'carrying this insertion' : 'retaining the GRCh38 allele'} · overall ${((x.af ?? 0) * 100).toFixed(1)}% (${x.np}/${x.nh})`
     );
-    body += renderRegBlock(r);
+    body += renderRegBlock({ ...r, teExonInfo: (r.kind === 'hml2' || r.kind === 'locus') ? '' : r.teExonInfo });
     body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
       <div class="link-bar">
         <button class="act-link" onclick="fetchSheetDna('hg38')">Fetch ${x.src === 'NONREF' ? 'GRCh38 insertion site ±250 bp' : 'GRCh38 element DNA'} (.fna)</button><span class="sep-dot">&middot;</span>
@@ -7853,8 +7958,8 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>RepeatMasker TE</dt><dd>${x.te_sub ? `<strong>${x.te_pct}% TE-derived</strong> · ${esc(x.te_cls)}: ${esc(x.te_sub)}` : 'No RepeatMasker TE overlap'}</dd>
       ${x.poly_te ? `<dt>Polymorphic TE</dt><dd><strong>${esc(x.poly_te)}</strong></dd>` : ''}
     </dl></div>`;
-    body += renderRnaTeBarSvg(r);
-    body += renderRegBlock(r);
+    topSchematic = renderRnaTeBarSvg(r);
+    body += renderRegBlock({ ...r, teExonInfo: (r.kind === 'hml2' || r.kind === 'locus') ? '' : r.teExonInfo });
     body += `<div class="sheet-sec"><h4>Hairpin DNA sequence</h4>
       <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 hairpin DNA (.fna)</button>
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
@@ -7870,8 +7975,8 @@ function openRecordSheet(r, pushUrl = true) {
       ${x.gtex != null ? `<dt>Healthy GTEx max</dt><dd>${x.gtex} TPM · ${esc(x.gtis || '')}</dd>` : ''}
       ${x.top ? `<dt>Cancer RNA</dt><dd>${esc(cleanCancerText(x.top))}</dd>` : ''}
     </dl></div>`;
-    body += renderRnaTeBarSvg(r);
-    body += renderRegBlock(r);
+    topSchematic = renderRnaTeBarSvg(r);
+    body += renderRegBlock({ ...r, teExonInfo: (r.kind === 'hml2' || r.kind === 'locus') ? '' : r.teExonInfo });
     if (x.bp <= 25000) {
       body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
         <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>
@@ -7890,7 +7995,7 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Healthy ceiling</dt><dd>${x.gtex !== null ? `${x.gtex} TPM · ${esc(x.tis || 'GTEx max')}` : 'Not in GTEx v8'}</dd>
       <dt>Coding variants</dt><dd>${esc(x.edits || 'No coding variants')}</dd>
     </dl></div>`;
-    body += renderNcOrfSchematicSvg(r);
+    topSchematic = renderNcOrfSchematicSvg(r);
     body += popBars(
       x.afr, x.amr, x.eas, x.eur, x.sas, true, 'HPRC',
       r.varTier === 'nonref' ? `Non-ref ${x.aa} aa ORF allele frequency` : `Intact ${x.aa} aa ORF frequency`,
@@ -7898,7 +8003,7 @@ function openRecordSheet(r, pushUrl = true) {
         ? `% of HPRC phased haplotypes per superpopulation carrying the non-reference ${x.aa} aa reading frame (vs. GRCh38 ${x.ref_aa} aa)`
         : `% of HPRC phased haplotypes per superpopulation carrying an intact ${x.aa} aa reading frame`
     );
-    body += renderRegBlock(r);
+    body += renderRegBlock({ ...r, teExonInfo: (r.kind === 'hml2' || r.kind === 'locus') ? '' : r.teExonInfo });
 
     body += `<div class="sheet-sec"><h4>Amino acid &amp; genetic sequences</h4>`;
     if (x.seq) {
@@ -7971,6 +8076,10 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Copy number / Array</dt><dd>${cnv ? (cnv.mc > 0 || cnv.max_cp > 1 ? `<strong>${cnv.mc}/${cnv.el} multi-copy haplotypes · max ${cnv.max_cp}x/hap</strong> · ${cnv.scope === 'physical_locus' ? 'Physical locus (artifact-filtered)' : 'Array bucket (artifact-filtered)'}` : `Single-copy across ${cnv.el} eligible artifact-filtered haplotypes`) : `${x.prv} provirus · ${x.sltr} solo-LTR`}</dd>
       ${l1 ? `<dt>LINE-1 activity</dt><dd><strong>${esc(cleanClassLabel(l1.tier))}</strong> · ORF1 ${l1.o1h}/754 (${l1.o1aa} aa) · ORF2 ${l1.o2h}/754 (${l1.o2aa} aa)</dd>` : ''}
       ${x.gn || x.gc ? `<dt>Nearest gene</dt><dd>${esc(x.gn || x.gc)}</dd>` : ''}
+      ${(() => {
+        const ovHtml = renderOverlappingRnaHtml(r);
+        return ovHtml ? `<dt>Overlapping RNA</dt><dd>${ovHtml}</dd>` : '';
+      })()}
       ${tr ? `<dt>Polymorphic event</dt><dd><strong>${esc(humanTraitHeadline(tr, x.routes || null))}</strong><span class="sub">377-donor broader TE domain survey: ${tr.nh || 754} scored HPRC haplotypes &middot; Fst ${tr.fst != null ? Number(tr.fst).toFixed(3) : '—'}</span></dd>` : ''}
       ${x.sl ? `<dt>Solo-LTR annotation</dt><dd>${[
         x.sl.pur ? cleanClassLabel(x.sl.pur) : '',
@@ -7984,13 +8093,13 @@ function openRecordSheet(r, pushUrl = true) {
     if (r.kind === 'hml2') {
       const isHml2Prov = Boolean(x.routes || x.et === 'provirus' || x.et === 'HML2_PROVIRUS' || x.et === 'tandem_array' || x.et === 'array_bucket' || (x.et === 'empty_site' && (x.ins_bp >= 1500 || (Array.isArray(x.cov) && x.cov.length) || x.prv > 0)));
       if (isHml2Prov) {
-        body += renderHml2SchematicSvg(x, hml2Pt, linkedOrfs);
+        topSchematic = renderHml2SchematicSvg(x, hml2Pt, linkedOrfs);
         if (x.routes) body += renderFrameshiftRoutesTable(x.routes, hml2Pt);
       } else {
-        body += renderHml2NonProvSchematicSvg(r);
+        topSchematic = renderHml2NonProvSchematicSvg(r);
       }
     } else {
-      body += renderCladeArchitectureAndRoutes(r, linkedOrfs, l1);
+      topSchematic = renderCladeArchitectureAndRoutes(r, linkedOrfs, l1);
     }
     if (Array.isArray(x.hp2) && x.hp2.length >= 7) {
       const [medNh, maxNh, nFull, nSltrDel, nPartDel, nIns, nSnv, topSvs] = x.hp2;
@@ -8020,20 +8129,6 @@ function openRecordSheet(r, pushUrl = true) {
     }
     if (cnv && cnv.dist && cnv.dist.length) {
       body += arrayDistBars(cnv.dist, cnv.kn || cnv.el);
-    }
-    if (cnv) {
-      const specCalled = cnv.kn ?? 0;
-      const specElig = cnv.el ?? specCalled;
-      const specUnk = cnv.unk ?? Math.max(0, specElig - specCalled);
-      body += `<div class="sheet-sec"><h4>Structural &amp; copy-number spectrum (292-donor series)</h4>
-        <div class="table-surface"><table>
-          <thead><tr><th>Pre-integ</th><th>Solo-LTR</th><th>Provirus</th><th>Del-prov</th><th>Remnant</th><th>Called (kn)</th><th>Missing (unk)</th><th>Eligible (el)</th><th>Multi-copy</th><th>Max cp</th></tr></thead>
-          <tbody><tr>
-            <td class="mono">${cnv.pre}</td><td class="mono">${cnv.sltr}</td><td class="mono">${cnv.prv}</td>
-            <td class="mono">${cnv.delp}</td><td class="mono">${cnv.rem}</td><td class="mono"><strong>${specCalled}</strong></td><td class="mono">${specUnk}</td><td class="mono">${specElig}</td><td class="mono"><strong>${cnv.mc}</strong></td><td class="mono"><strong>${cnv.max_cp}</strong></td>
-          </tr></tbody>
-        </table></div>
-        <p class="note-line" style="margin-top:6px;">${esc(cnv.obs)} &middot; Called (${specCalled}) + Missing/uncalled (${specUnk}) = Eligible (${specElig}) &middot; Scope: ${esc(cnv.scope === 'physical_locus' ? 'Localized physical locus (counted in 99 localized summaries)' : 'Unlocalized record bucket (excluded from the 99 localized summaries)')}</p></div>`;
     }
     body += renderDepthCnvSection(r);
 
@@ -8065,40 +8160,57 @@ function openRecordSheet(r, pushUrl = true) {
       );
     }
 
-    body += renderRegBlock(r);
+    body += renderRegBlock({ ...r, teExonInfo: (r.kind === 'hml2' || r.kind === 'locus') ? '' : r.teExonInfo });
 
-    const allDisplayOrfs = [...linkedOrfs, ...(r.kind === 'hml2' ? buildHml2ExtraOrfRows(x, linkedOrfs) : [])];
+    const hasCuratedHml2Routes = r.kind === 'hml2' && x.routes && x.routes.n > 0;
+    const allDisplayOrfs = hasCuratedHml2Routes ? [...linkedOrfs] : [...linkedOrfs, ...(r.kind === 'hml2' ? buildHml2ExtraOrfRows(x, linkedOrfs) : [])];
     if (allDisplayOrfs.length) {
       const orfNhHdr = allDisplayOrfs[0]?.nh || (r.chrom === 'chrX' ? 560 : (r.chrom === 'chrY' ? 189 : 754));
-      const orfSecTip = `Reading-frame coding intactness||Share of ${orfNhHdr} phased HPRC haplotypes carrying an uninterrupted ORF (Pfam-verified reading frames plus curated HML-2 spliced Rec / Np9 accessory routes). Short gEVE fragments below canonical viral protein length are flagged explicitly as domain fragments.`;
-      body += `<div class="sheet-sec"><h4>Reading-frame coding intactness (${orfNhHdr} HPRC haps)<span class="info-dot" tabindex="0" data-tip="${esc(orfSecTip)}">?</span></h4>
-        <div class="table-surface"><table>
-          <colgroup><col style="width:46%" /><col style="width:30%" /><col style="width:24%" /></colgroup>
-          <thead><tr><th>Reading Frame &amp; Domains</th><th>Length / Status</th><th>Intact</th></tr></thead>
+      const orfSecTip = `Automated Pfam-A domain scan||Share of ${orfNhHdr} scored HPRC haplotypes carrying any strict-ATG ≥100 aa ORF with a Pfam-A domain (377-donor pan-TE scan). This includes truncated ORFs below canonical full-length protein size and is distinct from full-length canonical intactness.`;
+      const rtMap = hasCuratedHml2Routes ? { gag: ['gag', 'canonical Gag'], pro: ['gag_pro', 'Gag-Pro'], pol: ['gag_pro_pol', 'Gag-Pro-Pol'], env: [hml2Pt === 'Type 1' ? 't1_env' : 'env', hml2Pt === 'Type 1' ? 'T1 Env (theor.)' : 'canonical Env'] } : {};
+      const orfTableHtml = `<div class="table-surface"><table>
+          <colgroup><col style="width:44%" /><col style="width:28%" /><col style="width:28%" /></colgroup>
+          <thead><tr><th>Reading Frame &amp; Domains</th><th>Length (ref &rarr; modal)</th><th>&ge;100 aa Pfam ORF</th></tr></thead>
           <tbody>${allDisplayOrfs.map(o => {
             const fl = o.isCuratedRoute ? { title: o.title, note: o.dom } : formatOrfLabel(o, hml2Pt);
             const nh = o.nh || orfNhHdr;
             const prof = o.isCuratedRoute ? { isFragment: false, aa: o.mod_aa, canon: o.mod_aa, pctCanon: 100 } : getOrfLengthProfile(o);
+            const modalShort = !o.isCuratedRoute && !prof.isFragment && o.mod_aa > 0 && prof.canon > 0 && o.mod_aa < 0.85 * prof.canon;
             const brkNote = o.brk
               ? `<span class="sub" style="color:var(--warn);font-weight:600;">${esc(formatBreakMechanism(o.brk))}</span>`
               : '';
             const fragTag = prof.isFragment
               ? `<span class="sub" style="color:#92400e;font-weight:600;">Domain fragment (~${prof.pctCanon}% of ~${prof.canon} aa ${prof.label})</span>`
-              : '';
+              : (modalShort ? `<span class="sub" style="color:#92400e;font-weight:600;">Includes truncated ORF (modal ${o.mod_aa} vs. ~${prof.canon} aa)</span>` : '');
             const lenText = o.isCuratedRoute ? `${o.mod_aa} aa canonical` : formatOrfRefToModal(o);
+            const rtInfo = !o.isCuratedRoute ? rtMap[String(o.ft || '').toLowerCase()] : null;
+            const canonSub = (rtInfo && x.routes[rtInfo[0]] != null)
+              ? `<span class="sub">${esc(rtInfo[1])}: ${x.routes[rtInfo[0]]}/${x.routes.n} (${((x.routes[rtInfo[0]] / x.routes.n) * 100).toFixed(1)}%)</span>`
+              : '';
             const rowTip = [
               `${fl.title} (${lenText}${o.max_aa && !o.isCuratedRoute ? ', max ' + o.max_aa + ' aa' : ''})`,
-              prof.isFragment ? `SHORT DOMAIN FRAGMENT (~${prof.pctCanon}% of canonical ${prof.canon} aa ${prof.label}) — conserved stub in ${o.n_int}/${nh} haps, NOT a full-length viral protein` : `Intact: ${o.n_int}/${nh} haps (${((o.freq ?? 0) * 100).toFixed(1)}%)${o.n_res ? ' · ' + o.n_res + ' restored vs. GRCh38' : ''}`,
+              prof.isFragment
+                ? `Short domain fragment (~${prof.pctCanon}% of canonical ${prof.canon} aa ${prof.label}) in ${o.n_int}/${nh} haps, NOT a full-length viral protein`
+                : `≥100 aa Pfam-A ATG-ORF: ${o.n_int}/${nh} haps (${((o.freq ?? 0) * 100).toFixed(1)}%)${modalShort ? ' — includes truncated alleles; NOT full-length canonical intactness' : ''}${o.n_res ? ' · ' + o.n_res + ' restoration calls (≥1.15× & ≥30 aa longer than ref)' : ''}`,
+              (rtInfo && x.routes[rtInfo[0]] != null) ? `Curated 292-donor ${rtInfo[1]}: ${x.routes[rtInfo[0]]}/${x.routes.n} (${((x.routes[rtInfo[0]] / x.routes.n) * 100).toFixed(1)}%)` : '',
               o.brk ? `Causal break: ${formatBreakMechanism(o.brk)} at AA ${o.brk.p}/${o.brk.o} (${o.brk.v})` : '',
               `Domains / Route: ${(o.dom || '—').replace(/;/g, ', ')}`,
             ].filter(Boolean).join('||');
             return `<tr data-tip="${esc(rowTip)}">
               <td><strong class="mono">${esc(fl.title)}</strong>${fragTag}${brkNote}<span class="sub">${esc(trimText(o.isCuratedRoute ? o.dom : humanizePfamDomains(o.dom), 44))}</span></td>
-              <td class="mono">${esc(lenText)}${o.n_res ? `<span class="sub">${o.n_res} restored</span>` : ''}</td>
-              <td class="mono">${prof.isFragment ? `<span style="color:#92400e;">${((o.freq ?? 0) * 100).toFixed(1)}% frag</span>` : `${((o.freq ?? 0) * 100).toFixed(1)}%`}<span class="sub">${o.n_int}/${nh}</span></td>
+              <td class="mono">${esc(lenText)}${o.n_res ? `<span class="sub">${o.n_res} restoration calls</span>` : ''}</td>
+              <td class="mono">${prof.isFragment ? `<span style="color:#92400e;">${((o.freq ?? 0) * 100).toFixed(1)}% frag</span>` : `${((o.freq ?? 0) * 100).toFixed(1)}%`}<span class="sub">${o.n_int}/${nh}</span>${canonSub}</td>
             </tr>`;
           }).join('')}</tbody>
-        </table></div></div>`;
+        </table></div>`;
+      if (hasCuratedHml2Routes) {
+        body += `<details class="depth-details depth-sec-toggle">
+          <summary data-tip="${esc(orfSecTip)}">Automated Pfam-A domain scan (&ge;100 aa ATG-ORFs; includes truncated alleles)</summary>
+          <div class="depth-details-body">${orfTableHtml}</div>
+        </details>`;
+      } else {
+        body += `<div class="sheet-sec"><h4>Pfam-A domain ORFs (&ge;100 aa; ${orfNhHdr} HPRC haps)<span class="info-dot" tabindex="0" data-tip="${esc(orfSecTip)}">?</span></h4>${orfTableHtml}</div>`;
+      }
     }
 
     if ((x.s > 0 && x.c.startsWith('chr')) || r.chm13) {
@@ -8138,7 +8250,7 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Healthy somatic</dt><dd>${x.gtex != null && x.gtex >= 0 ? x.gtex + ' TPM' : '—'} · ${esc(x.gtis || '—')}</dd>
       <dt>Cancer RNA</dt><dd>${esc(cleanCancerText(x.top) || `${x.bc} ${x.bpct}%`)}</dd>
     </dl></div>`;
-    body += renderNoncodingSchematicSvg(r);
+    topSchematic = renderNoncodingSchematicSvg(r);
     body += `<div class="sheet-sec"><h4>Genomic DNA sequence</h4>
       <button class="btn btn-sm" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button>
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div>
@@ -8153,13 +8265,13 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Flanking 5mC &Delta;</dt><dd>${x.mc5 ?? '—'}</dd>
       ${x.gwas ? `<dt>GWAS</dt><dd>${esc(x.gwas)}</dd>` : ''}
     </dl></div>`;
-    body += renderMeiOrSoloSchematicSvg(r);
+    topSchematic = renderMeiOrSoloSchematicSvg(r);
     body += popBars(
       x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HPRC',
       `${x.sub} solo-LTR presence`,
       `% of 754 phased HPRC haplotypes per superpopulation carrying this ${x.sub} solo-LTR · overall ${((x.af ?? 0) * 100).toFixed(1)}%`
     );
-    body += renderRegBlock(r);
+    body += renderRegBlock({ ...r, teExonInfo: (r.kind === 'hml2' || r.kind === 'locus') ? '' : r.teExonInfo });
     body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
       <div class="link-bar">
         <button class="act-link" onclick="fetchSheetDna('hg38')">Fetch GRCh38 DNA (.fna)</button><span class="sep-dot">&middot;</span>
@@ -8178,7 +8290,7 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Effect / FDR q</dt><dd>${x.eff} · q = ${esc(x.q)}</dd>
       <dt>Notes</dt><dd>${esc(x.notes)}</dd>
     </dl></div>`;
-    body += renderEpigenomeSchematicSvg(r);
+    topSchematic = renderEpigenomeSchematicSvg(r);
   } else if (r.kind === 'teorf') {
     const fl = formatOrfLabel(x, x.pt);
     const nh = x.nh || (x.c === 'chrX' ? 560 : (x.c === 'chrY' ? 189 : 754));
@@ -8188,14 +8300,14 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Reading frame</dt><dd><strong>${esc(fl.title)}</strong>${fl.note ? ' — ' + esc(fl.note) : ''}<br/><span class="note-line mono">${esc((x.dom || '—').replace(/;/g, ', '))}</span></dd>
       <dt>GRCh38 &rarr; Modal</dt><dd>${x.ref_aa} aa &rarr; ${x.mod_aa} aa · max ${x.max_aa} aa</dd>
       ${x.brk ? `<dt>Causal break</dt><dd><strong style="color:var(--warn);">${esc(formatBreakMechanism(x.brk))}</strong> · <span class="mono">${esc(x.brk.v)}</span> (AA ${x.brk.p}/${x.brk.o})</dd>` : ''}
-      <dt>Intact haplotypes</dt><dd>${x.n_int} / ${nh} · ${((x.freq ?? 0) * 100).toFixed(1)}%</dd>
-      <dt>Restored / Lost</dt><dd>${x.n_res} restored · ${x.n_lost} lost</dd>
+      <dt>&ge;100 aa Pfam ORF</dt><dd>${x.n_int} / ${nh} &middot; ${((x.freq ?? 0) * 100).toFixed(1)}%<span class="sub">Automated 377-donor strict-ATG &ge;100 aa Pfam-A scan (includes truncated alleles; not necessarily full-length canonical protein).</span></dd>
+      <dt>Restored / Lost</dt><dd>${x.n_res} restoration calls &middot; ${x.n_lost} lost</dd>
     </dl></div>`;
-    body += renderTeOrfSchematicSvg(r);
+    topSchematic = renderTeOrfSchematicSvg(r);
     body += popBars(
       x.afr, x.amr, x.eas, x.eur, x.sas, false, 'HPRC',
-      `Intact ${fl.title} (${x.mod_aa} aa) frequency`,
-      `% of ${nh} phased HPRC haplotypes per superpopulation carrying this uninterrupted Pfam-verified ORF · overall ${((x.freq ?? 0) * 100).toFixed(1)}% (${x.n_int}/${nh})`
+      `${fl.title} ≥100 aa Pfam ORF (${x.mod_aa} aa modal)`,
+      `% of ${nh} scored HPRC haplotypes per superpopulation carrying a ≥100 aa Pfam-A ATG-ORF (includes truncated alleles) · overall ${((x.freq ?? 0) * 100).toFixed(1)}% (${x.n_int}/${nh})`
     );
     body += `<div class="sheet-sec"><h4>Genomic DNA &amp; PCR genotyping flanks</h4>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -8205,6 +8317,7 @@ function openRecordSheet(r, pushUrl = true) {
       <div id="dna-fetch-box" style="display:none;margin-top:10px;"></div></div>`;
   }
 
+  if (topSchematic) body = topSchematic + body;
   body += renderPanGtexBlock(r);
   body += renderFiberSeqBlock(r);
   body += renderNearbyHtml(r);

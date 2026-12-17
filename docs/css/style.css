@@ -713,6 +713,9 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
 .depth-details[open] > summary::before { transform: rotate(90deg); }
 .depth-details > summary:hover { color: var(--accent-hover); text-decoration: underline; }
 .depth-details-body { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.cohort-details { margin: -10px 0 18px; }
+.depth-sec-toggle { margin: 0 0 16px; }
+.unk-note { color: var(--muted); font-size: 11.5px; border-bottom: 1px dotted var(--line-strong); cursor: help; white-space: nowrap; }
 
 .ref-list { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .ref-list li { font-size: 13px; line-height: 1.4; }

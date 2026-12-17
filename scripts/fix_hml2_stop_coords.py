@@ -11,6 +11,7 @@ such as HML-2 5q33.3 pol W831*.
 import csv
 import gzip
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -236,6 +237,50 @@ def main():
                     d.pop("stop_lbl", None)
                     cleared += 1
                 still_missing.append((loc, g, d.get("stop"), "no_stop"))
+
+    # Also preserve exact UNKNOWN_TECHNICAL observation_state_reason codes for physical loci with unk > 0
+    if HML2_ORF_TSV.exists():
+        unk_by_loc = defaultdict(set)
+        with gzip.open(HML2_ORF_TSV, "rt", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh, delimiter="\t"):
+                if row.get("observation_state") == "UNKNOWN_TECHNICAL" or row.get("presence_call") == "technical_missing":
+                    unk_by_loc[row.get("Locus") or ""].add(row.get("observation_state_reason") or "UNKNOWN_TECHNICAL")
+        with open(ROOT / "docs" / "data" / "hml2_322.json", encoding="utf-8") as fh:
+            hml2_rows = json.load(fh)
+        hd["unk_r"] = {
+            x["loc"]: sorted(unk_by_loc[x["loc"]]) if unk_by_loc.get(x["loc"]) else ["UNRESOLVED_IN_TABLE_S5"]
+            for x in hml2_rows
+            if x.get("cnv") and x["cnv"].get("scope") == "physical_locus" and (x["cnv"].get("unk") or 0) > 0 and x.get("loc")
+        }
+        ins_ctr = defaultdict(Counter)
+        with gzip.open(HML2_ORF_TSV, "rt", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh, delimiter="\t"):
+                loc = row.get("Locus") or ""
+                for g in ("gag", "pro", "pol", "env", "rec", "np9"):
+                    if row.get(g) == "Insertion":
+                        toks = re.findall(r"(\d+)ins([^\s,;]+)", row.get(f"missense_{g}") or "")
+                        if not toks:
+                            continue
+                        def _sc(t):
+                            pos, val = int(t[0]), t[1]
+                            mb = re.match(r"~?(\d+)bp$", val)
+                            if mb:
+                                nb = int(mb.group(1))
+                                return (1 if nb % 3 != 0 else 0, nb, -pos)
+                            ma = re.match(r"(\d+)aa$", val)
+                            return (0, int(ma.group(1)) * 3, -pos) if ma else (0, len(val) * 3, -pos)
+                        pos, val = max(toks, key=_sc)
+                        pos = int(pos)
+                        ins_ctr[(loc, g)][(pos, f"Ins@{pos}", f"({val})" if len(val) <= 6 else f"({len(val)}aa)")] += 1
+        for loc, entry in hd["hml2"].items():
+            if not isinstance(entry, dict):
+                continue
+            for g, d in (entry.get("dis") or {}).items():
+                if (d.get("ins") or 0) > 0 and ins_ctr.get((loc, g)):
+                    pos, lbl, detail = ins_ctr[(loc, g)].most_common(1)[0][0]
+                    d["ins_aa"], d["ins_lbl"], d["ins_detail"] = pos, lbl, detail
+                    if d["ins"] >= max(d.get("fs", 0), d.get("stop", 0), d.get("del", 0), d.get("start", 0)):
+                        d["pos"] = lbl
 
     with gzip.open(HAP_DIV_PATH, "wt", encoding="utf-8") as fh:
         json.dump(hd, fh, separators=(",", ":"))

@@ -207,14 +207,31 @@ console.log(JSON.stringify(out));
             self.assertIn(tok, rendered["k102_row"])
         self.assertTrue(rendered["l1_is_rest"])
         self.assertIn("ORF restoration call (377-donor survey)", rendered["l1_label"])
-        # Compact sequencing-depth summary layout + collapsed per-sample details
+        # Compact sequencing-depth summary layout collapsed under a single toggle (no main heading or Multi-copy QC row)
         self.assertIn('class="kv depth-kv"', js_txt)
-        self.assertIn('<details class="depth-details">', js_txt)
-        self.assertIn("Show CN distributions &amp; per-sample tables", js_txt)
+        self.assertIn('<details class="depth-details depth-sec-toggle">', js_txt)
+        self.assertNotIn("<h4>Sequencing-depth copy number", js_txt)
+        self.assertNotIn("<dt>Multi-copy QC</dt>", js_txt)
+        # Collapsed cohort reconciliation (no duplicate expanded table above What varies here)
+        self.assertIn('class="depth-details cohort-details"', js_txt)
+        self.assertNotIn("<h4>Counts by cohort series</h4>", js_txt)
+        self.assertNotIn("<h4>Structural &amp; copy-number spectrum", js_txt)
+        self.assertIn("formatUncalledBadge(", js_txt)
+        # No citations inside GTEx headings; Pfam-A scan never labeled "Reading-frame coding intactness" / "Intact"
+        self.assertNotIn("Burn et al. 2022)</h4>", js_txt)
+        self.assertNotIn("Reading-frame coding intactness (", js_txt)
+        self.assertIn("Pfam-A domain scan", js_txt)
+        self.assertIn("&ge;100 aa Pfam ORF", js_txt)
+        self.assertIn("renderOverlappingRnaHtml(r)", js_txt)
+        self.assertIn("if (topSchematic) body = topSchematic + body;", js_txt)
 
     def test_hml2_msa_stop_coords_and_type1_canon(self):
         hd = load_json("hap_diversity.json.gz")
         hml2_div = hd["hml2"]
+        # All 45 physical HML-2 loci with unk > 0 have recorded uncalled reasons
+        unk_locs = {x["loc"] for x in self.hml2 if x.get("cnv") and x["cnv"].get("scope") == "physical_locus" and (x["cnv"].get("unk") or 0) > 0}
+        self.assertEqual(len(unk_locs), 45)
+        self.assertEqual(set((hd.get("unk_r") or {}).keys()), unk_locs)
         d5 = hml2_div["HML-2_5q33.3"]["dis"]
         self.assertEqual((d5["gag"]["stop_lbl"], d5["gag"]["fs_aa"], d5["gag"]["canon"]), ("W427*", 603, 666))
         self.assertEqual((d5["pol"]["stop_lbl"], d5["pol"]["stop_aa"], d5["pol"]["canon"]), ("W831*", 831, 874))
@@ -239,6 +256,47 @@ console.log(JSON.stringify(out));
                     if not d.get("stop_aa"):
                         unloc.append((loc, g, d.get("stop")))
         self.assertEqual(unloc, [("HML-2_19p12d", "pro", 1)], f"Unexpected unlocalized HML-2 stops: {unloc}")
+
+        # Verify multi-lesion schematic labels on 1q22 and 5q33.3 via Node vm
+        app_js = os.path.join(DOCS, "js", "app.js")
+        k102 = next(x for x in self.hml2 if x.get("loc") == "HML-2_1q22")
+        k107 = next(x for x in self.hml2 if x.get("loc") == "HML-2_5q33.3")
+        k3q = next(x for x in self.hml2 if x.get("loc") == "HML-2_3q27.2")
+        k1p = next(x for x in self.hml2 if x.get("loc") == "HML-2_1p31.1b")
+        d3q = hml2_div["HML-2_3q27.2"]["dis"]
+        d1p = hml2_div["HML-2_1p31.1b"]["dis"]
+        self.assertEqual((d3q["gag"].get("ins_aa"), d3q["gag"].get("ins_lbl")), (640, "Ins@640"))
+        svg_script = r"""
+const fs = require('fs'), vm = require('vm');
+const p = JSON.parse(process.argv[2]);
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const s = src.indexOf('function renderHml2SchematicSvg(');
+const e = src.indexOf('\nfunction renderHml2NonProvSchematicSvg(', s);
+const run = (x) => {
+  const ctx = {
+    esc: v => String(v ?? ''),
+    getHml2DisruptMap: row => p.dis[row.loc] || null,
+    renderHml2MinimapStrip: () => '',
+  };
+  vm.runInNewContext(src.slice(s, e) + '\nout = renderHml2SchematicSvg(x, x.pt, []);', Object.assign(ctx, { x }));
+  return ctx.out;
+};
+console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3q), k1p: run(p.k1p) }));
+"""
+        ev = subprocess.run(
+            ["node", "-e", svg_script, app_js, json.dumps({"k102": k102, "k107": k107, "k3q": k3q, "k1p": k1p, "dis": {"HML-2_1q22": d1, "HML-2_5q33.3": d5, "HML-2_3q27.2": d3q, "HML-2_1p31.1b": d1p}})],
+            capture_output=True, text=True, check=True,
+        )
+        svgs = json.loads(ev.stdout)
+        self.assertIn("R179* (12%)", svgs["k102"])
+        self.assertIn("FS@487 (50%)", svgs["k102"])
+        self.assertNotIn("FS@487 (62%)", svgs["k102"])
+        for tok in ("W427* (4%)", "FS@603 (6%)", "FS@2 (6%)", "W831* (13%)", "Q137* (100%)"):
+            self.assertIn(tok, svgs["k107"])
+        self.assertIn("Ins@640 (100%)", svgs["k3q"])
+        self.assertIn("(~4bp)", svgs["k3q"])
+        self.assertNotIn("((~4bp))", svgs["k3q"])
+        self.assertIn("Start lost (97%)", svgs["k1p"])
 
     def test_local_api_health(self):
         sys.path.insert(0, os.path.join(ROOT, "api"))
