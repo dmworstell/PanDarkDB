@@ -224,6 +224,8 @@ console.log(JSON.stringify(out));
         self.assertIn("&ge;100 aa Pfam ORF", js_txt)
         self.assertIn("renderOverlappingRnaHtml(r)", js_txt)
         self.assertIn("if (topSchematic) body = topSchematic + body;", js_txt)
+        self.assertIn("function cnColor(cp)", js_txt)
+        self.assertIn("function buildCopyNumberSegs(r, cnv)", js_txt)
 
     def test_hml2_msa_stop_coords_and_type1_canon(self):
         hd = load_json("hap_diversity.json.gz")

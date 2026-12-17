@@ -3844,13 +3844,62 @@ function popBars(afr, amr, eas, eur, sas, isPct100 = true, cohortLabel = 'HPRC',
   }).join('')}</div>`;
 }
 
+function cnColor(cp) {
+  const n = Number(cp);
+  if (!Number.isFinite(n) || n <= 0) return '#b8c0c8';
+  if (n === 1) return '#2c5f8a';
+  if (n === 2) return '#0f766e';
+  if (n === 3) return '#8f6324';
+  if (n === 4) return '#c45d14';
+  return '#8f1d1d';
+}
+
+function buildCopyNumberSegs(r, cnv) {
+  if (!cnv) return null;
+  const rawDist = (Array.isArray(cnv.dist) && cnv.dist.length)
+    ? cnv.dist
+    : (r?.kind === 'hml2' ? getHml2DepthCnv(r.raw)?.data?.hap_dist : null);
+  if (Array.isArray(rawDist) && rawDist.length >= 2) {
+    const tot = rawDist.reduce((acc, [, n]) => acc + Number(n || 0), 0);
+    if (tot > 0) {
+      return {
+        denom: `${tot} haplotypes · max ${cnv.max_cp}x/hap`,
+        segs: rawDist
+          .filter(([, n]) => Number(n) > 0)
+          .sort((a, b) => Number(a[0]) - Number(b[0]))
+          .map(([cp, n]) => ({
+            lbl: `${cp}×`,
+            pct: (Number(n) / tot) * 100,
+            cnt: `${n}/${tot}`,
+            cls: '',
+            color: cnColor(cp),
+          })),
+      };
+    }
+  }
+  const elN = cnv.el || cnv.kn || 0;
+  if (elN > 0 && cnv.mc > 0) {
+    const mcPct = (cnv.mc / elN) * 100;
+    return {
+      denom: `max ${cnv.max_cp}x per haplotype (${elN} eligible)`,
+      segs: [
+        { lbl: '1× (single-copy)', pct: Math.max(0, 100 - mcPct), cnt: `${elN - cnv.mc}/${elN}`, cls: '', color: cnColor(1) },
+        { lbl: `2–${cnv.max_cp}× (multi-copy)`, pct: mcPct, cnt: `${cnv.mc}/${elN}`, cls: '', color: cnColor(Math.min(cnv.max_cp || 2, 3)) },
+      ],
+    };
+  }
+  return null;
+}
+
 function arrayDistBars(dist, total) {
   if (!dist || !dist.length) return '';
   const maxN = Math.max(...dist.map(([, n]) => n), 1);
   return `<div class="sheet-sec"><h4>Tandem array copy-number distribution</h4>${dist.map(([cp, n]) => {
     const w = (n / maxN) * 100;
     const pct = total ? ((n / total) * 100).toFixed(1) : '';
-    return `<div class="bar-row" style="grid-template-columns:64px 1fr 96px;"><span>${cp} cop${cp === 1 ? 'y' : 'ies'}</span><div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%"></div></div><span style="text-align:right;">${n} · ${pct}%</span></div>`;
+    const col = cnColor(cp);
+    const tip = `${cp} cop${cp === 1 ? 'y' : 'ies'} per haplotype||${n}${total ? ` of ${total} haplotypes (${pct}%)` : ' haplotypes'}`;
+    return `<div class="bar-row" style="grid-template-columns:72px 1fr 96px;" data-tip="${esc(tip)}"><span><i class="prob-swatch" style="background:${col};margin-right:5px;vertical-align:-1px;"></i>${cp} cop${cp === 1 ? 'y' : 'ies'}</span><div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:${col};"></div></div><span style="text-align:right;">${n} · ${pct}%</span></div>`;
   }).join('')}</div>`;
 }
 
@@ -5028,10 +5077,11 @@ function renderProbRow(title, denomNote, segments, extraRightHtml = '') {
       `Share: ${s.pct.toFixed(1)}%${s.cnt ? ' (' + s.cnt + ' haplotypes)' : ''}`,
       denomNote ? `Cohort: ${denomNote}` : '',
     ].filter(Boolean).join('||');
-    return `<div class="prob-seg ${s.cls}" style="width:${s.pct.toFixed(1)}%" data-tip="${esc(segTip)}"></div>`;
+    const bg = s.color ? `;background:${s.color}` : '';
+    return `<div class="prob-seg ${s.cls || ''}" style="width:${s.pct.toFixed(1)}%${bg}" data-tip="${esc(segTip)}"></div>`;
   }).join('');
   const legend = cleanSegs.map(s =>
-    `<span><i class="prob-swatch ${s.cls}"></i><strong>${s.pct.toFixed(1)}%</strong> ${esc(s.lbl)}${s.cnt ? ' <span class="mono">(' + esc(s.cnt) + ')</span>' : ''}${s.deltaHtml ? ' ' + s.deltaHtml : ''}</span>`
+    `<span><i class="prob-swatch ${s.cls || ''}"${s.color ? ` style="background:${s.color}"` : ''}></i><strong>${s.pct.toFixed(1)}%</strong> ${esc(s.lbl)}${s.cnt ? ' <span class="mono">(' + esc(s.cnt) + ')</span>' : ''}${s.deltaHtml ? ' ' + s.deltaHtml : ''}</span>`
   ).join('');
   return `<div class="prob-item">
     <div class="prob-head"><strong>${esc(title)}</strong><span style="display:inline-flex;align-items:baseline;gap:8px;flex-wrap:wrap;"><span class="note-line">${esc(denomNote)}</span>${extraRightHtml}</span></div>
@@ -5218,14 +5268,10 @@ function updateLocusStratifier() {
     const unkBadge = !hasFilter ? formatUncalledBadge(r, cnv) : '';
     probRows.push(renderProbRow('Structural state', `${totalSub} ${hasFilter ? 'matched' : 'artifact-filtered'} HPRC haplotypes`, stSegs, unkBadge));
 
-    // Copy number bar (locus-level CNV spectrum from Table S5 when multi-copy)
+    // Copy number bar (locus-level CNV spectrum colored by copy number when multi-copy)
     if (!hasFilter && cnv && cnv.mc > 0 && (cnv.kn || cnv.el)) {
-      const Ncnv = cnv.kn || cnv.el;
-      const mcPct = (cnv.mc / Ncnv) * 100;
-      probRows.push(renderProbRow('Copy number (locus-level)', `max ${cnv.max_cp}x per haplotype`, [
-        { lbl: 'Single-copy (1x)', pct: Math.max(0, 100 - mcPct), cnt: `${Ncnv - cnv.mc}/${Ncnv}`, cls: 'seg-ok' },
-        { lbl: `Multi-copy (2–${cnv.max_cp}x)`, pct: mcPct, cnt: `${cnv.mc}/${Ncnv}`, cls: 'seg-alt' },
-      ]));
+      const cnBar = buildCopyNumberSegs(r, cnv);
+      if (cnBar) probRows.push(renderProbRow('Copy number (per haplotype)', cnBar.denom, cnBar.segs));
     }
 
     // 2. Per-ORF exact disruption bars (live from disCode!)
@@ -5448,11 +5494,8 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
       const structSub = `${N} called ${chrUnitW} haplotypes (${elN} eligible)`;
       rows.push(renderProbRow('Structural state', structSub, segs, formatUncalledBadge(r, cnv)));
       if (cnv.mc > 0) {
-        const mcPct = (cnv.mc / elN) * 100;
-        rows.push(renderProbRow('Copy number', `max ${cnv.max_cp}x per haplotype (${elN} eligible)`, [
-          { lbl: 'Single-copy (1x)', pct: Math.max(0, 100 - mcPct), cnt: `${elN - cnv.mc}/${elN}`, cls: 'seg-ok' },
-          { lbl: `Multi-copy (2–${cnv.max_cp}x)`, pct: mcPct, cnt: `${cnv.mc}/${elN}`, cls: 'seg-alt' },
-        ]));
+        const cnBar = buildCopyNumberSegs(r, cnv);
+        if (cnBar) rows.push(renderProbRow('Copy number (per haplotype)', cnBar.denom, cnBar.segs));
       }
     } else if (x.nh > 0) {
       const p = (x.pf ?? 0) * 100;
