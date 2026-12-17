@@ -167,6 +167,10 @@ with gzip.open(HML2_ORF_PATH, "rt") as f:
             continue
         loc = r["Locus"]
         sid = r["ID"]
+        # Exclude duplicate T2T-HG002v1.1 (NA24385 is already in the 292-donor panel).
+        # Full Figure 1 / Table S5 reconciliation is enforced by scripts/apply_audit2_fixes.py.
+        if sid.startswith("hg002v1.1"):
+            continue
         hap = r.get("haplotype_pansn_digit") or r.get("Haplotype") or "1"
         pt = r.get("provirus_type") or ""
         if pt in ("type1", "type2") and loc not in hml2_pt_by_loc:
@@ -540,11 +544,12 @@ purged_ghost_ids = set()
 clean_hml2 = []
 for x in merged_hml2:
     loc = x.get("loc") or ""
-    # Backfill routes for ANY HML-2 locus present in HML2_ORF_PATH (including Fragment proviruses!)
+    # Backfill fragment/remnant loci into frag_routes (never into canonical provirus routes!)
     if loc and not x.get("routes") and hml2_routes_from_tsv.get(loc, {}).get("n", 0) > 0:
         cr = hml2_routes_from_tsv[loc]
         st_c = hml2_struct_from_tsv[loc]
-        x["routes"] = {
+        is_frag_only = st_c["F"] > st_c["P"]
+        rt_payload = {
             "n": cr["n"],
             "gag": cr["gag"],
             "gag_pro": cr["gag_pro"],
@@ -554,8 +559,13 @@ for x in merged_hml2:
             "env": cr["env"],
             "rec": cr["rec"],
             "np9": cr["np9"],
-            "frag": 1 if (st_c["F"] > st_c["P"]) else 0,
+            "frag": 1 if is_frag_only else 0,
+            "unit": "fragment_or_remnant_haplotypes" if is_frag_only else "single_copy_provirus_haplotypes",
         }
+        if is_frag_only:
+            x["frag_routes"] = rt_payload
+        else:
+            x["routes"] = rt_payload
         if not x.get("pt") and loc in hml2_pt_by_loc:
             x["pt"] = hml2_pt_by_loc[loc]
         if not x.get("acc_st"):

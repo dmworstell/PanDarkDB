@@ -145,12 +145,16 @@ def main():
             sltr = int(row.get('Solo-LTR') or 0)
             delp = int(row.get('Deletion-bearing provirus') or 0)
             rem = int(row.get('LTR-bearing remnant') or 0)
+            ifrag = int(row.get('Internal fragment') or 0)
             prv = int(row.get('Provirus') or 0)
             unk = int(row.get('Unknown') or 0)
+            na = int(row.get('not_applicable_haplotypes') or 0)
+            up = int(row.get('unknown_ploidy_haplotypes') or 0)
             s5_map[loc] = {
                 'mc': mc, 'max_cp': mx, 'el': el, 'kn': kn,
                 'scope': row.get('label_scope', 'physical_locus'),
-                'pre': pre, 'sltr': sltr, 'delp': delp, 'rem': rem, 'prv': prv, 'unk': unk,
+                'pre': pre, 'sltr': sltr, 'delp': delp, 'rem': rem, 'ifrag': ifrag, 'prv': prv, 'unk': unk,
+                'na': na, 'up': up,
                 'obs': row.get('structural_observations', ''),
                 'dist': s7_dist.get(loc, []),
             }
@@ -333,11 +337,12 @@ def main():
             chrom = 'chrY'
 
         pt_label, acc_gene, acc_status = resolve_acc_and_type(loc, pt_raw)
+        is_unloc = cnv['scope'] != 'physical_locus'
         kn = max(1, cnv['kn'] or cnv['el'] or 1)
-        present_haps = cnv['prv'] + cnv['delp'] + cnv['sltr'] + cnv['rem'] + cnv['mc']
-        pf = min(1.0, present_haps / kn) if cnv['scope'] == 'physical_locus' else 0.0
+        present_haps = cnv['prv'] + cnv['delp'] + cnv['sltr'] + cnv['rem'] + cnv.get('ifrag', 0) + cnv['mc']
+        pf = None if is_unloc else round(min(1.0, present_haps / kn), 4)
         et_label = 'tandem_array' if (cnv['mc'] >= 5 or cnv['max_cp'] >= 3) else ('provirus' if (cnv['prv'] + cnv['delp']) > 0 else 'solo_ltr')
-        if cnv['scope'] != 'physical_locus':
+        if is_unloc:
             et_label = 'array_bucket'
 
         hml2_raw.append({
@@ -345,9 +350,10 @@ def main():
             'src': 'HML2_CURATED_S5',
             'et': et_label,
             'c': chrom, 's': s, 'e': e, 'st': '',
-            'nh': cnv['el'] or cnv['kn'],
+            'nh': None if is_unloc else (cnv['el'] or cnv['kn']),
             'np': present_haps,
-            'pf': round(pf, 4),
+            'pf': pf,
+            **({'unlocalized': 1} if is_unloc else {}),
             'prv': cnv['prv'] + cnv['delp'],
             'sltr': cnv['sltr'],
             'ft': 'none',

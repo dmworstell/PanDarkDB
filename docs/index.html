@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?t=20261217" />
+  <link rel="stylesheet" href="css/style.css?r=399b2f9b" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -93,7 +93,7 @@
 
           <div class="rail-row">
             <label for="coord-flank">Coord window</label>
-            <select id="coord-flank" onchange="if(activeLookupMode) runLookup()">
+            <select id="coord-flank" onchange="syncUrlState(false);if(activeLookupMode) runLookup(false, true)">
               <option value="0">Exact overlap</option>
               <option value="10000">&plusmn;10 kb</option>
               <option value="50000">&plusmn;50 kb</option>
@@ -207,7 +207,7 @@
               <div>
                 <h1 id="portal-title">Human Dark-Genome Pangenome Catalog</h1>
                 <div class="ctx-meta">
-                  <span id="load-note">Pre-alpha research build (2026-12-17) &middot; 65,669 catalog records &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 (377 / 292 / 231 donors) &middot; Fiber-seq FIRE &middot; HGSVC3</span>
+                  <span id="load-note">Pre-alpha research build (2026-12-17) &middot; <a href="data/manifest.json" target="_blank" rel="noopener">manifest.json</a> &middot; 65,669 catalog records &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 (377 / 292 / 231 donors) &middot; Fiber-seq FIRE &middot; HGSVC3</span>
                   <span class="sep-dot">&middot;</span>
                   <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button></span>
                   <details class="inline-menu" id="examples-menu">
@@ -251,6 +251,15 @@
                 </label>
                 <span class="sep-dot">&middot;</span>
                 <button type="button" class="act-link" id="btn-copy-view" onclick="copyCurrentViewLink()">Copy view</button>
+                <span class="sep-dot">&middot;</span>
+                <details class="inline-menu" id="settings-menu">
+                  <summary>Settings &#9662;</summary>
+                  <div class="inline-menu-pop right">
+                    <button type="button" onclick="savePanSettingsFile();closeInlineMenus()">Save settings (.json)</button>
+                    <button type="button" onclick="document.getElementById('pan-settings-file').click();closeInlineMenus()">Load settings (.json)</button>
+                  </div>
+                </details>
+                <input id="pan-settings-file" type="file" accept=".json,application/json" style="display:none;" onchange="loadPanSettingsFile(this.files[0]);this.value=''" />
                 <details class="inline-menu" id="cols-menu">
                   <summary>Columns &#9662;</summary>
                   <div class="inline-menu-pop right">
@@ -271,6 +280,7 @@
           </div>
 
           <!-- Collapsible Flat Batch / BED / List Input Band -->
+          <div id="view-copy-notice" class="confound-note" role="status" aria-live="polite" style="display:none;margin:6px 18px 0;"></div>
           <div id="lookup-batch-box" class="batch-band" style="display:none;">
             <div id="bed-dropzone" class="upload-bar">
               <span>Drop a <code>.bed</code>, <code>.narrowPeak</code>, <code>.vcf</code>, <code>.txt</code>, <code>.tsv</code>, or <code>.csv</code> file here &middot; parsed locally</span>
@@ -282,8 +292,9 @@
             <textarea id="batch-q" class="batch-box" placeholder="One item per line: BED intervals, locus names, genes, or rsIDs"></textarea>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <button class="btn btn-primary btn-sm" onclick="runLookup()">Check all items</button>
+              <button class="btn btn-sm" onclick="savePanSettingsFile()">Save settings (.json)</button>
               <button class="btn btn-sm" onclick="toggleBatchDrawer(false)">Hide batch input</button>
-              <span id="batch-note" class="note-line"></span>
+              <span id="batch-note" class="note-line">Batch lists stay local and are not placed in shared URLs.</span>
             </div>
           </div>
 
@@ -640,7 +651,7 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </main>
 
   <div id="backdrop" class="backdrop" onclick="closeSheet()"></div>
-  <aside id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <aside id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true" inert>
     <div class="sheet-head">
       <div>
         <h3 id="sheet-title" tabindex="-1">Element</h3>
@@ -659,11 +670,11 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </aside>
 
   <footer class="site-footer">
-    <span>PanDarkDB &middot; Coffin Lab, Tufts University &middot; MIT / CC-BY 4.0</span>
+    <span>PanDarkDB &middot; <span id="pan-footer-rel">2026-12-17</span> &middot; <a href="data/manifest.json" target="_blank" rel="noopener">manifest.json</a> &middot; Coffin Lab, Tufts University &middot; MIT / CC-BY 4.0</span>
     <span><a href="https://github.com/dmworstell/PanDarkDB" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://dmworstell.github.io/DarkEpi/" target="_blank" rel="noopener">DarkEpi</a></span>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?t=20261217"></script>
+  <script src="js/app.js?r=399b2f9b"></script>
 </body>
 </html>

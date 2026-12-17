@@ -678,15 +678,31 @@ def main():
         lid = o["lid"]
         ft = o["ft"]
         chrom = o.get("c", "")
-        # Correct sex-chromosome denominator (chrX=562, chrY=192) when n_int <= nh_sex
-        nh_default = 562 if chrom == "chrX" else (192 if chrom == "chrY" else 754)
-        nh = pt_nh.get(lid) or loc_nh.get(lid) or nh_default
-        if chrom in ("chrX", "chrY") and nh > 0 and nh < 754:
+        # Use locus-level catalog denominator strictly without capping at 1.0 or substituting unrelated traits.
+        n_int = int(o.get("n_int") or 0)
+        nh = loc_nh.get(lid)
+        for fk in ("nh_753", "nh_flag", "nh_note", "nh_src"):
+            o.pop(fk, None)
+        if chrom not in ("chrX", "chrY") and n_int == 754:
+            o["nh"] = 754
+            o["freq"] = 1.0
+            o["nh_src"] = "panel_max_754"
+        elif nh and nh > 0 and n_int <= nh:
             o["nh"] = nh
-            o["freq"] = round(min(1.0, (o.get("n_int") or 0) / nh), 4)
-            n_sex_fixed += 1
-        elif "nh" in o:
-            del o["nh"]
+            o["freq"] = round(n_int / nh, 4)
+            o["nh_src"] = "02_catalog_753"
+            if chrom in ("chrX", "chrY"):
+                n_sex_fixed += 1
+        elif nh and n_int > nh:
+            o["nh"] = None
+            o["freq"] = None
+            o["nh_753"] = nh
+            o["nh_src"] = "withheld_hg002_split"
+            o["nh_flag"] = "denom_mismatch_hg002_split"
+            o["nh_note"] = (
+                "Withheld: intact count exceeds the pre-split 753-haplotype catalog denominator "
+                "(hg002v1 split mismatch); never cap at 1.0."
+            )
 
         brk = resolved.get(f"{lid}::{ft}")
         if brk:

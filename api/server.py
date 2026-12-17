@@ -71,6 +71,8 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                 "status": "ok" if ok else "mismatch",
                 "service": "PanDarkDB API",
                 "build_date": manifest.get("build_date"),
+                "release_id": manifest.get("release_id"),
+                "release_short_id": manifest.get("release_short_id"),
                 "sqlite_counts": live_counts,
                 "manifest_expected_counts": expected,
                 "browser_catalog_records": mc.get("browser_catalog_records"),
@@ -103,8 +105,12 @@ class PanDarkHandler(BaseHTTPRequestHandler):
         if u.path == "/api/te_orfs":
             fam = qs.get("family", [""])[0]
             poly = qs.get("poly", [""])[0]
+            uid = (qs.get("uid", [""])[0] or "").strip()
             sql = "SELECT * FROM te_orfs WHERE 1=1"
             params = []
+            if uid:
+                sql += " AND record_uid = ?"
+                params.append(uid)
             if fam:
                 sql += " AND family = ?"
                 params.append(fam)

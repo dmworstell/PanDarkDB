@@ -243,7 +243,9 @@ console.log(JSON.stringify(out));
         self.assertEqual((d1["pol"]["canon"], d1["env"]["canon"]), (874, 581))
         self.assertEqual(hml2_div["HML-2_Xq28a"]["dis"]["env"]["stop_lbl"], "W132*")
         # Every HML-2 domain whose primary disruption is stop >= 5% must carry stop_aa,
-        # except the single provirus HML-2_19p12d pro (stop=1; absent from its solo-LTR carrier MSA).
+        # except HML-2_19p12d pro (stop=1; absent from solo-LTR carrier MSA) and
+        # HML-2_19q13.42 rec (LTR-bearing remnant reclassified as Nonsense with P105del in
+        # catalog_reclassified.tsv; no stop index is emitted in missense_rec).
         unloc = []
         for loc, entry in hml2_div.items():
             if not isinstance(entry, dict):
@@ -257,7 +259,11 @@ console.log(JSON.stringify(out));
                 if (d.get("stop") or 0) > (d.get("fs") or 0) and (d.get("stop") or 0) > (d.get("del") or 0):
                     if not d.get("stop_aa"):
                         unloc.append((loc, g, d.get("stop")))
-        self.assertEqual(unloc, [("HML-2_19p12d", "pro", 1)], f"Unexpected unlocalized HML-2 stops: {unloc}")
+        self.assertEqual(
+            unloc,
+            [("HML-2_19p12d", "pro", 1), ("HML-2_19q13.42", "rec", 583)],
+            f"Unexpected unlocalized HML-2 stops: {unloc}",
+        )
 
         # Verify multi-lesion schematic labels on 1q22 and 5q33.3 via Node vm
         app_js = os.path.join(DOCS, "js", "app.js")
@@ -298,7 +304,264 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
         self.assertIn("Ins@640 (100%)", svgs["k3q"])
         self.assertIn("(~4bp)", svgs["k3q"])
         self.assertNotIn("((~4bp))", svgs["k3q"])
-        self.assertIn("Start lost (97%)", svgs["k1p"])
+        self.assertIn("Start lost (96%)", svgs["k1p"])
+
+    def test_audit2_interactive_table_s5_and_routes_parity(self):
+        hd = load_json("hap_diversity.json.gz")["hml2"]
+        by_loc = {x.get("loc"): x for x in self.hml2 if x.get("loc")}
+        phys = [x for x in self.hml2 if (x.get("cnv") or {}).get("scope") == "physical_locus"]
+        unloc = [x for x in self.hml2 if x.get("cnv") and x["cnv"].get("scope") != "physical_locus"]
+        self.assertEqual(len(phys), 99)
+        self.assertEqual(len(unloc), 4)
+        for x in phys:
+            loc = x["loc"]
+            cnv = x["cnv"]
+            entry = hd.get(loc) or hd.get(x["id"])
+            if isinstance(entry, str):
+                entry = hd[entry]
+            self.assertIsNotNone(entry, f"Missing interactive entry for {loc}")
+            st = Counter()
+            for row in entry["rows"]:
+                st[row[1]] += row[-1]
+            self.assertEqual(sum(st.values()), cnv["kn"], loc)
+            self.assertEqual(st["P"], cnv["prv"], loc)
+            self.assertEqual(st["M"], cnv["mc"], loc)
+            self.assertEqual(st["S"], cnv["sltr"], loc)
+            self.assertEqual(st["D"], cnv["delp"], loc)
+            self.assertEqual(st["R"], cnv["rem"], loc)
+            self.assertEqual(st["I"], cnv.get("ifrag", 0), loc)
+            self.assertEqual(st["A"], cnv["pre"], loc)
+            rt = x.get("routes")
+            if rt:
+                self.assertGreater(cnv["prv"], 0, loc)
+                self.assertEqual(rt["n"], cnv["prv"], loc)
+                self.assertLessEqual(rt["n"], cnv["el"], loc)
+
+        # Key loci: K102, Xq21.33, 7p22.1, 11q12.1
+        xq21 = by_loc["HML-2_Xq21.33"]
+        self.assertEqual((xq21["cnv"]["el"], xq21["cnv"]["kn"], xq21["cnv"]["pre"], xq21["cnv"]["prv"], xq21["cnv"]["unk"], xq21["cnv"]["na"], xq21["cnv"]["up"]), (432, 431, 425, 6, 1, 144, 8))
+        k102_rows = hd["HML-2_1q22"]["rows"]
+        self.assertEqual(sum(r[-1] for r in k102_rows), 584)
+        self.assertEqual(sum(r[-1] for r in k102_rows if (r[2] & 1)), 223)
+        p7 = by_loc["HML-2_7p22.1"]
+        self.assertEqual((p7["routes"]["n"], p7["routes_mc"]["n"], p7["routes_all_prv"]["n"], p7["routes_s8"]["n"]), (335, 247, 582, 852))
+        self.assertEqual((p7["routes"]["gag"], p7["routes_all_prv"]["gag"], p7["routes_s8"]["gag"]), (295, 421, 494))
+        q11 = by_loc["HML-2_11q12.1"]
+        self.assertIsNone(q11.get("routes"))
+        self.assertEqual(q11["frag_routes"]["n"], 584)
+        for x in unloc:
+            self.assertIsNone(x["nh"], x["id"])
+            self.assertIsNone(x["pf"], x["id"])
+            self.assertEqual(x.get("unlocalized"), 1, x["id"])
+            self.assertGreater(x["np"], 0, x["id"])
+
+    def test_audit2_te_orfs_uids_denominators_and_exports(self):
+        self.assertEqual(len(self.te_orfs), 15052)
+        uids = [o["uid"] for o in self.te_orfs]
+        self.assertEqual(len(uids), len(set(uids)))
+        leg = Counter(f"teorf:{o['lid']}:{o['ft']}" for o in self.te_orfs)
+        self.assertEqual(sum(1 for c in leg.values() if c > 1), 17)
+        fh = [o for o in self.te_orfs if o["lid"] == "HERVFH21_1p36.31" and o["ft"] == "gag"]
+        self.assertEqual(len(fh), 2)
+        self.assertNotEqual(fh[0]["uid"], fh[1]["uid"])
+        withheld = []
+        for o in self.te_orfs:
+            self.assertTrue(o.get("nh_src"), o["uid"])
+            self.assertEqual(o.get("nh") is None, o.get("freq") is None, o["uid"])
+            if o.get("nh") is not None:
+                self.assertLessEqual(o["n_int"], o["nh"], o["uid"])
+            else:
+                self.assertEqual(o.get("nh_flag"), "denom_mismatch_hg002_split", o["uid"])
+                self.assertEqual(o["n_int"] - o["nh_753"], 1, o["uid"])
+                withheld.append(o)
+        self.assertEqual(len(withheld), 1110)
+
+        # SQLite te_orfs schema & NULL withheld values
+        conn = sqlite3.connect(SQLITE)
+        pk_cols = [r[1] for r in conn.execute("PRAGMA table_info(te_orfs)").fetchall() if r[5] > 0]
+        null_cnt = conn.execute("SELECT COUNT(*) FROM te_orfs WHERE total_haps IS NULL AND intact_freq IS NULL").fetchone()[0]
+        over_cnt = conn.execute("SELECT COUNT(*) FROM te_orfs WHERE total_haps IS NOT NULL AND n_intact > total_haps").fetchone()[0]
+        conn.close()
+        self.assertEqual(pk_cols, ["record_uid"])
+        self.assertEqual(null_cnt, 1110)
+        self.assertEqual(over_cnt, 0)
+
+        # Release ID & manifest checks
+        rid = self.manifest["release_id"]
+        sid = self.manifest["release_short_id"]
+        self.assertEqual(rid, f"2026-12-17-{sid}")
+        self.assertEqual(self.summary["release_id"], rid)
+        with open(os.path.join(DOCS, "js", "app.js"), encoding="utf-8") as fh_js:
+            js_txt = fh_js.read()
+        with open(os.path.join(DOCS, "index.html"), encoding="utf-8") as fh_html:
+            html_txt = fh_html.read()
+        self.assertIn(f"const PAN_RELEASE_ID = '{rid}';", js_txt)
+        self.assertIn(f"css/style.css?r={sid}", html_txt)
+        self.assertIn(f"js/app.js?r={sid}", html_txt)
+        self.assertIn("data/manifest.json", html_txt)
+        # Ensure batch-q is never added inside syncUrlState
+        su_s = js_txt.index("function syncUrlState(")
+        su_e = js_txt.index("\nasync function copyCurrentViewLink(", su_s)
+        self.assertNotIn("batch-q", js_txt[su_s:su_e])
+
+        # Verify Node vm exports for K102, 7p22.1, 11q12.1, acro_type2, and withheld XP22.2 ORF
+        xp_orf = next(o for o in self.te_orfs if o["lid"] == "DISCOV_LINE_1_chrX_11219071_11219072" and o["ft"] == "orf2p_en")
+        by_loc = {x.get("loc"): x for x in self.hml2 if x.get("loc")}
+        payload = {
+            "xp_orf": xp_orf,
+            "k102": by_loc["HML-2_1q22"],
+            "p7": by_loc["HML-2_7p22.1"],
+            "q11": by_loc["HML-2_11q12.1"],
+            "acro2": by_loc["HML-2_acro_type2"],
+        }
+        node_code = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const p = JSON.parse(process.argv[2]);
+function sliceFn(name, nextMarker) {
+  const s = src.indexOf(name);
+  const e = src.indexOf(nextMarker, s);
+  if (s < 0 || e < 0) throw new Error('missing ' + name);
+  return src.slice(s, e);
+}
+const code = sliceFn('const PAN_BUILD_DATE =', '\nfunction toggleMobileFilters(')
+  + '\nfunction fmtPct(v){return (v!=null&&!Number.isNaN(Number(v)))?(Number(v)*100).toFixed(1):"";}'
+  + '\nfunction popExtremes(){return {hi:"",lo:""};}'
+  + '\nfunction formatOrfLabel(o){return {title:o.ft,note:""};}'
+  + '\nlet captured=null; function exportTable(h,r){captured={hdr:h,rows:r};}'
+  + '\n' + sliceFn('function buildUnifiedExportRows(', '\nfunction exportUnifiedBed6(')
+  + '\n' + sliceFn('function exportLookupOrfs(', '\nfunction exportActiveTable(')
+  + '\nconst mk = (x, kind="hml2") => ({uid: kind+":"+x.id, kind, name:x.loc||x.id, subId:x.id, chrom:x.c, start:x.s, end:x.e, strand:x.st, globalFreq:x.pf, cnv:x.cnv, raw:x, isUnlocalized:isUnlocalizedBucket(x.cnv,x), how:"", varLabel:"", typeLabel:"", origin:"", note:""});'
+  + '\nconst DB = { orfsByLocus: { [p.xp_orf.lid]: [p.xp_orf] } };'
+  + '\nconst xpRec = { uid:"loc:"+p.xp_orf.lid, kind:"locus", name:p.xp_orf.lid, subId:p.xp_orf.lid, chrom:"chrX", start:1, end:2, strand:"+", raw:{id:p.xp_orf.lid, c:"chrX", nh:560, np:560}, cnv:null };'
+  + '\nconst lookupHits = [xpRec];'
+  + '\nexportLookupOrfs();'
+  + '\nconst uni = buildUnifiedExportRows([mk(p.k102), mk(p.p7), mk(p.q11), mk(p.acro2), xpRec]);'
+  + '\nconsole.log(JSON.stringify({ orfExp: captured, uni }));';
+const ctx = { p, console, JSON, Number, String, Boolean, Math, Array, Object, Set, Map, Date };
+vm.runInNewContext(code, ctx);
+"""
+        ev = subprocess.run(["node", "-e", node_code, os.path.join(DOCS, "js", "app.js"), json.dumps(payload)], capture_output=True, text=True, check=True)
+        out = json.loads(ev.stdout)
+        oh = out["orfExp"]["hdr"]
+        orow = dict(zip(oh, out["orfExp"]["rows"][0]))
+        self.assertEqual(orow["record_uid"], xp_orf["uid"])
+        self.assertEqual(orow["release_id"], rid)
+        self.assertEqual(orow["intact_haps"], 561)
+        self.assertEqual(orow["total_haps"], "")
+        self.assertEqual(orow["intact_pct"], "")
+        self.assertEqual(orow["denom_flag"], "denom_mismatch_hg002_split")
+        uh = out["uni"]["hdr"]
+        urows = [dict(zip(uh, r)) for r in out["uni"]["rows"]]
+        self.assertEqual(urows[0]["series_292_canon_gag_of_provirus"], "223/581")
+        self.assertEqual(urows[1]["series_292_canon_gag_of_provirus"], "295/335")
+        self.assertEqual(urows[1]["series_292_canon_gag_of_provirus_incl_mc"], "421/582")
+        self.assertEqual(urows[1]["series_292_table_s8_gag_of_proviral_copies"], "494/852")
+        self.assertEqual(urows[2]["series_292_canon_gag_of_provirus"], "")
+        self.assertTrue(urows[2]["series_292_canon_gag_reason"])
+        self.assertEqual(urows[2]["series_292_fragment_gag_of_fragments"], "0/584")
+        self.assertEqual(urows[3]["global_freq_pct"], "")
+        self.assertEqual(urows[3]["series_292_eligible_haps"], "")
+        self.assertEqual(urows[3]["series_292_group_observed_haps"], 277)
+        self.assertIn("withheld", urows[4]["series_377_pfam_orfs"])
+        self.assertNotIn("561/560", urows[4]["series_377_pfam_orfs"])
+
+    def test_audit2_settings_import_preserves_chip_sort_and_privacy(self):
+        app_js = os.path.join(DOCS, "js", "app.js")
+        node_code = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+function sliceFn(a, b) {
+  const s = src.indexOf(a), e = src.indexOf(b, s);
+  if (s < 0 || e < 0) throw new Error('missing ' + a);
+  return src.slice(s, e);
+}
+const els = {};
+const mkEl = (id) => ({ id, value: '', style: {}, textContent: '', classList: { contains: () => false, toggle: () => {} }, options: [{ value: '0' }, { value: '10000' }] });
+const getEl = (id) => (els[id] ||= mkEl(id));
+const document = {
+  getElementById: getEl,
+  querySelector: (sel) => sel === '.nav-btn.active' ? { dataset: { tab: 'browse' } } : null,
+  querySelectorAll: () => [],
+};
+let lastHash = '';
+const window = { location: { hash: '' } };
+const history = {
+  replaceState: (_a, _b, h) => { lastHash = h; window.location.hash = h; },
+  pushState: (_a, _b, h) => { lastHash = h; window.location.hash = h; },
+};
+let lookupMode = 'single', lookupSubFilter = 'all', activeLookupMode = false, suppressHashSync = false, browseSortCustomized = false;
+let browseView = 'elements', currentSheetUid = '';
+const SORT_STATE = { browse: { col: 'var', dir: 1 } };
+const compareMap = new Map();
+const DB = { byUid: {}, legacyTeorfByUid: {} };
+const calls = [];
+function syncAllMasterCheckboxes() {}
+function syncSortPresetSelect() { calls.push(['syncSort', browseSortCustomized, { ...SORT_STATE.browse }]); }
+function updateCompareBars() {}
+function switchTab() {}
+function toggleBatchDrawer(v) { calls.push(['batchDrawer', v]); }
+function runLookup(pushUrl = true, preserveSubFilter = false) {
+  calls.push(['runLookup', pushUrl, preserveSubFilter]);
+  if (!preserveSubFilter) browseSortCustomized = false;
+  if (!preserveSubFilter) lookupSubFilter = 'all';
+  activeLookupMode = true;
+}
+function setLookupSubFilter(f, syncUrl = true) {
+  lookupSubFilter = f;
+  calls.push(['setLf', f, syncUrl]);
+}
+function renderBrowse() {}
+function setBrowseView() {}
+function showViewCopyNotice() {}
+function getActiveTabId() { return 'browse'; }
+function dl() {}
+
+const ctx = {
+  document, window, history, URLSearchParams, console, JSON, Number, String, Boolean, Array, Object, Set, Map, Date, Error,
+  syncAllMasterCheckboxes, syncSortPresetSelect, updateCompareBars, switchTab, toggleBatchDrawer,
+  runLookup, setLookupSubFilter, renderBrowse, setBrowseView, showViewCopyNotice, getActiveTabId, dl,
+  DB, compareMap, SORT_STATE, calls,
+  get lookupMode() { return lookupMode; }, set lookupMode(v) { lookupMode = v; },
+  get lookupSubFilter() { return lookupSubFilter; }, set lookupSubFilter(v) { lookupSubFilter = v; },
+  get activeLookupMode() { return activeLookupMode; }, set activeLookupMode(v) { activeLookupMode = v; },
+  get suppressHashSync() { return suppressHashSync; }, set suppressHashSync(v) { suppressHashSync = v; },
+  get browseSortCustomized() { return browseSortCustomized; }, set browseSortCustomized(v) { browseSortCustomized = v; },
+  get browseView() { return browseView; }, set browseView(v) { browseView = v; },
+  get currentSheetUid() { return currentSheetUid; }, set currentSheetUid(v) { currentSheetUid = v; },
+};
+const body = 'const PAN_RELEASE_ID="test";\n'
+  + sliceFn('async function loadPanSettingsFile(', '\nfunction toggleMobileFilters(')
+  + '\n' + sliceFn('function syncUrlState(', '\nasync function copyCurrentViewLink(');
+vm.runInNewContext(body, ctx);
+
+(async () => {
+  const singleCfg = { resource: 'PanDarkDB', tab: 'browse', lookupMode: 'single', q: 'HML-2', flank: '10000', lookupSubFilter: 'internal', browseSortCustomized: true, sort: { col: 'freq', dir: -1 } };
+  await ctx.loadPanSettingsFile({ name: 's.json', text: async () => JSON.stringify(singleCfg) });
+  const singleRes = { lf: lookupSubFilter, sortCustom: browseSortCustomized, sort: SORT_STATE.browse, flank: getEl('coord-flank').value, hash: lastHash };
+
+  const batchCfg = { resource: 'PanDarkDB', tab: 'browse', lookupMode: 'batch', q: '', batchText: 'SECRET_PATIENT_GENE_1\nchr1\t100\t200', flank: '10000', lookupSubFilter: 'partial', browseSortCustomized: true, sort: { col: 'fst', dir: -1 } };
+  await ctx.loadPanSettingsFile({ name: 'b.json', text: async () => JSON.stringify(batchCfg) });
+  const batchRes = { lf: lookupSubFilter, sortCustom: browseSortCustomized, sort: SORT_STATE.browse, flank: getEl('coord-flank').value, hash: lastHash, batchVal: getEl('batch-q').value };
+  console.log(JSON.stringify({ singleRes, batchRes }));
+})();
+"""
+        ev = subprocess.run(["node", "-e", node_code, app_js], capture_output=True, text=True, check=True)
+        out = json.loads(ev.stdout)
+        self.assertEqual(out["singleRes"]["lf"], "internal")
+        self.assertTrue(out["singleRes"]["sortCustom"])
+        self.assertEqual(out["singleRes"]["sort"], {"col": "freq", "dir": -1})
+        self.assertEqual(out["singleRes"]["flank"], "10000")
+        self.assertIn("lf=internal", out["singleRes"]["hash"])
+        self.assertIn("flank=10000", out["singleRes"]["hash"])
+        self.assertIn("sort=freq", out["singleRes"]["hash"])
+        self.assertEqual(out["batchRes"]["lf"], "partial")
+        self.assertTrue(out["batchRes"]["sortCustom"])
+        self.assertEqual(out["batchRes"]["sort"], {"col": "fst", "dir": -1})
+        self.assertEqual(out["batchRes"]["flank"], "10000")
+        self.assertIn("SECRET_PATIENT_GENE_1", out["batchRes"]["batchVal"])
+        self.assertNotIn("SECRET_PATIENT_GENE_1", out["batchRes"]["hash"])
+        self.assertIn("lf=partial", out["batchRes"]["hash"])
 
     def test_local_api_health(self):
         sys.path.insert(0, os.path.join(ROOT, "api"))
@@ -314,6 +577,15 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
             self.assertEqual(health["sqlite_counts"]["ncorfs"], 7391)
             self.assertEqual(health["mismatches"], [])
             self.assertEqual(health["browser_catalog_records"], 65669)
+            self.assertEqual(health["release_id"], self.manifest["release_id"])
+            xp_uid = next(o["uid"] for o in self.te_orfs if o["lid"] == "DISCOV_LINE_1_chrX_11219071_11219072" and o["ft"] == "orf2p_en")
+            from urllib.parse import quote
+            with urlopen(f"http://127.0.0.1:{port}/api/te_orfs?uid={quote(xp_uid, safe='')}") as resp:
+                rows = json.loads(resp.read())["results"]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["n_intact"], 561)
+            self.assertIsNone(rows[0]["total_haps"])
+            self.assertIsNone(rows[0]["intact_freq"])
         finally:
             srv.shutdown()
             srv.server_close()

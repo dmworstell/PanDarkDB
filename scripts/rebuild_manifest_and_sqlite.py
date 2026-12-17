@@ -7,11 +7,13 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from collections import Counter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DATA = os.path.join(ROOT, "docs", "data")
+DOCS = os.path.join(ROOT, "docs")
+DATA = os.path.join(DOCS, "data")
 SQLITE_PATH = os.path.join(ROOT, "api", "pandarkdb.sqlite")
 BUILD_DATE = "2026-12-17"
 
@@ -33,6 +35,43 @@ def load_json(name):
         return json.load(f)
 
 
+def compute_release_short_id():
+    """Deterministic 8-hex-char release ID covering all data files and UI assets (without circular stamps)."""
+    h = hashlib.sha256()
+    for fname in sorted(os.listdir(DATA)):
+        if fname in ("manifest.json", "summary.json"):
+            continue
+        fp = os.path.join(DATA, fname)
+        if os.path.isfile(fp):
+            h.update(f"data/{fname}:{sha256_file(fp)}\n".encode("utf-8"))
+    for rel in ("index.html", os.path.join("css", "style.css"), os.path.join("js", "app.js")):
+        fp = os.path.join(DOCS, rel)
+        if os.path.isfile(fp):
+            with open(fp, "r", encoding="utf-8") as fh:
+                txt = fh.read()
+            txt = re.sub(r"(\?(?:r=[0-9a-f]{8}|t=[0-9]+))", "?r=__REL__", txt)
+            txt = re.sub(r"(const PAN_RELEASE_ID\s*=\s*['\"])[^'\"]*(['\"])", r"\1__REL__\2", txt)
+            h.update(f"ui/{rel}:{hashlib.sha256(txt.encode('utf-8')).hexdigest()}\n".encode("utf-8"))
+    return h.hexdigest()[:8]
+
+
+def stamp_ui_assets(short_id, release_id):
+    for rel in ("index.html", os.path.join("js", "app.js")):
+        fp = os.path.join(DOCS, rel)
+        if not os.path.isfile(fp):
+            continue
+        with open(fp, "r", encoding="utf-8") as fh:
+            orig = fh.read()
+        updated = re.sub(r"\?(?:r=[0-9a-f]{8}|t=[0-9]+)", f"?r={short_id}", orig)
+        if rel.endswith("app.js"):
+            updated = re.sub(
+                r"(const PAN_RELEASE_ID\s*=\s*['\"])[^'\"]*(['\"])",
+                rf"\g<1>{release_id}\2",
+                updated,
+            )
+        if updated != orig:
+            with open(fp, "w", encoding="utf-8") as fh:
+                fh.write(updated)
 def count_fasta(path):
     n = 0
     with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -64,9 +103,11 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
         any_gwas INTEGER, any_qtl INTEGER
     );
     CREATE TABLE te_orfs (
+        record_uid TEXT PRIMARY KEY,
         locus_id TEXT, chrom TEXT, start INTEGER, end INTEGER, strand TEXT,
         element_class TEXT, family TEXT, subfamily TEXT, gene_symbol TEXT, feature TEXT, domain TEXT,
-        ref_aa INTEGER, modal_aa INTEGER, max_aa INTEGER, n_intact INTEGER, intact_freq REAL,
+        ref_aa INTEGER, modal_aa INTEGER, max_aa INTEGER, n_intact INTEGER, total_haps INTEGER,
+        intact_freq REAL, denom_source TEXT, denom_flag TEXT, nh_753_ref INTEGER, denom_note TEXT,
         n_restored INTEGER, n_lost INTEGER, is_poly INTEGER,
         af_afr REAL, af_amr REAL, af_eas REAL, af_eur REAL, af_sas REAL, global_fst REAL
     );
@@ -115,12 +156,14 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
         ],
     )
     cur.executemany(
-        "INSERT INTO te_orfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO te_orfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
             (
+                x.get("uid") or f"teorf:{x.get('lid')}:{x.get('ft')}:{x.get('c')}:{x.get('s')}-{x.get('e')}:{x.get('st') or '.'}",
                 x.get("lid"), x.get("c"), x.get("s"), x.get("e"), x.get("st"), x.get("cls"),
                 x.get("fam"), x.get("sub"), x.get("gn"), x.get("ft"), x.get("dom"),
-                x.get("ref_aa"), x.get("mod_aa"), x.get("max_aa"), x.get("n_int"), x.get("freq"),
+                x.get("ref_aa"), x.get("mod_aa"), x.get("max_aa"), x.get("n_int"), x.get("nh"),
+                x.get("freq"), x.get("nh_src"), x.get("nh_flag"), x.get("nh_753"), x.get("nh_note"),
                 x.get("n_res"), x.get("n_lost"), x.get("poly"), x.get("afr"), x.get("amr"),
                 x.get("eas"), x.get("eur"), x.get("sas"), x.get("fst"),
             )
@@ -261,9 +304,17 @@ def main():
     }
     conn.close()
 
-    # Rebuild summary.json (no fake semantic portal version; use build_date)
+    release_short_id = compute_release_short_id()
+    release_id = f"{BUILD_DATE}-{release_short_id}"
+    stamp_ui_assets(release_short_id, release_id)
+    te_orfs_withheld = sum(1 for x in te_orfs if x.get("nh") is None)
+    te_orfs_src_counts = dict(sorted(Counter(x.get("nh_src") or "unknown" for x in te_orfs).items()))
+
+    # Rebuild summary.json (no fake semantic portal version; use build_date + content release_id)
     new_summary = {
         "build_date": BUILD_DATE,
+        "release_id": release_id,
+        "release_short_id": release_short_id,
         "status": "Pre-alpha research build",
         "cohorts": {
             "domain_survey_377": {
@@ -307,6 +358,8 @@ def main():
             "te_loci_overlapping_hml2_deduped": te_overlap_hml2,
             "te_loci_unique_in_browser": te_unique,
             "pfam_te_orfs_optional": len(te_orfs),
+            "pfam_te_orfs_withheld_denom": te_orfs_withheld,
+            "pfam_te_orfs_denom_sources": te_orfs_src_counts,
             "rescued_te_orfs": len(rescued),
             "poly_traits": len(poly_traits),
             "line1_coding": len(l1),
@@ -396,9 +449,17 @@ def main():
             "sha256": sha256_file(fp),
         }
 
+    asset_sha256 = {}
+    for rel in ("index.html", "css/style.css", "js/app.js"):
+        fp = os.path.join(DOCS, rel)
+        if os.path.isfile(fp):
+            asset_sha256[rel] = {"bytes": os.path.getsize(fp), "sha256": sha256_file(fp)}
+
     manifest = {
         "resource": "PanDarkDB",
         "build_date": BUILD_DATE,
+        "release_id": release_id,
+        "release_short_id": release_short_id,
         "status": "Pre-alpha research build",
         "license": {"code": "MIT", "curated_data": "CC-BY 4.0"},
         "cohorts": new_summary["cohorts"],
@@ -418,8 +479,13 @@ def main():
         "orf_calling_rules": {
             "domain_survey_377": (
                 "Strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype "
-                "(pan_herv/orf/clean_release.py). n_int counts haplotypes carrying at least one passing Pfam-verified ORF "
-                "(not necessarily full canonical viral length). n_res (restoration call) counts haplotypes where eff_ref = max(ref_core_aa, ref_pad_aa) "
+                "(pan_herv/orf/clean_release.py, split 754-haplotype frame). n_int counts haplotypes carrying at least one passing Pfam-verified ORF "
+                "(not necessarily full canonical viral length). Callable denominators (nh) come from 02_master_locus_catalog_GRCh38.tsv "
+                "(pre-split 753-haplotype frame) when n_int <= nh_02, or 754 when autosomal n_int == 754 (panel_max_754). "
+                "When n_int exceeds nh_02 by 1 (the hg002v1#1 split difference) and is below 754, nh and freq are explicitly withheld (NULL) "
+                "rather than capped at 1.0 (denom_mismatch_hg002_split). Rows with n_int <= nh_02 can differ in denominator by at most 1 haplotype "
+                "until the full per-haplotype ORF table on HPC is re-aggregated in one frame. "
+                "n_res (restoration call) counts haplotypes where eff_ref = max(ref_core_aa, ref_pad_aa) "
                 "is 0, OR orf_aa_len >= 1.15 * eff_ref AND (orf_aa_len - eff_ref) >= 30 aa. "
                 "For HML-2 1q22 gag, eff_ref = 434 aa, so restoration requires >= 500 aa (295 of 751 Pfam-ORF haplotypes; 751 of 753 scored)."
             ),
@@ -434,7 +500,9 @@ def main():
             "sha256": sha256_file(SQLITE_PATH),
             "table_counts": sqlite_counts,
             "ncorfs_primary_key": ["id", "track"],
+            "te_orfs_primary_key": ["record_uid"],
         },
+        "assets": asset_sha256,
         "files": files_manifest,
     }
 
@@ -442,7 +510,7 @@ def main():
         json.dump(manifest, f, indent=2)
         f.write("\n")
 
-    print("PanDarkDB manifest, summary.json, and SQLite rebuilt:")
+    print(f"PanDarkDB manifest, summary.json, and SQLite rebuilt (release_id={release_id}):")
     print(f"  browser_deduplicated_loci: {browser_loci_total:,}")
     print(f"  hml2: {len(hml2)} (cnv={len(hml2_with_cnv)}, phys={len(hml2_phys)}, dual={hml2_phys_dual}, unloc={len(hml2_unloc)}, mc={hml2_multicopy})")
     print(f"  te_loci: {len(te_loci)} (overlap_hml2={te_overlap_hml2}, unique={te_unique})")
