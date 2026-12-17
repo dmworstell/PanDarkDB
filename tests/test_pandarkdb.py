@@ -158,6 +158,55 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertIn("pooled fiber percentage", js_txt)
         self.assertNotIn("version: 1.0.0", cff_txt)
         self.assertIn('version: "2026-12-17"', cff_txt)
+        self.assertNotIn("return `Intact ${orfNm} ORF", js_txt)
+        self.assertIn("ORF restoration call (377-donor survey)", js_txt)
+        self.assertIn("trimText(r.how, 190)", js_txt)
+
+        # Evaluate actual JS trait label helpers on real 1q22 + LINE-1 restored records
+        k102 = next(x for x in self.hml2 if x.get("loc") == "HML-2_1q22")
+        k102_tr = next(t for t in self.poly_traits if t.get("lid") == k102["id"] and t.get("ft") == "gag")
+        l1_tr = next(t for t in self.poly_traits if t.get("cat") == "LINE1_ORF_RESTORED")
+        node_script = r"""
+const fs = require('fs');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const start = src.indexOf('function isRestoredOrfTrait(');
+const end = src.indexOf('\nfunction buildUnifiedIndex(', start);
+const trimStart = src.indexOf('function trimText(');
+const trimEnd = src.indexOf('\n}', trimStart) + 2;
+if (start < 0 || end < 0 || trimStart < 0) throw new Error('helpers not found');
+const code = 'function cleanClassLabel(c){return String(c||"");}\n'
+  + src.slice(trimStart, trimEnd) + '\n'
+  + src.slice(start, end) + '\n'
+  + 'module.exports = { traitEventLabel, humanTraitHeadline, isRestoredOrfTrait, trimText };';
+const vm = require('vm');
+const mod = { exports: {} };
+vm.runInNewContext(code, { module: mod, exports: mod.exports });
+const payload = JSON.parse(process.argv[2]);
+const { traitEventLabel, humanTraitHeadline, isRestoredOrfTrait, trimText } = mod.exports;
+const out = {
+  k102_label: traitEventLabel(payload.k102_tr),
+  k102_headline: humanTraitHeadline(payload.k102_tr, payload.k102_rt),
+  k102_row: trimText(humanTraitHeadline(payload.k102_tr, payload.k102_rt) + ' · EAS 73% vs. SAS 29%', 190),
+  k102_is_rest: isRestoredOrfTrait(payload.k102_tr),
+  l1_label: traitEventLabel(payload.l1_tr),
+  l1_is_rest: isRestoredOrfTrait(payload.l1_tr),
+};
+console.log(JSON.stringify(out));
+"""
+        ev = subprocess.run(
+            ["node", "-e", node_script, app_js, json.dumps({"k102_tr": k102_tr, "k102_rt": k102["routes"], "l1_tr": l1_tr})],
+            capture_output=True, text=True, check=True,
+        )
+        rendered = json.loads(ev.stdout)
+        self.assertTrue(rendered["k102_is_rest"])
+        self.assertNotIn("Intact Gag ORF", rendered["k102_label"])
+        self.assertNotIn("Intact Gag ORF", rendered["k102_headline"])
+        self.assertEqual(rendered["k102_label"], "Gag ORF restoration call (377-donor survey)")
+        for tok in ("Gag ORF restoration call (377-donor survey)", "39.3%", "295/751 scored haps", "max 666 vs. ref 434 aa", "292-donor canonical gag: 223/581"):
+            self.assertIn(tok, rendered["k102_headline"])
+            self.assertIn(tok, rendered["k102_row"])
+        self.assertTrue(rendered["l1_is_rest"])
+        self.assertIn("ORF restoration call (377-donor survey)", rendered["l1_label"])
 
     def test_local_api_health(self):
         sys.path.insert(0, os.path.join(ROOT, "api"))

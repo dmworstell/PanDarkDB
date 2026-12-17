@@ -632,10 +632,13 @@ function cleanClassLabel(cls) {
     HERV_SOLO_LTR: 'Polymorphic solo-LTR',
     HERV_PROVIRUS: 'Polymorphic provirus',
     HERV_RESCUED_ORF: 'Restored HERV ORF',
+    HERV_ORF_RESTORED: 'HERV ORF restoration call (377-donor survey)',
+    HERV_ORF_POLYMORPHIC_LOSS: 'HERV ORF domain-survey length-retained call (377-donor survey)',
     HERV_CODING_POLY: 'Polymorphic HERV ORF',
     HERV_POLYMORPHIC_ENV: 'Polymorphic Env ORF',
     LINE1_ACTIVE_RC: 'Active LINE-1',
     LINE1_RESCUED_ORF: 'Restored LINE-1 ORF',
+    LINE1_ORF_RESTORED: 'LINE-1 ORF restoration call (377-donor survey)',
     LINE1_INTACT_POLY: 'Polymorphic LINE-1 ORF',
     OTHER_TE_CODING_POLY: 'Polymorphic TE ORF',
     OTHER_TE_RESCUED_ORF: 'Restored TE ORF',
@@ -759,33 +762,73 @@ function formatOrfLabel(o, parentPt) {
   return { title: o.ft, note: '' };
 }
 
+function isRestoredOrfTrait(tr) {
+  if (!tr) return false;
+  const def = String(tr.def || '');
+  const tid = String(tr.tid || tr.lid || '');
+  const cat = String(tr.cat || '');
+  return /^restored_intact_/i.test(def) || /ORF_RESTORED/i.test(cat) || /::RESTORED_ORF/i.test(tid);
+}
+
+function hml2CanonicalContrast(tr, rt) {
+  if (!tr || !rt || !rt.n) return '';
+  const ft = String(tr.ft || '').toLowerCase();
+  const map = {
+    gag: ['gag', 'canonical gag'],
+    pro: ['gag_pro', 'canonical gag-pro'],
+    pol: ['gag_pro_pol', 'canonical gag-pro-pol'],
+    env: ['env', 'canonical env'],
+    rec: ['rec', 'spliced rec'],
+    np9: ['np9', 'spliced np9'],
+  };
+  const entry = map[ft];
+  if (!entry || rt[entry[0]] == null) return '';
+  return `292-donor ${entry[1]}: ${rt[entry[0]]}/${rt.n}`;
+}
+
 function traitEventLabel(tr) {
   if (!tr) return 'Allele frequency';
   const def = String(tr.def || '');
   const tid = String(tr.tid || tr.lid || '');
   const isL1 = /^LINE1_/i.test(tid) || /LINE-?1/i.test(tr.fam || '');
-  const mRest = def.match(/restored_intact_([a-z0-9_]+)_ORF\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
-  if (mRest) {
-    const rawKey = mRest[1].toLowerCase();
-    const orfNm = (isL1 && rawKey === 'pol') ? 'ORF2p (RT domain)'
-      : ({ gag: 'Gag', pro: 'Pro', pol: 'Pol', env: 'Env', rec: 'Rec', np9: 'Np9', orf1p: 'ORF1p', orf2p: 'ORF2p', orf2p_en: 'ORF2p EN' }[rawKey] || mRest[1]);
-    return `Intact ${orfNm} ORF (${mRest[2]} vs. ref ${mRest[3]} aa)`;
-  }
-  if (/L1_BOTH_INTACT/i.test(tid) || /L1_BOTH_INTACT/i.test(tr.cat || '')) return 'Dual-intact LINE-1 (ORF1p + ORF2p)';
-  if (isL1 && tr.ft === 'pol') return 'Intact ORF2p (RT domain) ORF';
   const ftMap = { gag: 'Gag', pro: 'Pro', pol: 'Pol', env: 'Env', rec: 'Rec', np9: 'Np9', orf1p: 'ORF1p', orf2p: 'ORF2p', orf2p_en: 'ORF2p EN' };
-  if (tr.ft && ftMap[tr.ft]) return `Intact ${ftMap[tr.ft]} ORF`;
+  const mRest = def.match(/restored_intact_([a-z0-9_]+?)(?:_ORF)?\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
+  if (mRest || isRestoredOrfTrait(tr)) {
+    const rawKey = (mRest ? mRest[1] : String(tr.ft || '')).toLowerCase();
+    const orfNm = (isL1 && rawKey === 'pol') ? 'ORF2p (RT domain)' : (ftMap[rawKey] || (mRest ? mRest[1] : tr.ft || 'TE'));
+    return `${orfNm} ORF restoration call (377-donor survey)`;
+  }
+  if (/L1_BOTH_INTACT/i.test(tid) || /L1_BOTH_INTACT/i.test(tr.cat || '')) return 'Dual-intact LINE-1 (ORF1p + ORF2p; 377-donor survey)';
+  const mLoss = def.match(/^intact_([a-z0-9_]+?)(?:_ORF)?\(>=(\d+)aa,ref=(\d+)aa\)/i);
+  if (mLoss) {
+    const rawKey = mLoss[1].toLowerCase();
+    const orfNm = (isL1 && rawKey === 'pol') ? 'ORF2p (RT domain)' : (ftMap[rawKey] || mLoss[1]);
+    return `${orfNm} domain-survey ORF ≥${mLoss[2]} aa (377-donor survey)`;
+  }
+  if (isL1 && tr.ft === 'pol') return 'ORF2p (RT domain) ORF call (377-donor survey)';
+  if (tr.ft && ftMap[tr.ft]) return `${ftMap[tr.ft]} ORF call (377-donor survey)`;
   if (/SOLOLTR/i.test(tid) || /SOLO_LTR/i.test(tr.cat || '')) return 'Solo-LTR presence';
   if (/STRUCT::PRESENT/i.test(tid) || /STRUCT/i.test(tr.cat || '')) return 'Element insertion presence';
   return cleanClassLabel(tr.cat || 'Polymorphic allele');
 }
 
-function humanTraitHeadline(tr) {
+function humanTraitHeadline(tr, rt = null) {
   if (!tr) return '';
   const nh = tr.nh || 754;
   const pct = ((tr.af ?? 0) * 100).toFixed(1);
   const nCar = Math.round((tr.af ?? 0) * nh);
-  return `${traitEventLabel(tr)}: ${pct}% (${nCar}/${nh} HPRC haps)`;
+  const def = String(tr.def || '');
+  const mRest = def.match(/restored_intact_([a-z0-9_]+?)(?:_ORF)?\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
+  const isRest = Boolean(mRest || isRestoredOrfTrait(tr));
+  const isLoss = /^intact_([a-z0-9_]+?)(?:_ORF)?\(>=(\d+)aa,ref=(\d+)aa\)/i.test(def);
+  const lenNote = mRest ? `; max ${mRest[2]} vs. ref ${mRest[3]} aa` : '';
+  const unit = (isRest || isLoss) ? 'scored haps' : 'HPRC haps';
+  const base = `${traitEventLabel(tr)}: ${pct}% (${nCar}/${nh} ${unit}${lenNote})`;
+  if ((isRest || isLoss) && rt) {
+    const contrast = hml2CanonicalContrast(tr, rt);
+    if (contrast) return `${base}; distinct from ${contrast}`;
+  }
+  return base;
 }
 
 function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos) {
@@ -854,7 +897,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     } else if (x.prv > 0 && x.sltr > 0) {
       how = `Provirus ${x.prv}/${x.nh} vs. solo-LTR ${x.sltr}/${x.nh} haps` + (hasCnv ? ` · ${cnv.mc} multi-copy` : '') + (pDelta ? ` · ${pDelta}` : '');
     } else if (tr) {
-      how = humanTraitHeadline(tr) + (pDelta ? ` · ${pDelta}` : '');
+      how = humanTraitHeadline(tr, rt) + (pDelta ? ` · ${pDelta}` : '');
     } else if (rt && rt.gag_pro_pol_env > 0) {
       how = `Type 1 provirus · Gag-Pro-Pol-Env intact: ${((rt.gag_pro_pol_env / rt.n) * 100).toFixed(1)}% (${rt.gag_pro_pol_env}/${rt.n} haps) · Np9 ${rt.np9}/${rt.n}`;
     } else if (rt && rt.gag_pro_pol > 0) {
@@ -1297,7 +1340,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     const varLabel = rescued ? 'Rescued vs. GRCh38' : ((x.fst ?? 0) >= 0.15 ? 'Ancestry-divergent' : (x.poly ? 'Polymorphic ORF' : 'Conserved ORF'));
     const fl = formatOrfLabel(x, x.pt);
     const how = rescued
-      ? `GRCh38 ${x.ref_aa} aa → intact ${x.mod_aa} aa in ${x.n_res} haplotypes`
+      ? `${fl.title} restoration call (377-donor survey): ${x.n_res}/${x.n_int || x.nh || 754} scored haps (max ${x.max_aa || x.mod_aa} vs. ref ${x.ref_aa} aa)`
       : (x.env_cls ? `${x.env_cls} · ${x.mod_aa} aa · ${Math.round((x.freq ?? 0) * 100)}%`
         : `Intact ${x.mod_aa} aa ${fl.title} in ${Math.round((x.freq ?? 0) * 100)}% of haps` + (pDelta ? ` · ${pDelta}` : ''));
     unified.push({
@@ -1942,10 +1985,12 @@ function renderRecordRows(tbodyId, rows) {
       r.routesStr ? `Routes: ${r.routesStr}` : '',
       r.uniprot ? `UniProt: ${r.uniprot}` : '',
     ].filter(Boolean).join('||');
-    const howShort = trimText(r.how, 56);
     const howTipParts = [
       r.varLabel || 'Variation summary',
       r.how,
+      (r.trait && isRestoredOrfTrait(r.trait))
+        ? 'Broader 377-donor TE domain survey restoration call (ORF ≥ 1.15× ref and ≥ 30 aa longer than ref, or ≥ 100 aa when ref = 0 aa; distinct from canonical full-length ORF calls in the 292-donor series)'
+        : '',
       r.tagSnp ? `Short-read tag: ${r.tagSnp}${r.tagR2 != null ? ' (r²=' + Number(r.tagR2).toFixed(2) + ')' : ''}` : (r.untagged ? 'Tagging: Long-read only (untagged in 1KGP)' : ''),
       r.hasCnv && r.cnv ? `Copy number: ${r.cnv.mc}/${r.cnv.el || r.cnv.kn} multi-copy (max ${r.cnv.max_cp}x)` : '',
     ].filter(Boolean);
@@ -1958,7 +2003,7 @@ function renderRecordRows(tbodyId, rows) {
       <td class="col-name" data-tip="${esc(nameTip)}"><a class="cell-link" href="${recHref}" onclick="event.preventDefault();event.stopPropagation();openRecordSheet(DB.byUid['${esc(r.uid)}'])">${esc(r.name)}</a><span class="sub mono">${esc(trimText(subTag, 34))}</span>${reasonHtml}</td>
       <td class="col-pos pos-cell"${posTip ? ` data-tip="${esc(posTip)}"` : ''}><span class="cell-primary mono">${esc(posMain)}</span>${posSub ? `<span class="sub mono">${esc(posSub)}</span>` : ''}</td>
       <td class="col-type"${r.routesStr || r.uniprot ? ` data-tip="${esc(typeTip)}"` : ''}><span class="cell-primary">${esc(r.typeLabel)}</span><span class="sub">${esc(trimText(r.typeSub, 26))}</span></td>
-      <td class="col-var" data-tip="${esc(howTipParts.join('||'))}">${statusDot(r.varTier, r.varLabel)}<div class="var-how">${esc(trimText(r.how, 76))}</div>${renderAncSpark(r)}</td>
+      <td class="col-var" data-tip="${esc(howTipParts.join('||'))}">${statusDot(r.varTier, r.varLabel)}<div class="var-how">${esc(trimText(r.how, 190))}</div>${renderAncSpark(r)}</td>
       <td class="col-reg">${renderContextCellHtml(r)}</td>
     `;
     tr.onclick = (ev) => { if (ev.target.closest('a, button, input, label.cmp-lbl')) return; openRecordSheet(r); };
@@ -7857,7 +7902,7 @@ function openRecordSheet(r, pushUrl = true) {
       <dt>Copy number / Array</dt><dd>${cnv ? (cnv.mc > 0 || cnv.max_cp > 1 ? `<strong>${cnv.mc}/${cnv.el} multi-copy haplotypes · max ${cnv.max_cp}x/hap</strong> · ${cnv.scope === 'physical_locus' ? 'Physical locus (artifact-filtered)' : 'Array bucket (artifact-filtered)'}` : `Single-copy across ${cnv.el} eligible artifact-filtered haplotypes`) : `${x.prv} provirus · ${x.sltr} solo-LTR`}</dd>
       ${l1 ? `<dt>LINE-1 activity</dt><dd><strong>${esc(cleanClassLabel(l1.tier))}</strong> · ORF1 ${l1.o1h}/754 (${l1.o1aa} aa) · ORF2 ${l1.o2h}/754 (${l1.o2aa} aa)</dd>` : ''}
       ${x.gn || x.gc ? `<dt>Nearest gene</dt><dd>${esc(x.gn || x.gc)}</dd>` : ''}
-      ${tr ? `<dt>Polymorphic event</dt><dd><strong>${esc(humanTraitHeadline(tr))}</strong><span class="sub">Inclusion: all ${tr.nh || 754} phased HPRC haplotypes &middot; Fst ${tr.fst != null ? Number(tr.fst).toFixed(3) : '—'}</span></dd>` : ''}
+      ${tr ? `<dt>Polymorphic event</dt><dd><strong>${esc(humanTraitHeadline(tr, x.routes || null))}</strong><span class="sub">377-donor broader TE domain survey: ${tr.nh || 754} scored HPRC haplotypes &middot; Fst ${tr.fst != null ? Number(tr.fst).toFixed(3) : '—'}</span></dd>` : ''}
       ${x.sl ? `<dt>Solo-LTR annotation</dt><dd>${[
         x.sl.pur ? cleanClassLabel(x.sl.pur) : '',
         x.sl.bp ? `modal ${x.sl.bp.toLocaleString()} bp` : '',
@@ -7927,7 +7972,7 @@ function openRecordSheet(r, pushUrl = true) {
       const evLbl = traitEventLabel(tr);
       body += popBars(
         tr.afr, tr.amr, tr.eas, tr.eur, tr.sas, false, 'HPRC', evLbl,
-        `% of ${tr.nh || 754} phased HPRC haplotypes per superpopulation positive for "${evLbl}" · overall ${((tr.af ?? 0) * 100).toFixed(1)}%`
+        `% of ${tr.nh || 754} scored HPRC haplotypes per superpopulation positive for "${evLbl}" · overall ${((tr.af ?? 0) * 100).toFixed(1)}%`
       );
     } else if (l1 && l1.afr != null) {
       const isDual = l1.tier === 'FULL_DUAL_INTACT_RC';
