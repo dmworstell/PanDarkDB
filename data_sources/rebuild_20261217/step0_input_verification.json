@@ -1,0 +1,247 @@
+{
+  "step": "Step 0 - Input Audit & Verification",
+  "checks": {
+    "repeatmasker_existing": {
+      "hg38.p14.fa.out_version": "RepeatMasker 4.1.5 sensitive / rmblastn 2.14.0+ / CONS-Dfam_withRBRM_3.7 (Aug 2023)",
+      "hg38.p14.fa.out_lines": 5743140,
+      "hg38.p14.fa_LTR_ONLY.out_lines": 787394,
+      "hg38_rmsk.txt.gz_size_bytes": 155633856,
+      "hg38_rmsk.txt.gz_upstream_match": "Byte-identical (155,633,856 B) to UCSC rmsk.txt.gz (Last-Modified 2022-10-19, older open-4.0.5 annotation)",
+      "hg38_hml2_rmsk.out_lines": 14587,
+      "hg38_hml2_rmsk.out_repeat_breakdown": {
+        "LTR50 (LTR/ERVL)": 2517,
+        "LTR54 (LTR/ERV1)": 1156,
+        "LTR52 (LTR/ERVL)": 1153,
+        "LTR56 (LTR/ERV1)": 1077,
+        "LTR54B (LTR/ERV1)": 918,
+        "HERVK9-int (LTR/ERVK)": 727,
+        "LTR53 (LTR/ERVL)": 551,
+        "LTR5B (LTR/ERVK)": 489,
+        "HERVK22-int (LTR/ERVK)": 468,
+        "HERVK14-int (LTR/ERVK)": 455,
+        "LTR55 (LTR/ERVL)": 453,
+        "LTR57-int (LTR/ERVL)": 451,
+        "HERVK3-int (LTR/ERVK)": 446,
+        "LTR51 (LTR/ERV1)": 425,
+        "LTR5A (LTR/ERVK)": 415,
+        "LTR5_Hs (LTR/ERVK)": 400,
+        "LTR53-int (LTR/ERVL)": 399,
+        "HERVK-int (LTR/ERVK)": 314,
+        "LTR5 (LTR/ERVK)": 306,
+        "LTR57 (LTR/ERVL)": 306,
+        "HERVK11-int (LTR/ERVK)": 280,
+        "LTR53B (LTR/ERVL)": 202,
+        "LTR52-int (LTR/ERVL)": 198,
+        "LTR59 (LTR/ERV1)": 129,
+        "HERVK14C-int (LTR/ERVK)": 103,
+        "LTR58 (LTR/ERV1)": 78,
+        "HERVK13-int (LTR/ERVK)": 74,
+        "HERVKC4-int (LTR/ERVK)": 58,
+        "HERVK11D-int (LTR/ERVK)": 36
+      },
+      "hg38_hml2_rmsk.out_substring_contamination": {
+        "LTR57-int (LTR/ERVL)": 451,
+        "HERVK9-int (LTR/ERVK)": 727,
+        "LTR52 (LTR/ERVL)": 1153,
+        "HERVK13-int (LTR/ERVK)": 74,
+        "LTR53B (LTR/ERVL)": 202,
+        "LTR53 (LTR/ERVL)": 551,
+        "LTR50 (LTR/ERVL)": 2517,
+        "LTR54 (LTR/ERV1)": 1156,
+        "LTR56 (LTR/ERV1)": 1077,
+        "LTR51 (LTR/ERV1)": 425,
+        "LTR57 (LTR/ERVL)": 306,
+        "LTR55 (LTR/ERVL)": 453,
+        "LTR53-int (LTR/ERVL)": 399,
+        "LTR54B (LTR/ERV1)": 918,
+        "HERVKC4-int (LTR/ERVK)": 58,
+        "HERVK22-int (LTR/ERVK)": 468,
+        "HERVK11-int (LTR/ERVK)": 280,
+        "LTR59 (LTR/ERV1)": 129,
+        "HERVK14-int (LTR/ERVK)": 455,
+        "LTR52-int (LTR/ERVL)": 198,
+        "LTR58 (LTR/ERV1)": 78,
+        "HERVK14C-int (LTR/ERVK)": 103,
+        "HERVK3-int (LTR/ERVK)": 446,
+        "HERVK11D-int (LTR/ERVK)": 36
+      }
+    },
+    "cytoband_and_083123_gtf": {
+      "ucsc_cytoBandIdeo_primary_bands": 862,
+      "ucsc_cytoBandIdeo_alt_fix_rows": 687,
+      "gtf_083123_total_exons": 787393,
+      "gtf_083123_distinct_gene_ids": 554342,
+      "gtf_083123_alt_fix_unplaced_rows": 51096,
+      "gtf_083123_fake_alt_cytoband_rows": 51096,
+      "gtf_083123_defects": [
+        "Groups ONLY by RM $15 ID on LTR_ONLY.out without internal-to-LTR provirus stitching",
+        "Puts perc_div ($2) in GTF score col 6 instead of SW score",
+        "Fabricates fake cytoband prefixes on 51,096 alt/fix/unplaced rows",
+        "Includes alt/fix haplotypes causing multi-mapping duplication against primary GRCh38"
+      ],
+      "decision": "REJECT 083123 GTF and replace with newly run RM 4.2.4 / Dfam 4.0 + UCSC cytoBandIdeo + clean provirus-stitched GTF"
+    },
+    "repeatmasker_424_dfam40": {
+      "version": "RepeatMasker 4.2.4 + FamDB 3.0.0 + CONS-Dfam_4.0 (rmblastn 2.14.1, TRF 4.09, HMMER 3.3.2)",
+      "homo_sapiens_curated_models": 1439,
+      "homo_sapiens_uncurated_models": 0,
+      "repbase_missing_human_primate_entries": 0,
+      "critical_upstream_dfam40_bug_fixed": "45 Dfam 4.0 models lacked SearchStages annotation causing RM 4.2.4 Stage 50 shortlib (HERVK14_C4/14B3/9B) to shred young HERVK-int before Stage 70 retrolib; moved 26 ERV-int/MaLR-int models from shortlib (1075->1049) to retrolib (101->127) and rebuilt makeblastdb.",
+      "test_loci_improvements": "Restored 7p22.1 (3.6-3.7% div HERVK-int) and 1q22 (2.8-3.6% div HERVK-int); improved flanking HERV17-int (25.5%) to HERVP12G-int (5.0-6.8%) and chr1:46329562 Harlequin-int to LTR2B-int (3.1-7.0%)."
+    },
+    "hprc_and_pangenome": {
+      "hprc_754_resolved_rows": 754,
+      "hprc_377_unique_donors": 378,
+      "duplicate_donor_haplotype_pairs": 0,
+      "haplotype_per_donor_hist": {
+        "2": 376,
+        "1": 2
+      },
+      "url_cols": [
+        "haplotype_id",
+        "release",
+        "url",
+        "fai_url",
+        "gzi_url"
+      ],
+      "release_counts": {
+        "R3": 690,
+        "R2": 64
+      },
+      "hprc_r2_assemblies_464_count": 464,
+      "hml2_sampling_frame_donors": 293,
+      "hml2_overlap_with_377": 231,
+      "hml2_only_donors_count": 62,
+      "hml2_only_donors_sample": [
+        "HG00096",
+        "HG00171",
+        "HG002",
+        "HG00268",
+        "HG00358",
+        "HG00512",
+        "HG00513",
+        "HG00514",
+        "HG00731",
+        "HG00732",
+        "HG00864",
+        "HG01114",
+        "HG01352",
+        "HG01457",
+        "HG01505",
+        "HG01573",
+        "HG01596",
+        "HG01890",
+        "HG02011",
+        "HG02018"
+      ],
+      "hprc_r2_wave_vcf_samples": 232,
+      "hprc_r2_wave_vcf_sample_examples": [
+        "CHM13",
+        "HG00097",
+        "HG00099",
+        "HG00126",
+        "HG00128"
+      ],
+      "washu_mei_herv_like_rows": 149,
+      "washu_mei_top15": [
+        [
+          "LTR5_Hs",
+          36
+        ],
+        [
+          "HERVK-int",
+          32
+        ],
+        [
+          "LTR12C",
+          8
+        ],
+        [
+          "MER11C",
+          7
+        ],
+        [
+          "HERVH-int",
+          6
+        ],
+        [
+          "LTR5",
+          6
+        ],
+        [
+          "HERVK9-int",
+          5
+        ],
+        [
+          "HERVK11-int",
+          5
+        ],
+        [
+          "HERV9NC-int",
+          4
+        ],
+        [
+          "LTR13",
+          4
+        ],
+        [
+          "MER9a2",
+          2
+        ],
+        [
+          "LTR22",
+          2
+        ],
+        [
+          "HERVS71-int",
+          2
+        ],
+        [
+          "MER67C",
+          2
+        ],
+        [
+          "LTR5A",
+          2
+        ]
+      ],
+      "assembly_solo_discovery_noncatalog_families": 79,
+      "hgsvc3_graph_only_assembly_families": 52
+    }
+  },
+  "chr22_benchmark": {
+    "rm_job_id": 8389081,
+    "cmp_job_id": 8392356,
+    "elapsed": "01:00:28",
+    "max_rss": "2.13 GB",
+    "rm424_total_rows": 80729,
+    "rm415_total_rows": 80263,
+    "ltr_rows_415": 8135,
+    "ltr_rows_424": 8350,
+    "hml2_preserved": "35/35",
+    "ltr7_reclassified_total": "32/32",
+    "dfam40_patch_models_moved_stage50_to_70": 26
+  },
+  "hg002_split_root_cause": {
+    "per_assembly_manifests": 754,
+    "distinct_id_full_in_manifests": 753,
+    "duplicate_id_full": "hg002v1#1 (shared by hg002v1.1.mat_MT.PanSN and hg002v1.1.pat.PanSN)",
+    "unique_donors": 377,
+    "hgsvc3_only_in_ms293_frame": 61,
+    "hprc_overlap_in_ms293_frame": 232,
+    "reagg_job_id": 8392657,
+    "raw_locus_feature_rows": 16013,
+    "raw_exceeds_call_rows": 0
+  },
+  "gtex_sra_coverage": {
+    "gtex_v10_rnaseq_samples": 19788,
+    "gtex_v10_tissues": 68,
+    "gtex_v10_kidney_medulla": 11,
+    "srp012682_total_runs": 24455,
+    "srp012682_rnaseq_runs": 22544,
+    "srp012682_unique_sampids": 12855,
+    "srp012682_tissues": 54,
+    "srp012682_v10_overlap": 10924,
+    "srp012682_kidney_medulla": 0
+  }
+}

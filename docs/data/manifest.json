@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-17",
-  "release_id": "2026-12-17-43ab6030",
-  "release_short_id": "43ab6030",
+  "release_id": "2026-12-17-96b17a13",
+  "release_short_id": "96b17a13",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -22,9 +22,24 @@
         "SAS": 61
       },
       "max_autosomal_haplotypes": 754,
-      "max_chrX_haplotypes": 560,
-      "max_chrY_haplotypes": 189,
-      "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey)"
+      "max_chrX_haplotypes": 561,
+      "max_chrY_haplotypes": 190,
+      "sex_counts_754hap": {
+        "X": 556,
+        "Y": 185,
+        "AMBIG_NONE": 8,
+        "XY_BOTH": 5
+      },
+      "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey; 690 R3 + 64 R2; HG002 normalized; strictly sex-gated)"
+    },
+    "hml2_rebuild_754": {
+      "donors": 377,
+      "max_autosomal_haplotypes": 754,
+      "max_chrX_haplotypes": 561,
+      "max_chrY_haplotypes": 190,
+      "loci_scored": 117,
+      "ms293_overlap_donors": 232,
+      "source": "Authoritative 754-haplotype HML-2 KCON caller (orf_analysis_rec8467.py, Rec exon-2 8410..8467) + DNA-verified structure classification (97 CHM13 canonical + 5 GRCh38-native canonical + 15 non-ref HML-2 candidates)"
     },
     "hml2_structural_292": {
       "donors": 292,
@@ -39,7 +54,7 @@
         "HML-2_acro_type1",
         "HML-2_acro_type2"
       ],
-      "source": "Artifact-filtered HPRC HML-2 structural & canonical translation-route series (exact donor-ID overlap with the 377-donor and 231-donor series is not asserted here without a published per-donor intersection)"
+      "source": "Artifact-filtered HML-2 structural & canonical translation-route series (293-donor human_sample_frame.tsv comprises 232 donors overlapping HPRC-377 plus 61 HGSVC3-only donors; retained alongside hml2_rebuild_754 for exact manuscript parity)"
     },
     "hprc_r2_graph_231": {
       "diploid_assemblies": 231,
@@ -51,21 +66,36 @@
     }
   },
   "counts": {
-    "browser_catalog_records": 65669,
-    "hml2_records": 316,
+    "browser_catalog_records": 65668,
+    "hml2_records": 315,
     "hml2_with_structural_summary": 103,
     "hml2_localized_structural_summaries": 99,
     "hml2_physical_dual_prv_sltr": 21,
     "hml2_unlocalized_buckets": 4,
     "hml2_multicopy_loci": 38,
-    "te_loci": 9359,
-    "te_loci_overlapping_hml2_deduped": 186,
+    "te_loci": 9358,
+    "te_loci_overlapping_hml2_deduped": 185,
     "te_loci_unique_in_browser": 9173,
-    "pfam_te_orfs_optional": 15052,
+    "pfam_te_orfs_optional": 14778,
     "pfam_te_orfs_withheld_denom": 0,
     "pfam_te_orfs_denom_sources": {
-      "singleframe_754_combine": 15052
+      "singleframe_754_sexgated": 14778
     },
+    "te_orfs_by_tier": {
+      "DOMAIN_FRAGMENT": 8183,
+      "INTACT_FULL": 3573,
+      "PARTIAL_ORF": 3022
+    },
+    "rm424_all_hml2_primary": 1259,
+    "nonref_herv_clusters": 473,
+    "nonref_herv_by_class": {
+      "HERV_LTR": 45,
+      "HML-2": 59,
+      "LINE-1": 369
+    },
+    "rm424_stitched_herv_primary": 523082,
+    "rm424_stitched_herv_total": 558279,
+    "rm424_total_te_rows": 5777551,
     "rescued_te_orfs": 6165,
     "poly_traits": 2432,
     "line1_coding": 4913,
@@ -91,22 +121,264 @@
     "segdup_depth_cnv_loci": 874,
     "fiberseq_fire_loci": 23724
   },
-  "deduplication_note": "Default browser catalog displays 65,669 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 316 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,359 total minus 186 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 17,277 lncRNAs + 14,699 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 29 other ncRNAs (1,992 total minus 1,963 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 15,052 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
+  "deduplication_note": "Default browser catalog displays 65,668 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 315 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,358 total minus 185 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 17,277 lncRNAs + 14,699 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 29 other ncRNAs (1,992 total minus 1,963 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 14,778 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
   "orf_calling_rules": {
-    "domain_survey_377": "Strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype (pan_herv/orf/clean_release.py, split 754-haplotype frame). n_int counts haplotypes carrying at least one passing Pfam-verified ORF (not necessarily full canonical viral length). Callable denominators (nh) are re-aggregated in the exact same split 754-haplotype frame (data_sources/04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz; 752 haplotypes from pan_herv_orf_records_GRCh38.tsv with fail-closed presence_call excluding collapsed hg002v1#1, plus split hg002v1#mat and hg002v1#pat extraction manifests and clean_pfam_orfs). All 15,052 rows have exact single-frame denominators (0 withheld; nh_753_ref retains the legacy 753-haplotype catalog count where it differs). n_res (restoration call) counts haplotypes where eff_ref = max(ref_core_aa, ref_pad_aa) is 0, OR orf_aa_len >= 1.15 * eff_ref AND (orf_aa_len - eff_ref) >= 30 aa. For HML-2 1q22 gag, eff_ref = 434 aa, so restoration requires >= 500 aa (295 of 751 Pfam-ORF haplotypes; 751 of 754 scored).",
-    "hml2_structural_292": "Canonical full-length reading-frame and ribosomal-frameshift routes evaluated strictly across proviral alleles in the artifact-filtered 292-donor (584 autosomal haplotype) HML-2 series (e.g. 223 of 581 proviral alleles for 1q22 canonical gag)."
+    "hml2_rebuild_754": "Sole authoritative HML-2 coding/structure caller across all 754 HPRC Release 2-3 haplotypes (377 donors; A=754, X=561, Y=190): orf_analysis_rec8467.py (corrected Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *; Type 1 pol 874 aa / env 581 aa; Intact and Intact_FS_End counted intact matching v3r1) paired with DNA-verified structure classification against type2_KCON.fa (full-length prv >= 6,000 bp internal; delp 2,000..5,999 bp with >= 2 LTR blocks; rem 2,000..5,999 bp with <= 1 LTR block; frag 250..1,999 bp; sltr >= 400 bp LTR; mc >= 2 copies). Separate routes_sc (single-copy full-length provirus), routes_mc, routes_delp_rem, and routes_copy counts are retained.",
+    "domain_survey_377": "Non-HML-2 strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype, re-aggregated in one strictly sex-gated 754-haplotype frame (singleframe_754_sexgated; A=754, X=561, Y=190; split hg002v1#mat and hg002v1#pat normalized to HG002). All 261 legacy automated HML-2 Pfam rows and 13 pure cross-sex artifact rows were removed (archived in rebuild_20261217_audit_removed_orfs.json.gz; 0 withheld denom_mismatch_hg002_split; n_int <= nh guaranteed). Each row carries canonical-length/domain tiers (INTACT_FULL, PARTIAL_ORF, DOMAIN_FRAGMENT) in addition to n_int and n_res (eff_ref == 0 or >= 1.15x eff_ref and +30 aa).",
+    "hml2_structural_292": "Canonical full-length reading-frame and ribosomal-frameshift routes evaluated strictly across proviral alleles in the artifact-filtered 292-donor (584 autosomal haplotype) HML-2 series (e.g. 223 of 581 proviral alleles for 1q22 canonical gag; retained for exact manuscript parity alongside hml2_rebuild_754, where 1q22 is 286 of 751 = 38.1%)."
+  },
+  "upstream_versions": {
+    "repeatmasker": "4.2.4",
+    "rmblastn": "2.14.1",
+    "famdb": "3.0.0",
+    "dfam": "CONS-Dfam_4.0 (patched: 26 ERV-int/MaLR-int models moved Stage 50 -> Stage 70)",
+    "genome_hg38": "GRCh38.p14 (GENCODE v49 primary_assembly, 194 contigs)",
+    "genome_chm13": "T2T-CHM13v2.0",
+    "gencode": "v49",
+    "cytoband": "UCSC cytoBandIdeo.txt.gz (2022-10-29)",
+    "pangenome": "HPRC Release 2-3 (754 phased haplotypes / 377 donors: 690 R3 + 64 R2; HG002 normalized)",
+    "pangenome_vcf": "hprc-v2.0-mc-grch38.wave.vcf.gz (231 diploid donors + CHM13)",
+    "ms293_overlap": "232 donors overlapping HPRC-377 + 61 HGSVC3-only donors",
+    "kcon_caller": "orf_analysis_rec8467.py (Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *)",
+    "telescope": "1.0.3",
+    "bowtie2": "2.5.1",
+    "samtools": "1.21"
+  },
+  "shards": {
+    "herv": {
+      "alt_fix_unplaced.herv.json.gz": {
+        "bytes": 970787,
+        "sha256": "24661c0309cbac50e241d7083d0599150ef58fdeab17293b44e0d18ebdd659c5"
+      },
+      "chr1.herv.json.gz": {
+        "bytes": 1030896,
+        "sha256": "0f456f9e25e7d83bd46227e6cdb6b69d6e9d39451fedb617e464be8318a2f7a8"
+      },
+      "chr10.herv.json.gz": {
+        "bytes": 608884,
+        "sha256": "6eed7b95e39b26d9e2a12759e623c9f5bf85bcb670dddf2075c95effdebe4725"
+      },
+      "chr11.herv.json.gz": {
+        "bytes": 602620,
+        "sha256": "2442c87e4e714ec34fb0d7a571d0f0ebcdf860076eb57ac5963381e5168f1f39"
+      },
+      "chr12.herv.json.gz": {
+        "bytes": 650681,
+        "sha256": "916e0ca116509bf6420e5757367930789c31e6950bdc505500f3d6ef20c2e1c0"
+      },
+      "chr13.herv.json.gz": {
+        "bytes": 519383,
+        "sha256": "d0b250876da4c6068fe3f3f5ad1f9130f0d2c74b184c3b522da355fe01f0aab9"
+      },
+      "chr14.herv.json.gz": {
+        "bytes": 445979,
+        "sha256": "7dd4fcd057a35103181f8a03c8d7ba72f7eb96a479e5eed472a5b86648361f1d"
+      },
+      "chr15.herv.json.gz": {
+        "bytes": 344855,
+        "sha256": "aae5505a289a62255dccc9bf301ac446abf636db1e9581e7d0c08ce2a98fb8c5"
+      },
+      "chr16.herv.json.gz": {
+        "bytes": 396877,
+        "sha256": "46e47adc7e3bcbba30f3b7f9295056d0422ee99310c636ded8b0603c0ec3885e"
+      },
+      "chr17.herv.json.gz": {
+        "bytes": 301171,
+        "sha256": "ef059146c21235c6bf3df6e649fbce20c03e3ec4a4abacb53b8e1b889ffe4bc2"
+      },
+      "chr18.herv.json.gz": {
+        "bytes": 372638,
+        "sha256": "8d8f2787cd8db42e3349ad09407cfb520bba9616331e630260800e270f6ee1a3"
+      },
+      "chr19.herv.json.gz": {
+        "bytes": 251540,
+        "sha256": "a4fdf8cd05588a0295355b37c933d2092f75180ae0eb65accb334759e080d2ed"
+      },
+      "chr2.herv.json.gz": {
+        "bytes": 1172005,
+        "sha256": "2aac8f08836f7cc6747ce96dcd69202ef3bc8b5195bfbfeed36b84b5d6a3f851"
+      },
+      "chr20.herv.json.gz": {
+        "bytes": 336957,
+        "sha256": "a63086798a942a86ff09fd1b48deeb493ba126cd35ee804caa900672b02997b4"
+      },
+      "chr21.herv.json.gz": {
+        "bytes": 239030,
+        "sha256": "6a00685160658f2ac21ec6b4aba703cdcf2040a3a332d15817f6bfdb762ea6e8"
+      },
+      "chr22.herv.json.gz": {
+        "bytes": 149421,
+        "sha256": "8ec03b6dc1ff023a81ab72d796b10eea8d8f26e1541701dad2491d0e8ebf7e49"
+      },
+      "chr3.herv.json.gz": {
+        "bytes": 973718,
+        "sha256": "a73b113ff73a4054116db7af7ee33970c9ec86f9b6421816931d876bc89633b2"
+      },
+      "chr4.herv.json.gz": {
+        "bytes": 1049807,
+        "sha256": "e2539898f8d86457d4efe038bca836a68ee27dba7034e115dfa590f939a61868"
+      },
+      "chr5.herv.json.gz": {
+        "bytes": 908891,
+        "sha256": "107282ba9409cde37781d2d73668f9482d955b4026e66446c23263cddf4dbd32"
+      },
+      "chr6.herv.json.gz": {
+        "bytes": 817098,
+        "sha256": "2fbffa0e4f69d7ce1ad0c6c6d8b1e3ce6b3b874da53123c44748e8cd307cb621"
+      },
+      "chr7.herv.json.gz": {
+        "bytes": 740648,
+        "sha256": "2ff0707b70b4a4845ed5ade08c3b3f9c0622cc4d567922b09fcdefbb23b8d2e7"
+      },
+      "chr8.herv.json.gz": {
+        "bytes": 746636,
+        "sha256": "cf4b95e39f84c712baadce6bfd9f99434cdd2f2be6d293f582fa8bfa5ed8d190"
+      },
+      "chr9.herv.json.gz": {
+        "bytes": 573769,
+        "sha256": "f0143d3763f217904a2d32be1362f1af7fa1e073a6c6ab0960acd913dbcc8b6e"
+      },
+      "chrM.herv.json.gz": {
+        "bytes": 43,
+        "sha256": "9e5a1359116e9da8ab6d8c2886020d2075aa75dfb9ae13a0cafc8aa80e7ee09b"
+      },
+      "chrX.herv.json.gz": {
+        "bytes": 764073,
+        "sha256": "0dc515c24e74fb5b75c18bbe2aff7e8a98ee28c9a417b67ce13a4f223364341b"
+      },
+      "chrY.herv.json.gz": {
+        "bytes": 135199,
+        "sha256": "f2415393a8df7e06696e6f2a7ea27d98bb75c27afa938b7dfeb35b4089009084"
+      }
+    },
+    "te_json": {
+      "alt_fix_unplaced.te.json.gz": {
+        "bytes": 5708475,
+        "sha256": "188fb6b00d27f489d74871e351053157e0a8aa2ccf71abf6bc1834c3f6311b3c"
+      },
+      "chr1.te.json.gz": {
+        "bytes": 6801861,
+        "sha256": "96268ca8a647e9bf0817d6e8ee60fb849c6620506fea8fb61eb2ae016e392ecf"
+      },
+      "chr10.te.json.gz": {
+        "bytes": 3688389,
+        "sha256": "8efe22e186baaf56b7568da33ef4d9b1eae65970016e3847cf266e88ea6d367d"
+      },
+      "chr11.te.json.gz": {
+        "bytes": 3751163,
+        "sha256": "f844b602fc45f1da8abf88f683ea49c419159d053bbdeea86d690d799815a2cb"
+      },
+      "chr12.te.json.gz": {
+        "bytes": 3892292,
+        "sha256": "0a291eef72812347c4af4a275dd9d432fa9c9b1678debf0e64bf37d39271ff88"
+      },
+      "chr13.te.json.gz": {
+        "bytes": 2510093,
+        "sha256": "46c230ed8cdd78796e96da3398770bdec515df83bcef524a242fedc7c3baccb1"
+      },
+      "chr14.te.json.gz": {
+        "bytes": 2513633,
+        "sha256": "068bca82a8bf07eb79724f866956a3014c0c1f60c1279be38924185a3edc7f91"
+      },
+      "chr15.te.json.gz": {
+        "bytes": 2416084,
+        "sha256": "8461b76cef4b28734033c06fe13a736b4e644dfe92c2bd4c9fdf84d02e1e4887"
+      },
+      "chr16.te.json.gz": {
+        "bytes": 2640082,
+        "sha256": "80da68c7b710a38ce424fe7ec47f2bf6c7e951401cca4516bbd1357aad5d6476"
+      },
+      "chr17.te.json.gz": {
+        "bytes": 2576574,
+        "sha256": "28f564252a792f5316148fcfa0f561869f9ac5b401863a18e72bed52d5640ed1"
+      },
+      "chr18.te.json.gz": {
+        "bytes": 1991999,
+        "sha256": "5c687a51e6bb78a78f056f3088c9553334b762303a7d1a414c59132647b956ff"
+      },
+      "chr19.te.json.gz": {
+        "bytes": 2012187,
+        "sha256": "ad93d5c5b9eafcc29504fa905305a3fee538ef22964f193af33ec0344a80f276"
+      },
+      "chr2.te.json.gz": {
+        "bytes": 6526568,
+        "sha256": "15b7534a333d5fc556a92cb1dda3b2d5be97700b0bac9e94c8701fc47658c6bd"
+      },
+      "chr20.te.json.gz": {
+        "bytes": 1958621,
+        "sha256": "ccbccf971cc2a0ef14144449c75aacb41d3239897b68f604ca0a252ad56b31bc"
+      },
+      "chr21.te.json.gz": {
+        "bytes": 996820,
+        "sha256": "5462d72a1b1ef20c8795a048a0569d75516b636dd01c832c5ac43f2d7ad8a747"
+      },
+      "chr22.te.json.gz": {
+        "bytes": 1200431,
+        "sha256": "d66eb65e59705124be9963fbf4a0f415fcd55209886650696110e9a2c79a51dc"
+      },
+      "chr3.te.json.gz": {
+        "bytes": 5455007,
+        "sha256": "cf6cb60652d7162fb8ad890d2a20d542b8ad1c2534405c9038c9f2dede1b665f"
+      },
+      "chr4.te.json.gz": {
+        "bytes": 4960865,
+        "sha256": "7ee8c862d70ef2fb1444dd64415e32afdea4122be7b3dc4226b8ba33053c771a"
+      },
+      "chr5.te.json.gz": {
+        "bytes": 4813770,
+        "sha256": "24adc223cd91f54c6b7fe737c316adf4bae1ab99c2cc9ec923f617008bc5885b"
+      },
+      "chr6.te.json.gz": {
+        "bytes": 4543058,
+        "sha256": "c1576235957b1e175dcf183f4fbd1c31b74db14102726684b8b17899aa83c8dc"
+      },
+      "chr7.te.json.gz": {
+        "bytes": 4376315,
+        "sha256": "cc32f8329206f22bb6b389a0ff5c93ab68c9ff5e314952590d9bda97f030a32e"
+      },
+      "chr8.te.json.gz": {
+        "bytes": 3949722,
+        "sha256": "d3ab845dadb2e3cba9730435d6579a8e6298bbe6a8d652ab986307f4ad89b0c7"
+      },
+      "chr9.te.json.gz": {
+        "bytes": 3455701,
+        "sha256": "48b2632d90bd71aedfb25a045caeb63c7c57f59f125630929816497989aa56dc"
+      },
+      "chrM.te.json.gz": {
+        "bytes": 155,
+        "sha256": "83a62c8496b2cf7f72bfe798a8bcdc85d96c2879b8b8594e36772cea652a1e82"
+      },
+      "chrX.te.json.gz": {
+        "bytes": 4198740,
+        "sha256": "7d666cf7ee7802b93d7c04a426b2c4a87e24f4ad10f5baa3a864cd7319f22322"
+      },
+      "chrY.te.json.gz": {
+        "bytes": 664430,
+        "sha256": "5b04f566b74f9e4531cbf167ef1067b4be4c5a0a3f4aea7082b0dd65b0c7ed0c"
+      }
+    },
+    "vocab": {
+      "path": "docs/data/shards/te_vocab.json",
+      "bytes": 201425,
+      "sha256": "a29ba10ea9d5dce337084c76b0b7adf905b1e8b23a5b8de7d0e725bc64d30f8c"
+    },
+    "total_bytes": 102908066,
+    "max_file_bytes": 6801861,
+    "file_count": 53
   },
   "sqlite": {
     "path": "api/pandarkdb.sqlite",
-    "bytes": 11427840,
-    "sha256": "13b29adb0926574dc0977bdfcf13913edada6ca39f93f7d58d1b6a32f681c71c",
+    "bytes": 12865536,
+    "sha256": "e65fd7b0644a71ee6f483e0bc24fd46ed39c5132ee53619124ef49bd74d20177",
     "table_counts": {
       "ncorfs": 7391,
-      "te_loci": 9359,
-      "te_orfs": 15052,
+      "te_loci": 9358,
+      "te_orfs": 14778,
       "poly_traits": 2432,
       "noncoding_genes": 1992,
-      "epigenome": 76
+      "epigenome": 76,
+      "hml2_all_grch38": 1259,
+      "nonref_herv": 473
     },
     "ncorfs_primary_key": [
       "id",
@@ -126,8 +398,8 @@
   },
   "assets": {
     "index.html": {
-      "bytes": 68060,
-      "sha256": "c0fc6f2197995d45efd210404a1f1fd806074e7f5344803fe650b3584e22ea18"
+      "bytes": 68723,
+      "sha256": "cf664c73643e249dd41890010e6e4d87c2c3b86f78773f005da3d1758bd60331"
     },
     "css/style.css": {
       "bytes": 42880,
@@ -135,7 +407,7 @@
     },
     "js/app.js": {
       "bytes": 526748,
-      "sha256": "c325661a064e2bb0f25c92833c1ee610035edb36f8e767d0446c23b7e155391a"
+      "sha256": "f817e604788ace148212dc470a6dc723da1361936e0c3349fa27b974cfc0bb0f"
     }
   },
   "files": {
@@ -190,10 +462,10 @@
     },
     "hml2_322.json": {
       "record_unit": "HML-2 catalog record",
-      "count": 316,
+      "count": 315,
       "source_and_release": "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)",
-      "bytes": 217360,
-      "sha256": "103f9c42ac04b4a6e24c3ec14430b88928f6b8c7cdc80770944a6b3876d27094"
+      "bytes": 281352,
+      "sha256": "f7920e3491406b14013631c40b0620b32a39b90833825ec76f9b01b13dc167a0"
     },
     "hml2_depth_cnv.json": {
       "record_unit": "HML-2 depth-CNV locus",
@@ -208,6 +480,13 @@
       "source_and_release": "Burn et al. 2022 PLOS Biol (Telescope median TPM, n=13,812, 53 tissues)",
       "bytes": 20096,
       "sha256": "31f300a9301e923c79779d6977c8a3791bc7d251dc1ef154df82f60dbd9183b0"
+    },
+    "hml2_rebuild_754hap.json.gz": {
+      "record_unit": "754-haplotype HML-2 KCON locus summary",
+      "count": 117,
+      "source_and_release": "Authoritative KCON Rec 8467 caller (orf_analysis_rec8467.py) + DNA-verified structure classification across 754 HPRC Rel. 2-3 haplotypes (102 canonical + 15 non-ref HML-2 candidates)",
+      "bytes": 13265,
+      "sha256": "0b5d848d6c6899ff89b43a2586e0aa27b7de0ea240aa420ef0ffad8bef9af05c"
     },
     "line1_catalog.json.gz": {
       "record_unit": "LINE-1 locus",
@@ -251,6 +530,13 @@
       "bytes": 110787,
       "sha256": "96b8474d83b8e26a3c16281562fcd91e848e5d2b5545d3881c9a697d7f676878"
     },
+    "nonref_herv_473.json.gz": {
+      "record_unit": "non-reference retroelement insertion cluster",
+      "count": 473,
+      "source_and_release": "Deduplicated non-reference clusters across 6 sources (HML-2: 59, other HERV/LTR: 45, net-new Rel. 3 LINE-1: 369)",
+      "bytes": 16312,
+      "sha256": "768a2a5a791acef229bf754ce96d7c85832a6550aff72cfc215388b4faba10a9"
+    },
     "pandark_hprc_proteomics.fasta": {
       "record_unit": "proteomics FASTA sequence",
       "count": 85,
@@ -272,12 +558,33 @@
       "bytes": 680518,
       "sha256": "20dff276f07f464983ae4837233002ed13659d0cc8e905e49870e26d168941f0"
     },
+    "rebuild_20261217_audit_removed_orfs.json.gz": {
+      "record_unit": "archived removed legacy te_orfs row",
+      "count": 274,
+      "source_and_release": "Audit archive of legacy HML-2 automated Pfam rows (261) and pure cross-sex artifact rows (13) removed from te_orfs_16013.json.gz",
+      "bytes": 12130,
+      "sha256": "1cb21528972d559012825160f92094c22c91f8284b0e9c014c23ab2d463ef9dc"
+    },
+    "rebuild_20261217_receipt.json": {
+      "record_unit": "HPC rebuild verification receipt",
+      "count": 1,
+      "source_and_release": "Tufts Pax 2026-12-17 rebuild before/after counts, upstream versions, and applied fixes",
+      "bytes": 2688,
+      "sha256": "69f2a580f0fd99dbba65f6ebdf968ddeedb1f98df355a9c6cd268085e4a5804f"
+    },
     "rescued_orfs.json.gz": {
       "record_unit": "GRCh38-disrupted rescued TE ORF",
       "count": 6165,
       "source_and_release": "Pan-HERV HPRC Rel. 2-3 reference-baseline rescue summary (len >= 1.15x ref AND >= 30 aa longer)",
       "bytes": 189707,
       "sha256": "0cc4ab4770279e73490cca7fdbea7790df637c86845473f2849f30baa3ddf97f"
+    },
+    "rm424_all_hml2_1259.json.gz": {
+      "record_unit": "GRCh38 primary HML-2 locus (RepeatMasker 4.2.4)",
+      "count": 1259,
+      "source_and_release": "All GRCh38 primary LTR5_Hs/LTR5A/LTR5B/HERVK-int proviruses, remnants & solo-LTRs from RM 4.2.4 / patched CONS-Dfam_4.0, genotyped vs HPRC v2.0 MC wave VCF + WashU MEI + hml2_scan 754 haps",
+      "bytes": 42258,
+      "sha256": "18eaee9fe5428e72cfb21aca837084ff5ad69c05d6c2d09cb99a258c54ae37ea"
     },
     "segdup_depth_cnv.json.gz": {
       "record_unit": "segdup locus depth-CNV summary",
@@ -297,22 +604,22 @@
       "record_unit": "summary document",
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-17 (generated from live docs/data/)",
-      "bytes": 10216,
-      "sha256": "24e0388fad7a7cb5fcc266a7cbdf7cdde8e139748dd455eed9253e520636b61e"
+      "bytes": 11336,
+      "sha256": "48875464c6d2f30829dbc31f9722e13c3dbe3651f874f287c3c96ecabecc9690"
     },
     "te_loci.json.gz": {
       "record_unit": "TE structural locus (pre-dedup)",
-      "count": 9359,
-      "source_and_release": "UCSC GRCh38 rmsk + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; 186 IDs overlap hml2_322.json)",
-      "bytes": 502105,
-      "sha256": "cc421314f0ea7379e152ec8eade2fad7d7023705613ab1992374a39801aa1ec9"
+      "count": 9358,
+      "source_and_release": "RepeatMasker + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; 185 IDs overlap hml2_322.json; ghost CHM13-coord 8q24.3c removed)",
+      "bytes": 501154,
+      "sha256": "27db5514a0d29e8c69908d0c87488bbf765ffb805658604b1da59d466bd2b903"
     },
     "te_orfs_16013.json.gz": {
-      "record_unit": "Pfam-verified TE ATG-ORF (optional layer)",
-      "count": 15052,
-      "source_and_release": "Pan-HERV HPRC Rel. 2-3 (377 donors / up to 754 haps; min 100 aa strict-ATG + Pfam; filename retains legacy 16013)",
-      "bytes": 643277,
-      "sha256": "a5eb32062f7d5277ee395c949b246324614e6a5520b2f4ee1f4436f9f052f75a"
+      "record_unit": "Pfam-verified non-HML-2 TE ATG-ORF (optional layer)",
+      "count": 14778,
+      "source_and_release": "Pan-HERV HPRC Rel. 2-3 (377 donors / sex-gated 754 haps: A=754, X=561, Y=190; min 100 aa strict-ATG + Pfam with canonical-length tiers; HML-2 & cross-sex artifacts removed; filename retains legacy 16013)",
+      "bytes": 895708,
+      "sha256": "342945f93ce3150f5156365a3ca2afedf1eeb7fba9c83f6b4107629b30271d7e"
     }
   }
 }

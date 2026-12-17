@@ -1,0 +1,96 @@
+{
+  "build_date": "2026-12-17",
+  "upstream_versions": {
+    "repeatmasker": "4.2.4",
+    "rmblastn": "2.14.1",
+    "famdb": "3.0.0",
+    "dfam": "CONS-Dfam_4.0 (patched: 26 ERV-int/MaLR-int models moved Stage 50 -> Stage 70)",
+    "genome_hg38": "GRCh38.p14 (GENCODE v49 primary_assembly, 194 contigs)",
+    "genome_chm13": "T2T-CHM13v2.0",
+    "gencode": "v49",
+    "cytoband": "UCSC cytoBandIdeo.txt.gz (2022-10-29)",
+    "pangenome": "HPRC Release 2-3 (754 phased haplotypes / 377 donors: 690 R3 + 64 R2; HG002 normalized)",
+    "pangenome_vcf": "hprc-v2.0-mc-grch38.wave.vcf.gz (231 diploid donors + CHM13)",
+    "ms293_overlap": "232 donors overlapping HPRC-377 + 61 HGSVC3-only donors",
+    "kcon_caller": "orf_analysis_rec8467.py (Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *)",
+    "telescope": "1.0.3",
+    "bowtie2": "2.5.1",
+    "samtools": "1.21"
+  },
+  "before_counts": {
+    "hml2_records": 316,
+    "te_loci": 9359,
+    "te_orfs": 15052,
+    "te_orfs_hml2": 261,
+    "te_orfs_withheld_denom": 0
+  },
+  "after_counts": {
+    "hml2_records": 315,
+    "te_loci": 9358,
+    "te_orfs": 14778,
+    "te_orfs_hml2": 0,
+    "te_orfs_withheld_denom": 0,
+    "te_orfs_by_tier": {
+      "DOMAIN_FRAGMENT": 8183,
+      "PARTIAL_ORF": 3022,
+      "INTACT_FULL": 3573
+    },
+    "rm424_all_hml2_primary": 1259,
+    "nonref_herv_clusters": 473,
+    "nonref_herv_by_class": {
+      "HERV_LTR": 45,
+      "HML-2": 59,
+      "LINE-1": 369
+    },
+    "rm424_stitched_herv_primary": 523082,
+    "rm424_stitched_herv_total": 558279,
+    "rm424_total_te_rows": 5777551
+  },
+  "fixes": {
+    "removed_ghost_8q24_3c_hml2": 1,
+    "removed_ghost_8q24_3c_te_loci": 1,
+    "fixed_nonref_sololtr_prv": [
+      {
+        "id": "KCON_NOVEL_LTR5_Hs_chr5_4537481",
+        "old_prv": 3,
+        "old_sltr": 0,
+        "old_nh": 754,
+        "new_prv": 0,
+        "new_sltr": 3,
+        "new_nh": 754
+      },
+      {
+        "id": "KCON_NOVEL_LTR5_Hs_chr7_158980690",
+        "old_prv": 6,
+        "old_sltr": 0,
+        "old_nh": 752,
+        "new_prv": 0,
+        "new_sltr": 5,
+        "new_nh": 752
+      },
+      {
+        "id": "POLYLTR_LTR5_chr9_63823057",
+        "old_prv": 753,
+        "old_sltr": 0,
+        "old_nh": 753,
+        "new_prv": 0,
+        "new_sltr": 754,
+        "new_nh": 754
+      }
+    ],
+    "removed_te_orfs_hml2": 261,
+    "removed_te_orfs_cross_sex": 13,
+    "removed_te_orfs_bleed": 0,
+    "attached_r754_canonical": 100,
+    "unk45_total_old": 1412,
+    "unk45_total_new_err": 567,
+    "unk45_total_new_ambig_segdup": 1349,
+    "unk45_total_new_coll_sec": 3010
+  },
+  "sex_counts_754hap": {
+    "X": 556,
+    "Y": 185,
+    "AMBIG_NONE": 8,
+    "XY_BOTH": 5
+  }
+}

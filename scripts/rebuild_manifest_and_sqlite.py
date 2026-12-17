@@ -81,7 +81,7 @@ def count_fasta(path):
     return n
 
 
-def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
+def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome, hml2_all=None, nonref_herv=None):
     if os.path.exists(SQLITE_PATH):
         os.remove(SQLITE_PATH)
     conn = sqlite3.connect(SQLITE_PATH)
@@ -109,7 +109,9 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
         ref_aa INTEGER, modal_aa INTEGER, max_aa INTEGER, n_intact INTEGER, total_haps INTEGER,
         intact_freq REAL, denom_source TEXT, denom_flag TEXT, nh_753_ref INTEGER, denom_note TEXT,
         n_restored INTEGER, n_lost INTEGER, is_poly INTEGER,
-        af_afr REAL, af_amr REAL, af_eas REAL, af_eur REAL, af_sas REAL, global_fst REAL
+        af_afr REAL, af_amr REAL, af_eas REAL, af_eur REAL, af_sas REAL, global_fst REAL,
+        tier TEXT, canon_aa INTEGER, n_intact_full INTEGER, n_partial INTEGER,
+        n_fragment INTEGER, freq_intact_full REAL, l1_dual_intact_rc_haps INTEGER
     );
     CREATE TABLE poly_traits (
         trait_id TEXT PRIMARY KEY, locus_id TEXT, category TEXT, chrom TEXT, start INTEGER, end INTEGER,
@@ -127,6 +129,19 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
     CREATE TABLE epigenome (
         modality TEXT, trait_id TEXT, element_class TEXT, family TEXT, subfamily TEXT,
         chrom TEXT, pos INTEGER, af_all REAL, effect_size REAL, pval TEXT, qval TEXT, notes TEXT
+    );
+    CREATE TABLE hml2_all_grch38 (
+        locus_id TEXT PRIMARY KEY, chrom TEXT, start INTEGER, end INTEGER, strand TEXT,
+        cytoband TEXT, subfamily TEXT, structure_type TEXT, exonic_bp INTEGER, span_bp INTEGER,
+        mean_div REAL, sv_n INTEGER, del_af REAL, del_bp INTEGER, ins_af REAL, ins_bp INTEGER,
+        vcf_nh INTEGER, washu_del INTEGER, washu_ins INTEGER, hiding_prv_nh INTEGER,
+        reduced_nh INTEGER, polym_class TEXT
+    );
+    CREATE TABLE nonref_herv (
+        cluster_id TEXT PRIMARY KEY, chrom TEXT, start INTEGER, end INTEGER,
+        is_hml2 INTEGER, element_class TEXT, subfamily TEXT, n_sources INTEGER,
+        sources TEXT, n_haps INTEGER, n_present INTEGER, max_len INTEGER,
+        modal_len INTEGER, members TEXT, notes TEXT
     );
     """)
 
@@ -156,7 +171,7 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
         ],
     )
     cur.executemany(
-        "INSERT INTO te_orfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO te_orfs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
             (
                 x.get("uid") or f"teorf:{x.get('lid')}:{x.get('ft')}:{x.get('c')}:{x.get('s')}-{x.get('e')}:{x.get('st') or '.'}",
@@ -166,6 +181,8 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
                 x.get("freq"), x.get("nh_src"), x.get("nh_flag"), x.get("nh_753"), x.get("nh_note"),
                 x.get("n_res"), x.get("n_lost"), x.get("poly"), x.get("afr"), x.get("amr"),
                 x.get("eas"), x.get("eur"), x.get("sas"), x.get("fst"),
+                x.get("tier"), x.get("canon_aa"), x.get("n_full"), x.get("n_part"),
+                x.get("n_frag"), x.get("freq_full"), x.get("l1_rc"),
             )
             for x in te_orfs
         ],
@@ -207,16 +224,51 @@ def rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome):
         ],
     )
 
+    if hml2_all:
+        cur.executemany(
+            "INSERT INTO hml2_all_grch38 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [
+                (
+                    x.get("id"), x.get("c"), x.get("s"), x.get("e"), x.get("st"),
+                    x.get("cb"), x.get("sub"), x.get("stype"), x.get("ex_bp"), x.get("span_bp"),
+                    x.get("div"), x.get("sv_n"), x.get("del_af"), x.get("del_bp"), x.get("ins_af"),
+                    x.get("ins_bp"), x.get("vcf_nh"), x.get("w_del"), x.get("w_ins"),
+                    x.get("hid_nh"), x.get("red_nh"), x.get("pcls"),
+                )
+                for x in hml2_all
+            ],
+        )
+    if nonref_herv:
+        cur.executemany(
+            "INSERT INTO nonref_herv VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [
+                (
+                    x.get("id"), x.get("c"), x.get("s"), x.get("e"),
+                    1 if x.get("hml2") else 0, x.get("cls"), x.get("sub"), x.get("nsrc"),
+                    ",".join(x.get("srcs") or []) if isinstance(x.get("srcs"), list) else (x.get("srcs") or ""),
+                    x.get("nh"), x.get("np"), x.get("max_len"), x.get("mod_len"),
+                    x.get("members"), x.get("notes"),
+                )
+                for x in nonref_herv
+            ],
+        )
+
     cur.executescript("""
     CREATE INDEX idx_te_chrom ON te_loci(chrom, start);
     CREATE INDEX idx_te_fam ON te_loci(family);
     CREATE INDEX idx_teorf_lid ON te_orfs(locus_id);
+    CREATE INDEX idx_teorf_tier ON te_orfs(tier);
     CREATE INDEX idx_tr_fst ON poly_traits(global_fst);
     CREATE INDEX idx_nc_id ON ncorfs(id);
     CREATE INDEX idx_nc_sym ON ncorfs(sym);
     CREATE INDEX idx_nc_cls ON ncorfs(orf_class);
     CREATE INDEX idx_ncg_sym ON noncoding_genes(sym);
     CREATE INDEX idx_ncg_bt ON noncoding_genes(biotype);
+    CREATE INDEX idx_hml2all_chrom ON hml2_all_grch38(chrom, start);
+    CREATE INDEX idx_hml2all_stype ON hml2_all_grch38(structure_type);
+    CREATE INDEX idx_hml2all_pcls ON hml2_all_grch38(polym_class);
+    CREATE INDEX idx_nonref_chrom ON nonref_herv(chrom, start);
+    CREATE INDEX idx_nonref_cls ON nonref_herv(element_class);
     """)
     conn.commit()
     conn.close()
@@ -246,6 +298,11 @@ def main():
     segdup_depth = load_json("segdup_depth_cnv.json.gz")
     hml2_gtex = load_json("hml2_gtex_burn2022.json.gz")
     cytobands = load_json("cytobands_hg38.json")
+    hml2_all = load_json("rm424_all_hml2_1259.json.gz") if os.path.isfile(os.path.join(DATA, "rm424_all_hml2_1259.json.gz")) else []
+    nonref_herv = load_json("nonref_herv_473.json.gz") if os.path.isfile(os.path.join(DATA, "nonref_herv_473.json.gz")) else []
+    hml2_rebuild = load_json("hml2_rebuild_754hap.json.gz") if os.path.isfile(os.path.join(DATA, "hml2_rebuild_754hap.json.gz")) else {}
+    audit_removed = load_json("rebuild_20261217_audit_removed_orfs.json.gz") if os.path.isfile(os.path.join(DATA, "rebuild_20261217_audit_removed_orfs.json.gz")) else {}
+    rebuild_receipt = load_json("rebuild_20261217_receipt.json") if os.path.isfile(os.path.join(DATA, "rebuild_20261217_receipt.json")) else {}
     old_summary = load_json("summary.json")
 
     # Deduplication accounting matching docs/js/app.js
@@ -294,13 +351,13 @@ def main():
     l1_rc_cnt = sum(1 for x in l1 if x.get("tier") == "FULL_DUAL_INTACT_RC")
 
     # Rebuild SQLite with composite PK on ncorfs(id, track)
-    rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome)
+    rebuild_sqlite(ncorfs, te_loci, te_orfs, poly_traits, noncoding, epigenome, hml2_all, nonref_herv)
 
     # Verify SQLite row counts immediately
     conn = sqlite3.connect(SQLITE_PATH)
     sqlite_counts = {
         tbl: conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
-        for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome")
+        for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome", "hml2_all_grch38", "nonref_herv")
     }
     conn.close()
 
@@ -309,6 +366,10 @@ def main():
     stamp_ui_assets(release_short_id, release_id)
     te_orfs_withheld = sum(1 for x in te_orfs if x.get("nh") is None)
     te_orfs_src_counts = dict(sorted(Counter(x.get("nh_src") or "unknown" for x in te_orfs).items()))
+    te_orfs_by_tier = dict(sorted(Counter(x.get("tier") or "UNCLASSIFIED" for x in te_orfs).items()))
+    nonref_by_class = dict(sorted(Counter(x.get("cls") or "UNKNOWN" for x in nonref_herv).items()))
+    rc_after = rebuild_receipt.get("after_counts", {})
+    sex_counts_754 = rebuild_receipt.get("sex_counts_754hap") or {"X": 556, "Y": 185, "XY_BOTH": 5, "AMBIG_NONE": 8}
 
     # Rebuild summary.json (no fake semantic portal version; use build_date + content release_id)
     new_summary = {
@@ -323,9 +384,19 @@ def main():
                 "superpopulation_unassigned": donors_unassigned,
                 "superpopulation_counts": dict(sorted(sp_counts.items())),
                 "max_autosomal_haplotypes": 754,
-                "max_chrX_haplotypes": 560,
-                "max_chrY_haplotypes": 189,
-                "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey)",
+                "max_chrX_haplotypes": 561,
+                "max_chrY_haplotypes": 190,
+                "sex_counts_754hap": sex_counts_754,
+                "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey; 690 R3 + 64 R2; HG002 normalized; strictly sex-gated)",
+            },
+            "hml2_rebuild_754": {
+                "donors": 377,
+                "max_autosomal_haplotypes": 754,
+                "max_chrX_haplotypes": 561,
+                "max_chrY_haplotypes": 190,
+                "loci_scored": len(hml2_rebuild.get("loci", [])),
+                "ms293_overlap_donors": 232,
+                "source": "Authoritative 754-haplotype HML-2 KCON caller (orf_analysis_rec8467.py, Rec exon-2 8410..8467) + DNA-verified structure classification (97 CHM13 canonical + 5 GRCh38-native canonical + 15 non-ref HML-2 candidates)",
             },
             "hml2_structural_292": {
                 "donors": 292,
@@ -335,7 +406,7 @@ def main():
                 "physical_loci_dual_provirus_and_sololtr": hml2_phys_dual,
                 "unlocalized_buckets_excluded": len(hml2_unloc),
                 "unlocalized_bucket_ids": sorted(x.get("loc") or x["id"] for x in hml2_unloc),
-                "source": "Artifact-filtered HPRC HML-2 structural & canonical translation-route series (exact donor-ID overlap with the 377-donor and 231-donor series is not asserted here without a published per-donor intersection)",
+                "source": "Artifact-filtered HML-2 structural & canonical translation-route series (293-donor human_sample_frame.tsv comprises 232 donors overlapping HPRC-377 plus 61 HGSVC3-only donors; retained alongside hml2_rebuild_754 for exact manuscript parity)",
             },
             "hprc_r2_graph_231": {
                 "diploid_assemblies": 231,
@@ -360,6 +431,13 @@ def main():
             "pfam_te_orfs_optional": len(te_orfs),
             "pfam_te_orfs_withheld_denom": te_orfs_withheld,
             "pfam_te_orfs_denom_sources": te_orfs_src_counts,
+            "te_orfs_by_tier": te_orfs_by_tier,
+            "rm424_all_hml2_primary": len(hml2_all),
+            "nonref_herv_clusters": len(nonref_herv),
+            "nonref_herv_by_class": nonref_by_class,
+            "rm424_stitched_herv_primary": rc_after.get("rm424_stitched_herv_primary"),
+            "rm424_stitched_herv_total": rc_after.get("rm424_stitched_herv_total"),
+            "rm424_total_te_rows": rc_after.get("rm424_total_te_rows"),
             "rescued_te_orfs": len(rescued),
             "poly_traits": len(poly_traits),
             "line1_coding": len(l1),
@@ -407,8 +485,13 @@ def main():
     # Build file manifest with exact counts, record units, releases, and SHA-256
     file_specs = {
         "hml2_322.json": ("HML-2 catalog record", "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)", len(hml2)),
-        "te_loci.json.gz": ("TE structural locus (pre-dedup)", "UCSC GRCh38 rmsk + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; 186 IDs overlap hml2_322.json)", len(te_loci)),
-        "te_orfs_16013.json.gz": ("Pfam-verified TE ATG-ORF (optional layer)", "Pan-HERV HPRC Rel. 2-3 (377 donors / up to 754 haps; min 100 aa strict-ATG + Pfam; filename retains legacy 16013)", len(te_orfs)),
+        "te_loci.json.gz": ("TE structural locus (pre-dedup)", f"RepeatMasker + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; {te_overlap_hml2} IDs overlap hml2_322.json; ghost CHM13-coord 8q24.3c removed)", len(te_loci)),
+        "te_orfs_16013.json.gz": ("Pfam-verified non-HML-2 TE ATG-ORF (optional layer)", "Pan-HERV HPRC Rel. 2-3 (377 donors / sex-gated 754 haps: A=754, X=561, Y=190; min 100 aa strict-ATG + Pfam with canonical-length tiers; HML-2 & cross-sex artifacts removed; filename retains legacy 16013)", len(te_orfs)),
+        "hml2_rebuild_754hap.json.gz": ("754-haplotype HML-2 KCON locus summary", "Authoritative KCON Rec 8467 caller (orf_analysis_rec8467.py) + DNA-verified structure classification across 754 HPRC Rel. 2-3 haplotypes (102 canonical + 15 non-ref HML-2 candidates)", len(hml2_rebuild.get("loci", []))),
+        "rm424_all_hml2_1259.json.gz": ("GRCh38 primary HML-2 locus (RepeatMasker 4.2.4)", "All GRCh38 primary LTR5_Hs/LTR5A/LTR5B/HERVK-int proviruses, remnants & solo-LTRs from RM 4.2.4 / patched CONS-Dfam_4.0, genotyped vs HPRC v2.0 MC wave VCF + WashU MEI + hml2_scan 754 haps", len(hml2_all)),
+        "nonref_herv_473.json.gz": ("non-reference retroelement insertion cluster", f"Deduplicated non-reference clusters across 6 sources (HML-2: {nonref_by_class.get('HML-2',0)}, other HERV/LTR: {nonref_by_class.get('HERV_LTR',0)}, net-new Rel. 3 LINE-1: {nonref_by_class.get('LINE-1',0)})", len(nonref_herv)),
+        "rebuild_20261217_audit_removed_orfs.json.gz": ("archived removed legacy te_orfs row", "Audit archive of legacy HML-2 automated Pfam rows (261) and pure cross-sex artifact rows (13) removed from te_orfs_16013.json.gz", len(audit_removed.get("rows", []))),
+        "rebuild_20261217_receipt.json": ("HPC rebuild verification receipt", "Tufts Pax 2026-12-17 rebuild before/after counts, upstream versions, and applied fixes", 1),
         "rescued_orfs.json.gz": ("GRCh38-disrupted rescued TE ORF", "Pan-HERV HPRC Rel. 2-3 reference-baseline rescue summary (len >= 1.15x ref AND >= 30 aa longer)", len(rescued)),
         "poly_traits.json.gz": ("polymorphic retroelement trait", "Pan-HERV HPRC Rel. 2-3 + 1KGP 30x LD tagging", len(poly_traits)),
         "line1_catalog.json.gz": ("LINE-1 locus", "Pan-HERV HPRC Rel. 2-3 LINE-1 catalog (1,341 dual-intact RC)", len(l1)),
@@ -449,6 +532,30 @@ def main():
             "sha256": sha256_file(fp),
         }
 
+    shards_dir = os.path.join(DATA, "shards")
+    shards_manifest = {"herv": {}, "te_json": {}, "vocab": None, "total_bytes": 0, "max_file_bytes": 0, "file_count": 0}
+    if os.path.isdir(shards_dir):
+        vpath = os.path.join(shards_dir, "te_vocab.json")
+        if os.path.isfile(vpath):
+            vsz = os.path.getsize(vpath)
+            shards_manifest["vocab"] = {"path": "docs/data/shards/te_vocab.json", "bytes": vsz, "sha256": sha256_file(vpath)}
+            shards_manifest["total_bytes"] += vsz
+            shards_manifest["max_file_bytes"] = max(shards_manifest["max_file_bytes"], vsz)
+            shards_manifest["file_count"] += 1
+        for sub in ("herv", "te_json"):
+            sdir = os.path.join(shards_dir, sub)
+            if not os.path.isdir(sdir):
+                continue
+            for fn in sorted(os.listdir(sdir)):
+                if not fn.endswith(".json.gz"):
+                    continue
+                fp = os.path.join(sdir, fn)
+                sz = os.path.getsize(fp)
+                shards_manifest[sub][fn] = {"bytes": sz, "sha256": sha256_file(fp)}
+                shards_manifest["total_bytes"] += sz
+                shards_manifest["max_file_bytes"] = max(shards_manifest["max_file_bytes"], sz)
+                shards_manifest["file_count"] += 1
+
     asset_sha256 = {}
     for rel in ("index.html", "css/style.css", "js/app.js"):
         fp = os.path.join(DOCS, rel)
@@ -477,22 +584,30 @@ def main():
             f"All {len(sololtr_raw)} records in sololtr_217.json are folded into hml2_322.json ({hml2_folded_sl}) and te_loci.json.gz ({te_folded_sl})."
         ),
         "orf_calling_rules": {
+            "hml2_rebuild_754": (
+                "Sole authoritative HML-2 coding/structure caller across all 754 HPRC Release 2-3 haplotypes (377 donors; "
+                "A=754, X=561, Y=190): orf_analysis_rec8467.py (corrected Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *; "
+                "Type 1 pol 874 aa / env 581 aa; Intact and Intact_FS_End counted intact matching v3r1) paired with DNA-verified "
+                "structure classification against type2_KCON.fa (full-length prv >= 6,000 bp internal; delp 2,000..5,999 bp with >= 2 LTR blocks; "
+                "rem 2,000..5,999 bp with <= 1 LTR block; frag 250..1,999 bp; sltr >= 400 bp LTR; mc >= 2 copies). "
+                "Separate routes_sc (single-copy full-length provirus), routes_mc, routes_delp_rem, and routes_copy counts are retained."
+            ),
             "domain_survey_377": (
-                "Strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype "
-                "(pan_herv/orf/clean_release.py, split 754-haplotype frame). n_int counts haplotypes carrying at least one passing Pfam-verified ORF "
-                "(not necessarily full canonical viral length). Callable denominators (nh) are re-aggregated in the exact same split 754-haplotype frame "
-                "(data_sources/04b_te_orf_754hap_singleframe_counts_GRCh38.tsv.gz; 752 haplotypes from pan_herv_orf_records_GRCh38.tsv with fail-closed "
-                "presence_call excluding collapsed hg002v1#1, plus split hg002v1#mat and hg002v1#pat extraction manifests and clean_pfam_orfs). "
-                "All 15,052 rows have exact single-frame denominators (0 withheld; nh_753_ref retains the legacy 753-haplotype catalog count where it differs). "
-                "n_res (restoration call) counts haplotypes where eff_ref = max(ref_core_aa, ref_pad_aa) "
-                "is 0, OR orf_aa_len >= 1.15 * eff_ref AND (orf_aa_len - eff_ref) >= 30 aa. "
-                "For HML-2 1q22 gag, eff_ref = 434 aa, so restoration requires >= 500 aa (295 of 751 Pfam-ORF haplotypes; 751 of 754 scored)."
+                "Non-HML-2 strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype, "
+                "re-aggregated in one strictly sex-gated 754-haplotype frame (singleframe_754_sexgated; A=754, X=561, Y=190; "
+                "split hg002v1#mat and hg002v1#pat normalized to HG002). All 261 legacy automated HML-2 Pfam rows and 13 pure "
+                "cross-sex artifact rows were removed (archived in rebuild_20261217_audit_removed_orfs.json.gz; 0 withheld "
+                "denom_mismatch_hg002_split; n_int <= nh guaranteed). Each row carries canonical-length/domain tiers "
+                "(INTACT_FULL, PARTIAL_ORF, DOMAIN_FRAGMENT) in addition to n_int and n_res (eff_ref == 0 or >= 1.15x eff_ref and +30 aa)."
             ),
             "hml2_structural_292": (
                 "Canonical full-length reading-frame and ribosomal-frameshift routes evaluated strictly across proviral alleles "
-                "in the artifact-filtered 292-donor (584 autosomal haplotype) HML-2 series (e.g. 223 of 581 proviral alleles for 1q22 canonical gag)."
+                "in the artifact-filtered 292-donor (584 autosomal haplotype) HML-2 series (e.g. 223 of 581 proviral alleles for 1q22 canonical gag; "
+                "retained for exact manuscript parity alongside hml2_rebuild_754, where 1q22 is 286 of 751 = 38.1%)."
             ),
         },
+        "upstream_versions": rebuild_receipt.get("upstream_versions", {}),
+        "shards": shards_manifest,
         "sqlite": {
             "path": "api/pandarkdb.sqlite",
             "bytes": os.path.getsize(SQLITE_PATH),

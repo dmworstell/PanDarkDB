@@ -55,9 +55,9 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertEqual(self.manifest["build_date"], "2026-12-17")
         self.assertEqual(self.summary["build_date"], "2026-12-17")
         self.assertNotIn("version", self.summary)
-        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 65669)
-        self.assertEqual(self.manifest["counts"]["te_loci_overlapping_hml2_deduped"], 186)
-        self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 15052)
+        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 65668)
+        self.assertEqual(self.manifest["counts"]["te_loci_overlapping_hml2_deduped"], 185)
+        self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 14778)
         for fname, info in self.manifest["files"].items():
             fp = os.path.join(DATA, fname)
             self.assertTrue(os.path.isfile(fp), fname)
@@ -68,7 +68,7 @@ class TestPanDarkDB(unittest.TestCase):
         conn = sqlite3.connect(SQLITE)
         counts = {
             tbl: conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
-            for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome")
+            for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome", "hml2_all_grch38", "nonref_herv")
         }
         pk_cols = [r[1] for r in conn.execute("PRAGMA table_info(ncorfs)").fetchall() if r[5] > 0]
         conn.close()
@@ -76,11 +76,13 @@ class TestPanDarkDB(unittest.TestCase):
             counts,
             {
                 "ncorfs": 7391,
-                "te_loci": 9359,
-                "te_orfs": 15052,
+                "te_loci": 9358,
+                "te_orfs": 14778,
                 "poly_traits": 2432,
                 "noncoding_genes": 1992,
                 "epigenome": 76,
+                "hml2_all_grch38": 1259,
+                "nonref_herv": 473,
             },
         )
         self.assertEqual(pk_cols, ["id", "track"])
@@ -92,7 +94,7 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertEqual(counts["epigenome"], len(self.epigenome))
 
     def test_hml2_counts_and_paired_examples(self):
-        self.assertEqual(len(self.hml2), 316)
+        self.assertEqual(len(self.hml2), 315)
         with_cnv = [x for x in self.hml2 if x.get("cnv")]
         phys = [x for x in with_cnv if x["cnv"].get("scope") == "physical_locus"]
         unloc = [x for x in with_cnv if x["cnv"].get("scope") != "physical_locus"]
@@ -105,8 +107,10 @@ class TestPanDarkDB(unittest.TestCase):
         k102 = next(x for x in self.hml2 if x.get("loc") == "HML-2_1q22")
         self.assertEqual((k102["cnv"]["prv"], k102["cnv"]["sltr"], k102["cnv"]["el"]), (581, 3, 584))
         self.assertEqual((k102["routes"]["gag"], k102["routes"]["n"]), (223, 581))
-        k102_orfs = {o["ft"]: o for o in self.te_orfs if o["lid"] == k102["id"]}
-        self.assertEqual((k102_orfs["gag"]["n_int"], k102_orfs["gag"]["nh"], k102_orfs["gag"]["n_res"]), (751, 754, 295))
+        k102_orfs = [o for o in self.te_orfs if o["lid"] == k102["id"] or o.get("sub") == "HML-2"]
+        self.assertEqual(len(k102_orfs), 0)
+        self.assertEqual((k102["r754"]["prv"], k102["r754"]["sltr"], k102["r754"]["el"]), (751, 3, 754))
+        self.assertEqual((k102["r754"]["sc"]["gag"], k102["r754"]["sc"]["n"]), (286, 751))
 
         q8 = next(x for x in self.hml2 if x.get("loc") == "HML-2_8q11.23_new")
         self.assertEqual((q8["cnv"]["prv"], q8["cnv"]["sltr"], q8["cnv"]["el"]), (1, 583, 584))
@@ -153,8 +157,8 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertNotIn("66,520", html_txt)
         self.assertNotIn("deduplicated loci", html_txt.lower())
         self.assertNotIn("deduplicated loci", readme_txt.lower())
-        self.assertIn("65,669 catalog records", html_txt)
-        self.assertIn("65,669 catalog records", readme_txt)
+        self.assertIn("65,668 catalog records", html_txt)
+        self.assertIn("65,668 catalog records", readme_txt)
         self.assertIn("pooled fiber percentage", js_txt)
         self.assertNotIn("version: 1.0.0", cff_txt)
         self.assertIn('version: "2026-12-17"', cff_txt)
@@ -365,17 +369,17 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
             self.assertGreater(x["np"], 0, x["id"])
 
     def test_audit2_te_orfs_uids_denominators_and_exports(self):
-        self.assertEqual(len(self.te_orfs), 15052)
+        self.assertEqual(len(self.te_orfs), 14778)
         uids = [o["uid"] for o in self.te_orfs]
         self.assertEqual(len(uids), len(set(uids)))
         leg = Counter(f"teorf:{o['lid']}:{o['ft']}" for o in self.te_orfs)
-        self.assertEqual(sum(1 for c in leg.values() if c > 1), 17)
+        self.assertEqual(sum(1 for c in leg.values() if c > 1), 13)
         fh = [o for o in self.te_orfs if o["lid"] == "HERVFH21_1p36.31" and o["ft"] == "gag"]
         self.assertEqual(len(fh), 2)
         self.assertNotEqual(fh[0]["uid"], fh[1]["uid"])
         withheld = []
         for o in self.te_orfs:
-            self.assertEqual(o.get("nh_src"), "singleframe_754_combine", o["uid"])
+            self.assertEqual(o.get("nh_src"), "singleframe_754_sexgated", o["uid"])
             self.assertEqual(o.get("nh") is None, o.get("freq") is None, o["uid"])
             if o.get("nh") is not None:
                 self.assertGreater(o["nh"], 0, o["uid"])
@@ -461,7 +465,7 @@ vm.runInNewContext(code, ctx);
         self.assertEqual(orow["total_haps"], 561)
         self.assertEqual(orow["intact_pct"], "100.0")
         self.assertEqual(orow["denom_flag"], "")
-        self.assertEqual(orow["denom_source"], "singleframe_754_combine")
+        self.assertEqual(orow["denom_source"], "singleframe_754_sexgated")
         # Defensive check: a synthetic null-denominator row still exports blank & withheld (never capped)
         srow = dict(zip(oh, out["orfExp"]["rows"][1]))
         self.assertEqual(srow["total_haps"], "")
@@ -592,7 +596,7 @@ vm.runInNewContext(body, ctx);
             self.assertEqual(health["status"], "ok", health)
             self.assertEqual(health["sqlite_counts"]["ncorfs"], 7391)
             self.assertEqual(health["mismatches"], [])
-            self.assertEqual(health["browser_catalog_records"], 65669)
+            self.assertEqual(health["browser_catalog_records"], 65668)
             self.assertEqual(health["release_id"], self.manifest["release_id"])
             xp_uid = next(o["uid"] for o in self.te_orfs if o["lid"] == "DISCOV_LINE_1_chrX_11219071_11219072" and o["ft"] == "orf2p_en")
             from urllib.parse import quote
@@ -602,11 +606,89 @@ vm.runInNewContext(body, ctx);
             self.assertEqual(rows[0]["n_intact"], 561)
             self.assertEqual(rows[0]["total_haps"], 561)
             self.assertEqual(rows[0]["intact_freq"], 1.0)
-            self.assertEqual(rows[0]["denom_source"], "singleframe_754_combine")
+            self.assertEqual(rows[0]["denom_source"], "singleframe_754_sexgated")
             self.assertIsNone(rows[0]["denom_flag"])
+            # New rebuild endpoints
+            with urlopen(f"http://127.0.0.1:{port}/api/hml2_all?chrom=chr1&limit=5") as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(len(json.loads(resp.read())["results"]), 5)
+            with urlopen(f"http://127.0.0.1:{port}/api/nonref_herv?hml2=1&limit=5") as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(len(json.loads(resp.read())["results"]), 5)
+            with urlopen(f"http://127.0.0.1:{port}/api/shards/herv?chrom=chr22&limit=5") as resp:
+                self.assertEqual(resp.status, 200)
+                sh = json.loads(resp.read())
+                self.assertEqual(sh["shard_total"], 5523)
+                self.assertEqual(len(sh["results"]), 5)
+            with urlopen(f"http://127.0.0.1:{port}/api/shards/te?chrom=chr22&start=10510000&end=10520000&limit=5") as resp:
+                self.assertEqual(resp.status, 200)
+                st = json.loads(resp.read())
+                self.assertGreaterEqual(len(st["results"]), 1)
+                self.assertEqual(st["shard_total"], 80685)
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_rebuild_20261217_invariants(self):
+        # Zero HML-2 automated rows & zero cross-sex / denominator violations in te_orfs
+        self.assertEqual(sum(1 for o in self.te_orfs if o.get("sub") == "HML-2"), 0)
+        self.assertEqual(sum(1 for o in self.te_orfs if o.get("nh_flag") == "denom_mismatch_hg002_split"), 0)
+        for o in self.te_orfs:
+            self.assertIn(o.get("tier"), ("INTACT_FULL", "PARTIAL_ORF", "DOMAIN_FRAGMENT"))
+            self.assertLessEqual(o["n_int"], o["nh"], o["uid"])
+            if o["c"] == "chrX":
+                self.assertLessEqual(o["nh"], 561, o["uid"])
+            elif o["c"] == "chrY":
+                self.assertLessEqual(o["nh"], 190, o["uid"])
+            else:
+                self.assertLessEqual(o["nh"], 754, o["uid"])
+        # Ghost CHM13-coord duplicate HML-2_8q24.3c absent; real locus has verified GRCh38 span
+        self.assertFalse(any(x.get("id") == "HML-2_8q24.3c" for x in self.hml2))
+        self.assertFalse(any(x.get("id") == "HML-2_8q24.3c" for x in self.te_loci))
+        real_8q = next(x for x in self.hml2 if x["id"] == "GEVE_HML-2_chr8_145022315")
+        self.assertEqual((real_8q["c"], real_8q["s"], real_8q["e"], real_8q["st"]), ("chr8", 145021244, 145028834, "-"))
+        # Mislabeled solo-LTR prv fixed
+        by_id = {x["id"]: x for x in self.hml2}
+        for sid in ("KCON_NOVEL_LTR5_Hs_chr5_4537481", "KCON_NOVEL_LTR5_Hs_chr7_158980690", "POLYLTR_LTR5_chr9_63823057"):
+            self.assertEqual(by_id[sid]["prv"], 0, sid)
+            self.assertGreater(by_id[sid]["sltr"], 0, sid)
+        # Authoritative r754 canonical invariants
+        by_loc = {x.get("loc"): x for x in self.hml2 if x.get("loc")}
+        for x in self.hml2:
+            r = x.get("r754")
+            if not r:
+                continue
+            self.assertEqual(r["kn"] + r["err"], r["el"], x.get("loc"))
+            self.assertIn(r["el"], (754, 561, 190), x.get("loc"))
+            self.assertEqual(r["prv"] + r["mc"] + r["delp"] + r["sltr"] + r["rem"] + r["frag"] + r["pre"], r["kn"], x.get("loc"))
+        self.assertEqual(by_loc["HML-2_19p12b"]["r754"]["prv"], 121)
+        self.assertEqual(by_loc["HML-2_3q13.2"]["r754"]["sc"]["gag"], 662)
+        self.assertEqual(by_loc["HML-2_19q13.42"]["r754"]["dr"]["acc"], 0)
+        self.assertEqual(by_loc["HML-2_19q13.42"]["r754"]["rem"], 753)
+        self.assertEqual(by_loc["HML-2_1q24.1"]["r754"]["dr"]["acc"], 750)
+        self.assertEqual(by_loc["HML-2_19p12d"]["r754"]["prv"], 3)
+        self.assertEqual(by_loc["HML-2_19p12d"]["r754"]["pre"], 751)
+        # Divergent ancient loci are NOT misclassified as pre-integration
+        hr = load_json("hml2_rebuild_754hap.json.gz")
+        hr_by = {x["locus_id"]: x for x in hr["loci"]}
+        for dloc in ("HML-2_8p22", "HML-2_8q24.3b", "HML-2_17p13.1_hg38"):
+            self.assertEqual(hr_by[dloc]["pre"], 0, dloc)
+            self.assertGreater(hr_by[dloc]["rem"], 700, dloc)
+        # Track 2 catalogs & class labels
+        h2_all = load_json("rm424_all_hml2_1259.json.gz")
+        nr = load_json("nonref_herv_473.json.gz")
+        self.assertEqual(len(h2_all), 1259)
+        self.assertEqual(len(nr), 473)
+        self.assertEqual(Counter(x["cls"] for x in nr), Counter({"LINE-1": 369, "HML-2": 59, "HERV_LTR": 45}))
+        self.assertFalse(any(x["sub"] == "INS" for x in nr))
+        # Shard manifest & GitHub 100 MB file limit (strictly < 50 MB everywhere)
+        self.assertEqual(self.manifest["shards"]["file_count"], 53)
+        self.assertLess(self.manifest["shards"]["max_file_bytes"], 10 * 1024 * 1024)
+        for root_dir in (DOCS, os.path.join(ROOT, "api")):
+            for dp, _, fns in os.walk(root_dir):
+                for fn in fns:
+                    fp = os.path.join(dp, fn)
+                    self.assertLess(os.path.getsize(fp), 50 * 1024 * 1024, fp)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?r=43ab6030" />
+  <link rel="stylesheet" href="css/style.css?r=96b17a13" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -106,7 +106,7 @@
             Reset all filters
           </button>
 
-          <div id="facet-scope-note" class="facet-scope-note">Catalog totals (65,669 catalog records)</div>
+          <div id="facet-scope-note" class="facet-scope-note">Catalog totals (65,668 catalog records)</div>
 
           <details class="facet-group" open>
             <summary>
@@ -207,7 +207,7 @@
               <div>
                 <h1 id="portal-title">Human Dark-Genome Pangenome Catalog</h1>
                 <div class="ctx-meta">
-                  <span id="load-note">Pre-alpha research build (2026-12-17) &middot; <a href="data/manifest.json" target="_blank" rel="noopener">manifest.json</a> &middot; 65,669 catalog records &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 (377 / 292 / 231 donors) &middot; Fiber-seq FIRE &middot; HGSVC3</span>
+                  <span id="load-note">Pre-alpha research build (2026-12-17) &middot; <a href="data/manifest.json" target="_blank" rel="noopener">manifest.json</a> &middot; 65,668 catalog records &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 (377 / 292 / 231 donors) &middot; Fiber-seq FIRE &middot; HGSVC3</span>
                   <span class="sep-dot">&middot;</span>
                   <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button></span>
                   <details class="inline-menu" id="examples-menu">
@@ -535,7 +535,7 @@
               </tr>
               <tr>
                 <td><strong>HML-2 catalog — Type 1 vs. Type 2</strong></td>
-                <td class="note-line">316 HML-2 records (103 with structural summaries: 99 localized structural summaries — 21 with both provirus and solo-LTR — plus 4 unlocalized buckets excluded from that count; includes 28 folded solo-LTRs; canonical frameshift routes, CHM13 coords, UniProt &amp; CNV)</td>
+                <td class="note-line">315 HML-2 records (103 with 292-donor structural summaries: 99 localized &mdash; 21 with both provirus and solo-LTR &mdash; plus 4 unlocalized buckets; plus 754-haplotype KCON Rec 8467 + DNA-verified calls; includes 28 folded solo-LTRs)</td>
                 <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('herv','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('herv','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('herv','bed')">BED6</button></td>
               </tr>
               <tr>
@@ -607,11 +607,12 @@
                   <tr><td><strong>Dated release manifest (2026-12-17)</strong> — counts, units, SHA-256</td><td><a href="data/manifest.json" download>manifest.json</a></td></tr>
                   <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,790; 13,192 Alu/SVA)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
                   <tr><td>miRNAs (1,918), lncRNAs (17,277) &amp; pseudogenes (14,699)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
-                  <tr><td>HML-2 catalog incl. 28 folded solo-LTRs (316 records; legacy filename)</td><td><a href="data/hml2_322.json" download>hml2_322.json</a></td></tr>
+                  <tr><td>HML-2 catalog incl. 28 folded solo-LTRs (315 records; legacy filename) &amp; 754-hap KCON Rec 8467</td><td><a href="data/hml2_322.json" download>hml2_322.json</a> &middot; <a href="data/hml2_rebuild_754hap.json.gz" download>hml2_rebuild_754hap.json.gz</a></td></tr>
+                  <tr><td>All GRCh38 primary HML-2 (1,259, RM 4.2.4/Dfam 4.0) &amp; non-ref clusters (473)</td><td><a href="data/rm424_all_hml2_1259.json.gz" download>rm424_all_hml2_1259.json.gz</a> &middot; <a href="data/nonref_herv_473.json.gz" download>nonref_herv_473.json.gz</a></td></tr>
                   <tr><td>Sequencing-depth CNV (40 HML-2 &amp; 874 segdup loci)</td><td><a href="data/hml2_depth_cnv.json" download>hml2_depth_cnv.json</a> &middot; <a href="data/segdup_depth_cnv.json.gz" download>segdup_depth_cnv.json.gz</a></td></tr>
                   <tr><td>Non-canonical &amp; Ribo-seq ORFs (7,391 rows; 7,380 distinct IDs across tracks)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
-                  <tr><td>Optional Pfam-verified TE ORFs (15,052; separate layer; legacy filename)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
-                  <tr><td>TE structural loci (9,359 pre-dedup; 186 overlap HML-2; 185 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
+                  <tr><td>Optional non-HML-2 Pfam-verified TE ORFs (14,778; sex-gated, tiered; legacy filename)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
+                  <tr><td>TE structural loci (9,358 pre-dedup; 185 overlap HML-2; 185 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
                   <tr><td>LINE-1 catalog (4,913; 1,341 dual-intact RC)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
                   <tr><td>Other ncRNAs (1,992; 1,963 deduped vs lncRNA/pseudogene) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
                 </tbody>
@@ -625,14 +626,14 @@
               <table>
                 <thead><tr><th>Series</th><th>Donors / Haps</th><th>Scope</th></tr></thead>
                 <tbody>
-                  <tr><td><strong>Domain survey</strong></td><td class="mono">377 (368 + 9 NA) / up to 754</td><td class="note-line">HPRC Rel. 2&ndash;3 TE &amp; Pfam ATG-ORF survey (chrX 560, chrY 189)</td></tr>
+                  <tr><td><strong>Domain survey</strong></td><td class="mono">377 (368 + 9 NA) / up to 754</td><td class="note-line">HPRC Rel. 2&ndash;3 TE &amp; non-HML-2 Pfam ATG-ORF survey (sex-gated: chrX 561, chrY 190)</td></tr>
                   <tr><td><strong>HML-2 structural</strong></td><td class="mono">292 / 584</td><td class="note-line">Artifact-filtered HPRC HML-2 series; 103 summaries (99 localized structural summaries, 21 dual provirus + solo-LTR; 4 unlocalized buckets excluded)</td></tr>
                   <tr><td><strong>Rel. 2 graph &amp; ncORF</strong></td><td class="mono">231 / 462 (463 w/ CHM13)</td><td class="note-line">Minigraph-cactus wave VCF &amp; GENCODE Phase-I Ribo-seq genotyping</td></tr>
                 </tbody>
               </table>
             </div>
             <p class="note-line" style="margin:0 0 10px;line-height:1.5;">
-              <strong>Distinct measures:</strong> Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures and are kept in separate export columns. Default browser total is <strong>65,669 catalog records</strong> (identifier-deduplicated across files: <code>186</code> HML-2 IDs also in <code>te_loci.json.gz</code> are counted once; a transcript, overlapping TE, ORF, and regulatory annotation can share a physical interval, so this is not a count of distinct genomic loci or rows in a single SQLite table; <code>15,052</code> optional ORF rows are separate).
+              <strong>Distinct measures:</strong> Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures and are kept in separate export columns. Default browser total is <strong>65,668 catalog records</strong> (identifier-deduplicated across files: <code>185</code> HML-2 IDs also in <code>te_loci.json.gz</code> are counted once; a transcript, overlapping TE, ORF, and regulatory annotation can share a physical interval, so this is not a count of distinct genomic loci or rows in a single SQLite table; <code>14,778</code> optional non-HML-2 ORF rows are separate). Full RM 4.2.4 / patched CONS-Dfam_4.0 genome-wide shards (<code>523,082</code> primary stitched HERV/LTRs; <code>5,777,551</code> TE rows) live under <code>data/shards/</code> (every file &lt; 7 MB; indexed in <code>manifest.json</code>).
             </p>
             <div class="code-block" style="margin-bottom:14px;">python3 api/server.py --port 8010
 curl "http://127.0.0.1:8010/api/health"   # live SQLite COUNT(*) vs manifest.json
@@ -675,6 +676,6 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?r=43ab6030"></script>
+  <script src="js/app.js?r=96b17a13"></script>
 </body>
 </html>

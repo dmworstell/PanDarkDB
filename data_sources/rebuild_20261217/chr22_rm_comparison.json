@@ -1,0 +1,638 @@
+{
+  "rm424_dfam40_patched": {
+    "total_rows": 80729,
+    "by_top_class_rows": {
+      "SINE": 36002,
+      "LINE": 19653,
+      "Simple_repeat": 8496,
+      "Unknown": 423,
+      "LTR": 8350,
+      "DNA": 5756,
+      "Satellite": 374,
+      "Low_complexity": 1323,
+      "srpRNA": 49,
+      "snRNA": 73,
+      "PLE": 5,
+      "tRNA": 15,
+      "rRNA": 28,
+      "scRNA": 35,
+      "Retroposon": 123,
+      "RC": 24
+    },
+    "by_top_class_bp": {
+      "SINE": 7904643,
+      "LINE": 5762733,
+      "Simple_repeat": 570124,
+      "Unknown": 113397,
+      "LTR": 2521297,
+      "DNA": 1058641,
+      "Satellite": 2849337,
+      "Low_complexity": 92587,
+      "srpRNA": 8022,
+      "snRNA": 6709,
+      "PLE": 322,
+      "tRNA": 816,
+      "rRNA": 5418,
+      "scRNA": 3434,
+      "Retroposon": 76655,
+      "RC": 4146
+    },
+    "ltr_rows": 8350,
+    "hml2_counts": {
+      "LTR5A": 6,
+      "LTR5": 4,
+      "LTR5_Hs": 12,
+      "HERVK-int": 8,
+      "LTR5B": 5
+    },
+    "hml2_rows": 35,
+    "cel_rrna_hits": {
+      "SSU-rRNA_Cel (rRNA)": 2,
+      "LSU-rRNA_Cel (rRNA)": 1
+    },
+    "22q11.21_hits": [
+      {
+        "s": 18938674,
+        "e": 18939641,
+        "st": "+",
+        "rep": "LTR5_Hs",
+        "div": 2.1,
+        "len": 968
+      },
+      {
+        "s": 18939648,
+        "e": 18945174,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 3.4,
+        "len": 5527
+      },
+      {
+        "s": 18945174,
+        "e": 18946795,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 3.3,
+        "len": 1622
+      },
+      {
+        "s": 18946885,
+        "e": 18947848,
+        "st": "+",
+        "rep": "LTR5_Hs",
+        "div": 1.9,
+        "len": 964
+      }
+    ],
+    "22q11.23_hits": [
+      {
+        "s": 23536062,
+        "e": 23537029,
+        "st": "+",
+        "rep": "LTR5",
+        "div": 10.0,
+        "len": 968
+      },
+      {
+        "s": 23537030,
+        "e": 23537188,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 8.9,
+        "len": 159
+      },
+      {
+        "s": 23537189,
+        "e": 23537250,
+        "st": "+",
+        "rep": "LTR5_Hs",
+        "div": 8.1,
+        "len": 62
+      },
+      {
+        "s": 23537740,
+        "e": 23538729,
+        "st": "+",
+        "rep": "LTR5B",
+        "div": 7.3,
+        "len": 990
+      },
+      {
+        "s": 23538730,
+        "e": 23539480,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 8.7,
+        "len": 751
+      },
+      {
+        "s": 23539560,
+        "e": 23539700,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 24.1,
+        "len": 141
+      },
+      {
+        "s": 23539720,
+        "e": 23546008,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 12.2,
+        "len": 6289
+      },
+      {
+        "s": 23546306,
+        "e": 23546576,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 9.6,
+        "len": 271
+      },
+      {
+        "s": 23546585,
+        "e": 23546900,
+        "st": "+",
+        "rep": "LTR5B",
+        "div": 5.3,
+        "len": 316
+      },
+      {
+        "s": 23547938,
+        "e": 23548428,
+        "st": "+",
+        "rep": "LTR5B",
+        "div": 8.9,
+        "len": 491
+      }
+    ],
+    "top_ltr_families": [
+      [
+        "MLT1C2",
+        "LTR/ERVL-MaLR",
+        311
+      ],
+      [
+        "MLT1B",
+        "LTR/ERVL-MaLR",
+        264
+      ],
+      [
+        "MLT1D",
+        "LTR/ERVL-MaLR",
+        257
+      ],
+      [
+        "MLT1K",
+        "LTR/ERVL-MaLR",
+        239
+      ],
+      [
+        "MLT1A0",
+        "LTR/ERVL-MaLR",
+        227
+      ],
+      [
+        "MSTA",
+        "LTR/ERVL-MaLR",
+        203
+      ],
+      [
+        "MLT1J",
+        "LTR/ERVL-MaLR",
+        184
+      ],
+      [
+        "MLT1A",
+        "LTR/ERVL-MaLR",
+        183
+      ],
+      [
+        "THE1B",
+        "LTR/ERVL-MaLR",
+        164
+      ],
+      [
+        "MLT1H",
+        "LTR/ERVL-MaLR",
+        154
+      ],
+      [
+        "MSTB",
+        "LTR/ERVL-MaLR",
+        140
+      ],
+      [
+        "MLT1L",
+        "LTR/ERVL-MaLR",
+        125
+      ],
+      [
+        "MLT1I",
+        "LTR/ERVL-MaLR",
+        111
+      ],
+      [
+        "THE1D",
+        "LTR/ERVL-MaLR",
+        107
+      ],
+      [
+        "MLT1A1",
+        "LTR/ERVL-MaLR",
+        96
+      ],
+      [
+        "MSTD",
+        "LTR/ERVL-MaLR",
+        92
+      ],
+      [
+        "THE1C",
+        "LTR/ERVL-MaLR",
+        91
+      ],
+      [
+        "MLT1F",
+        "LTR/ERVL-MaLR",
+        89
+      ],
+      [
+        "MLT1C",
+        "LTR/ERVL-MaLR",
+        84
+      ],
+      [
+        "LTR16C",
+        "LTR/ERVL",
+        73
+      ]
+    ]
+  },
+  "rm415_dfam37_2023": {
+    "total_rows": 80263,
+    "by_top_class_rows": {
+      "SINE": 35975,
+      "LINE": 19526,
+      "Simple_repeat": 8497,
+      "Unknown": 427,
+      "LTR": 8135,
+      "DNA": 5749,
+      "Satellite": 429,
+      "Low_complexity": 1320,
+      "srpRNA": 47,
+      "scRNA": 11,
+      "Retroposon": 123,
+      "RC": 24
+    },
+    "by_top_class_bp": {
+      "SINE": 7904406,
+      "LINE": 5763485,
+      "Simple_repeat": 569242,
+      "Unknown": 113806,
+      "LTR": 2491754,
+      "DNA": 1058666,
+      "Satellite": 2855368,
+      "Low_complexity": 92485,
+      "srpRNA": 7922,
+      "scRNA": 1273,
+      "Retroposon": 76170,
+      "RC": 4146
+    },
+    "ltr_rows": 8135,
+    "hml2_counts": {
+      "LTR5A": 6,
+      "LTR5": 4,
+      "LTR5_Hs": 12,
+      "HERVK-int": 8,
+      "LTR5B": 5
+    },
+    "hml2_rows": 35,
+    "cel_rrna_hits": {},
+    "22q11.21_hits": [
+      {
+        "s": 18938674,
+        "e": 18939641,
+        "st": "+",
+        "rep": "LTR5_Hs",
+        "div": 2.1,
+        "len": 968
+      },
+      {
+        "s": 18939648,
+        "e": 18945174,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 3.4,
+        "len": 5527
+      },
+      {
+        "s": 18945174,
+        "e": 18946795,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 3.3,
+        "len": 1622
+      },
+      {
+        "s": 18946885,
+        "e": 18947848,
+        "st": "+",
+        "rep": "LTR5_Hs",
+        "div": 1.9,
+        "len": 964
+      }
+    ],
+    "22q11.23_hits": [
+      {
+        "s": 23536062,
+        "e": 23537029,
+        "st": "+",
+        "rep": "LTR5",
+        "div": 10.0,
+        "len": 968
+      },
+      {
+        "s": 23537030,
+        "e": 23537188,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 8.9,
+        "len": 159
+      },
+      {
+        "s": 23537189,
+        "e": 23537250,
+        "st": "+",
+        "rep": "LTR5_Hs",
+        "div": 8.1,
+        "len": 62
+      },
+      {
+        "s": 23537740,
+        "e": 23538729,
+        "st": "+",
+        "rep": "LTR5B",
+        "div": 7.3,
+        "len": 990
+      },
+      {
+        "s": 23538730,
+        "e": 23539480,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 8.7,
+        "len": 751
+      },
+      {
+        "s": 23539560,
+        "e": 23539700,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 24.1,
+        "len": 141
+      },
+      {
+        "s": 23539720,
+        "e": 23546008,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 12.2,
+        "len": 6289
+      },
+      {
+        "s": 23546306,
+        "e": 23546576,
+        "st": "+",
+        "rep": "HERVK-int",
+        "div": 9.6,
+        "len": 271
+      },
+      {
+        "s": 23546585,
+        "e": 23546900,
+        "st": "+",
+        "rep": "LTR5B",
+        "div": 5.3,
+        "len": 316
+      },
+      {
+        "s": 23547938,
+        "e": 23548428,
+        "st": "+",
+        "rep": "LTR5B",
+        "div": 8.9,
+        "len": 491
+      }
+    ],
+    "top_ltr_families": [
+      [
+        "MLT1C2",
+        "LTR/ERVL-MaLR",
+        312
+      ],
+      [
+        "MLT1B",
+        "LTR/ERVL-MaLR",
+        264
+      ],
+      [
+        "MLT1D",
+        "LTR/ERVL-MaLR",
+        257
+      ],
+      [
+        "MLT1K",
+        "LTR/ERVL-MaLR",
+        235
+      ],
+      [
+        "MLT1A0",
+        "LTR/ERVL-MaLR",
+        227
+      ],
+      [
+        "MSTA",
+        "LTR/ERVL-MaLR",
+        203
+      ],
+      [
+        "MLT1J",
+        "LTR/ERVL-MaLR",
+        184
+      ],
+      [
+        "MLT1A",
+        "LTR/ERVL-MaLR",
+        180
+      ],
+      [
+        "THE1B",
+        "LTR/ERVL-MaLR",
+        164
+      ],
+      [
+        "MLT1H",
+        "LTR/ERVL-MaLR",
+        154
+      ],
+      [
+        "MSTB",
+        "LTR/ERVL-MaLR",
+        140
+      ],
+      [
+        "MLT1L",
+        "LTR/ERVL-MaLR",
+        125
+      ],
+      [
+        "ERVL-E-int",
+        "LTR/ERVL",
+        114
+      ],
+      [
+        "MLT1I",
+        "LTR/ERVL-MaLR",
+        111
+      ],
+      [
+        "THE1D",
+        "LTR/ERVL-MaLR",
+        107
+      ],
+      [
+        "MLT1A1",
+        "LTR/ERVL-MaLR",
+        96
+      ],
+      [
+        "THE1C",
+        "LTR/ERVL-MaLR",
+        91
+      ],
+      [
+        "MSTD",
+        "LTR/ERVL-MaLR",
+        91
+      ],
+      [
+        "MLT1F",
+        "LTR/ERVL-MaLR",
+        89
+      ],
+      [
+        "MLT1C",
+        "LTR/ERVL-MaLR",
+        84
+      ]
+    ]
+  },
+  "top_ltr_count_shifts_424_minus_415": [
+    [
+      -52,
+      "ERVL-E-int",
+      "LTR/ERVL",
+      114,
+      62
+    ],
+    [
+      51,
+      "DIRS-1c_Amnio",
+      "LTR/DIRS",
+      0,
+      51
+    ],
+    [
+      49,
+      "ERVL16A-int",
+      "LTR/ERVL",
+      0,
+      49
+    ],
+    [
+      48,
+      "DIRS-1b_Amnio",
+      "LTR/DIRS",
+      0,
+      48
+    ],
+    [
+      -42,
+      "HERV16-int",
+      "LTR/ERVL",
+      45,
+      3
+    ],
+    [
+      37,
+      "MLT1N2-int",
+      "LTR/ERVL",
+      0,
+      37
+    ],
+    [
+      36,
+      "DIRS-1a_Amnio",
+      "LTR/DIRS",
+      0,
+      36
+    ],
+    [
+      29,
+      "ERVL67B-int",
+      "LTR/ERVL",
+      0,
+      29
+    ],
+    [
+      -23,
+      "ERV3-16A3_I",
+      "LTR/ERVL",
+      30,
+      7
+    ],
+    [
+      23,
+      "ERVL16E2-int",
+      "LTR/ERVL",
+      0,
+      23
+    ],
+    [
+      20,
+      "ERVL16C-int",
+      "LTR/ERVL",
+      0,
+      20
+    ],
+    [
+      19,
+      "ERVL40-int",
+      "LTR/ERVL",
+      0,
+      19
+    ],
+    [
+      -18,
+      "HERVL40-int",
+      "LTR/ERVL",
+      18,
+      0
+    ],
+    [
+      -13,
+      "LTR7",
+      "LTR/ERV1",
+      13,
+      0
+    ],
+    [
+      12,
+      "ERVL108-int",
+      "LTR/ERVL",
+      0,
+      12
+    ]
+  ]
+}

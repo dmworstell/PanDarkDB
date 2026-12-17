@@ -1,0 +1,879 @@
+{
+  "seed": 20261217,
+  "total_checked": 150,
+  "passed": 150,
+  "failed": 0,
+  "failures": [],
+  "strata": {
+    "canonical_hml2": {
+      "checked": 30,
+      "passed": 30,
+      "failed": 0,
+      "samples": [
+        {
+          "id": "HML-2_1q32.2",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=754 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_19p13.3",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_8p23.1c",
+          "ok": true,
+          "detail": "el=754 prv=752 mc=0 delp=0 rem=1 sltr=0 pre=0 err=1 sc_gag=0/752"
+        },
+        {
+          "id": "HML-2_9q34.11",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=754 rem=0 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_1q21.3",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=754 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_6q25.1",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_8q24.3a",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=754 rem=0 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_4p16.1a",
+          "ok": true,
+          "detail": "el=754 prv=687 mc=1 delp=0 rem=0 sltr=0 pre=0 err=66 sc_gag=0/687"
+        },
+        {
+          "id": "HML-2_1p31.1a",
+          "ok": true,
+          "detail": "el=754 prv=678 mc=0 delp=0 rem=0 sltr=76 pre=0 err=0 sc_gag=0/678"
+        },
+        {
+          "id": "HML-2_8p23.1b",
+          "ok": true,
+          "detail": "el=754 prv=754 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/754"
+        },
+        {
+          "id": "HML-2_1p31.1b",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=9 delp=157 rem=0 sltr=588 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_1q23.3",
+          "ok": true,
+          "detail": "el=754 prv=754 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/754"
+        },
+        {
+          "id": "HML-2_8q11.23_new",
+          "ok": true,
+          "detail": "el=754 prv=3 mc=0 delp=0 rem=0 sltr=751 pre=0 err=0 sc_gag=0/3"
+        },
+        {
+          "id": "HML-2_12q14.1",
+          "ok": true,
+          "detail": "el=754 prv=350 mc=1 delp=0 rem=0 sltr=403 pre=0 err=0 sc_gag=349/350"
+        },
+        {
+          "id": "HML-2_8q24.3b",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=753 sltr=0 pre=0 err=1 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_12q24.33",
+          "ok": true,
+          "detail": "el=754 prv=3 mc=0 delp=725 rem=0 sltr=23 pre=2 err=1 sc_gag=0/3"
+        },
+        {
+          "id": "HML-2_15p13a",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=1 delp=347 rem=0 sltr=0 pre=406 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_6q11.1",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=562 sltr=0 pre=192 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_22p13",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=5 delp=740 rem=2 sltr=0 pre=7 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_5q33.2",
+          "ok": true,
+          "detail": "el=754 prv=754 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/754"
+        },
+        {
+          "id": "HML-2_3p12.3",
+          "ok": true,
+          "detail": "el=754 prv=747 mc=0 delp=0 rem=0 sltr=0 pre=7 err=0 sc_gag=0/747"
+        },
+        {
+          "id": "HML-2_4q35.2_hg38",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=564 rem=0 sltr=0 pre=190 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_11q12.1",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=754 sltr=0 pre=0 err=0 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_1p36.21a",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=725 sltr=0 pre=0 err=29 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_6p22.1",
+          "ok": true,
+          "detail": "el=754 prv=754 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/754"
+        },
+        {
+          "id": "HML-2_5q33.3",
+          "ok": true,
+          "detail": "el=754 prv=707 mc=3 delp=0 rem=0 sltr=44 pre=0 err=0 sc_gag=639/707"
+        },
+        {
+          "id": "HML-2_4q13.2",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=404 sltr=0 pre=0 err=350 sc_gag=0/0"
+        },
+        {
+          "id": "HML-2_4p16.1b",
+          "ok": true,
+          "detail": "el=754 prv=754 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/754"
+        },
+        {
+          "id": "HML-2_8p23.1e",
+          "ok": true,
+          "detail": "el=754 prv=754 mc=0 delp=0 rem=0 sltr=0 pre=0 err=0 sc_gag=0/754"
+        },
+        {
+          "id": "HML-2_2q21.1",
+          "ok": true,
+          "detail": "el=754 prv=0 mc=0 delp=0 rem=754 sltr=0 pre=0 err=0 sc_gag=0/0"
+        }
+      ]
+    },
+    "other_herv_clades": {
+      "checked": 30,
+      "passed": 30,
+      "failed": 0,
+      "samples": [
+        {
+          "id": "MER57-int__18p11.32__chr18_1688701_1690215_m",
+          "ok": true,
+          "detail": "chr18:1688701-1690215 ERV1-other/MER57-int internal_only ex=1515bp div=12.9%"
+        },
+        {
+          "id": "LTR19-int__18q21.33__chr18_61618776_61625061_p",
+          "ok": true,
+          "detail": "chr18:61618776-61625061 ERV1-other/LTR19-int provirus_2ltr ex=6280bp div=6.8%"
+        },
+        {
+          "id": "HERVL-int__3p12.1__chr3_86445514_86447201_p",
+          "ok": true,
+          "detail": "chr3:86445514-86447201 ERVL/HERVL-int internal_only ex=1651bp div=10.2%"
+        },
+        {
+          "id": "ERVL-E-int__2q22.1__chr2_139022581_139024909_p",
+          "ok": true,
+          "detail": "chr2:139022581-139024909 ERVL/ERVL-E-int internal_only ex=2212bp div=28.4%"
+        },
+        {
+          "id": "DIRS-1a_Amnio__20q13.33__chr20_63581048_63581123_p",
+          "ok": true,
+          "detail": "chr20:63581048-63581123 DIRS/DIRS-1a_Amnio internal_only ex=76bp div=26.9%"
+        },
+        {
+          "id": "ERVL40-int__18q22.3__chr18_71017976_71018298_p",
+          "ok": true,
+          "detail": "chr18:71017976-71018298 ERVL/ERVL40-int internal_only ex=323bp div=27.7%"
+        },
+        {
+          "id": "MER61-int__20p11.23__chr20_18779903_18780478_p",
+          "ok": true,
+          "detail": "chr20:18779903-18780478 ERV1-other/MER61-int internal_only ex=576bp div=9.3%"
+        },
+        {
+          "id": "MamGypsy2-I__3q26.33__chr3_180177011_180179722_p",
+          "ok": true,
+          "detail": "chr3:180177011-180179722 Gypsy/MamGypsy2-I internal_only ex=900bp div=32.8%"
+        },
+        {
+          "id": "HERVL-int__3p14.3__chr3_55260344_55264254_p",
+          "ok": true,
+          "detail": "chr3:55260344-55264254 ERVL/HERVL-int provirus_1ltr ex=3860bp div=6.7%"
+        },
+        {
+          "id": "LTR57-int__Xq27.3__chrX_144680979_144682160_p",
+          "ok": true,
+          "detail": "chrX:144680979-144682160 ERVL/LTR57-int internal_only ex=199bp div=17.5%"
+        },
+        {
+          "id": "LTR53-int__15q21.1__chr15_46056638_46060891_p",
+          "ok": true,
+          "detail": "chr15:46056638-46060891 ERVL/LTR53-int internal_only ex=2707bp div=19.8%"
+        },
+        {
+          "id": "THE1D-int__4q28.3__chr4_136454318_136455164_p",
+          "ok": true,
+          "detail": "chr4:136454318-136455164 ERVL-MaLR/THE1D-int internal_only ex=855bp div=19.0%"
+        },
+        {
+          "id": "LTR37-int__10p14__chr10_7443092_7443274_m",
+          "ok": true,
+          "detail": "chr10:7443092-7443274 HML-6/LTR37-int internal_only ex=183bp div=16.9%"
+        },
+        {
+          "id": "LOR1a__20q12__chr20_43082687_43083180_p",
+          "ok": true,
+          "detail": "chr20:43082687-43083180 ERV1-other/LOR1a internal_only ex=494bp div=12.0%"
+        },
+        {
+          "id": "MER34B-int__Yp11.2__chrY_3265781_3266955_p",
+          "ok": true,
+          "detail": "chrY:3265781-3266955 ERV1-other/MER34B-int internal_only ex=1175bp div=20.2%"
+        },
+        {
+          "id": "HUERS-P3b-int__3q23__chr3_142279743_142285638_p",
+          "ok": true,
+          "detail": "chr3:142279743-142285638 HUERS/HUERS-P3b-int provirus_1ltr ex=4416bp div=10.9%"
+        },
+        {
+          "id": "DIRS-1c_Amnio__15q14__chr15_35696309_35696357_p",
+          "ok": true,
+          "detail": "chr15:35696309-35696357 DIRS/DIRS-1c_Amnio internal_only ex=49bp div=26.5%"
+        },
+        {
+          "id": "LTR49-int__3q28__chr3_191253376_191259196_m",
+          "ok": true,
+          "detail": "chr3:191253376-191259196 MER4/HERV-4/LTR49-int provirus_1ltr ex=4433bp div=14.7%"
+        },
+        {
+          "id": "DIRS-1a_Amnio__4q26__chr4_114721314_114721418_p",
+          "ok": true,
+          "detail": "chr4:114721314-114721418 DIRS/DIRS-1a_Amnio internal_only ex=105bp div=19.2%"
+        },
+        {
+          "id": "MER110-int__18p11.21__chr18_11582828_11591351_p",
+          "ok": true,
+          "detail": "chr18:11582828-11591351 HML-8/MER110-int internal_only ex=2451bp div=26.6%"
+        },
+        {
+          "id": "ERV3-16A3_I__4q34.3__chr4_179910019_179910469_m",
+          "ok": true,
+          "detail": "chr4:179910019-179910469 HERV-R/ERV3-16A3_I ltr_bearing_remnant ex=359bp div=32.4%"
+        },
+        {
+          "id": "MER89-int__2q37.1__chr2_230266080_230266140_m",
+          "ok": true,
+          "detail": "chr2:230266080-230266140 ERV1-other/MER89-int internal_only ex=61bp div=16.4%"
+        },
+        {
+          "id": "HERV16-int__Xq22.1__chrX_101498233_101502697_p",
+          "ok": true,
+          "detail": "chrX:101498233-101502697 ERVL/HERV16-int internal_only ex=3479bp div=22.2%"
+        },
+        {
+          "id": "ERVL16A-int__10q25.3__chr10_115249987_115253510_m",
+          "ok": true,
+          "detail": "chr10:115249987-115253510 ERVL/ERVL16A-int provirus_1ltr ex=3198bp div=26.4%"
+        },
+        {
+          "id": "HERVH-int__2q14.3__chr2_123659077_123661097_m",
+          "ok": true,
+          "detail": "chr2:123659077-123661097 HERV-H/HERVH-int provirus_1ltr ex=2024bp div=11.3%"
+        },
+        {
+          "id": "MER50-int__8q23.3__chr8_113698568_113699638_m",
+          "ok": true,
+          "detail": "chr8:113698568-113699638 ERV1-other/MER50-int ltr_bearing_remnant ex=974bp div=17.8%"
+        },
+        {
+          "id": "DIRS-1b_Amnio__10q26.3__chr10_132910118_132910203_p",
+          "ok": true,
+          "detail": "chr10:132910118-132910203 DIRS/DIRS-1b_Amnio internal_only ex=86bp div=30.1%"
+        },
+        {
+          "id": "DIRS-1c_Amnio__4p16.1__chr4_8576468_8576533_m",
+          "ok": true,
+          "detail": "chr4:8576468-8576533 DIRS/DIRS-1c_Amnio internal_only ex=66bp div=20.6%"
+        },
+        {
+          "id": "ERVL-B4-int__15q26.2__chr15_97854282_97856050_p",
+          "ok": true,
+          "detail": "chr15:97854282-97856050 ERVL/ERVL-B4-int provirus_1ltr ex=1769bp div=18.3%"
+        },
+        {
+          "id": "MER21-int__Yq11.222__chrY_17785426_17786746_p",
+          "ok": true,
+          "detail": "chrY:17785426-17786746 ERVL/MER21-int internal_only ex=1321bp div=29.4%"
+        }
+      ]
+    },
+    "solo_ltrs": {
+      "checked": 30,
+      "passed": 30,
+      "failed": 0,
+      "samples": [
+        {
+          "id": "LTR5__18q11.2__chr18_26927277_26928239_m",
+          "ok": true,
+          "detail": "chr18:26927277-26928239 LTR5 963bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5_Hs__9p11.1__chr9_42965007_42965981_p",
+          "ok": true,
+          "detail": "chr9:42965007-42965981 LTR5_Hs 975bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5B__2q13__chr2_110314426_110315396_m",
+          "ok": true,
+          "detail": "chr2:110314426-110315396 LTR5B 971bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5B__3q12.1__chr3_99419758_99420282_p",
+          "ok": true,
+          "detail": "chr3:99419758-99420282 LTR5B 525bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5_Hs__12p11.21__chr12_32099511_32100478_p",
+          "ok": true,
+          "detail": "chr12:32099511-32100478 LTR5_Hs 968bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5B__11q12.2__chr11_60759108_60760105_p",
+          "ok": true,
+          "detail": "chr11:60759108-60760105 LTR5B 998bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5__3p22.1__chr3_43258305_43259266_m",
+          "ok": true,
+          "detail": "chr3:43258305-43259266 LTR5 962bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5_Hs__19p12__chr19_20082342_20083303_p",
+          "ok": true,
+          "detail": "chr19:20082342-20083303 LTR5_Hs 962bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5A__14q11.2__chr14_19129412_19130441_p",
+          "ok": true,
+          "detail": "chr14:19129412-19130441 LTR5A 1030bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5A__22q11.1__chr22_15851785_15852795_p",
+          "ok": true,
+          "detail": "chr22:15851785-15852795 LTR5A 1011bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5A__11q12.1__chr11_56502580_56503298_m",
+          "ok": true,
+          "detail": "chr11:56502580-56503298 LTR5A 719bp pcls=rare_sv"
+        },
+        {
+          "id": "LTR5_Hs__13q12.11__chr13_19600218_19601185_p",
+          "ok": true,
+          "detail": "chr13:19600218-19601185 LTR5_Hs 968bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5_Hs__11q12.3__chr11_62194660_62195628_p",
+          "ok": true,
+          "detail": "chr11:62194660-62195628 LTR5_Hs 969bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5A__8p23.1__chr8_7240654_7241669_m",
+          "ok": true,
+          "detail": "chr8:7240654-7241669 LTR5A 1016bp pcls=fixed_ref"
+        },
+        {
+          "id": "LTR5_Hs__2q37.1__chr2_231576784_231577743_p",
+          "ok": true,
+          "detail": "chr2:231576784-231577743 LTR5_Hs 960bp pcls=fixed_ref"
+        },
+        {
+          "id": "MLT1A0__Yp11.2__chrY_4583647_4584374_m",
+          "ok": true,
+          "detail": "chrY:4583647-4584374 ERVL-MaLR/MLT1A0 724bp"
+        },
+        {
+          "id": "THE1D__21q21.3__chr21_29223879_29224257_p",
+          "ok": true,
+          "detail": "chr21:29223879-29224257 ERVL-MaLR/THE1D 379bp"
+        },
+        {
+          "id": "MLT1K__18p11.23__chr18_7278006_7278344_m",
+          "ok": true,
+          "detail": "chr18:7278006-7278344 ERVL-MaLR/MLT1K 339bp"
+        },
+        {
+          "id": "MLT1L__5q23.2__chr5_123518488_123518836_m",
+          "ok": true,
+          "detail": "chr5:123518488-123518836 ERVL-MaLR/MLT1L 349bp"
+        },
+        {
+          "id": "LTR26__Yq11.221__chrY_14140711_14141226_p",
+          "ok": true,
+          "detail": "chrY:14140711-14141226 HERV-E/LTR26 516bp"
+        },
+        {
+          "id": "MLT1K__15q26.3__chr15_98424003_98424361_m",
+          "ok": true,
+          "detail": "chr15:98424003-98424361 ERVL-MaLR/MLT1K 293bp"
+        },
+        {
+          "id": "LTR78__12p11.1__chr12_33967326_33967795_p",
+          "ok": true,
+          "detail": "chr12:33967326-33967795 ERV1-other/LTR78 470bp"
+        },
+        {
+          "id": "MamGypLTR1b__9q22.1__chr9_88673594_88673854_p",
+          "ok": true,
+          "detail": "chr9:88673594-88673854 Gypsy/MamGypLTR1b 261bp"
+        },
+        {
+          "id": "MLT1K__15q23__chr15_69541937_69542334_p",
+          "ok": true,
+          "detail": "chr15:69541937-69542334 ERVL-MaLR/MLT1K 398bp"
+        },
+        {
+          "id": "MLT1D__18p11.21__chr18_11910682_11911188_p",
+          "ok": true,
+          "detail": "chr18:11910682-11911188 ERVL-MaLR/MLT1D 507bp"
+        },
+        {
+          "id": "MER67B__18q21.1__chr18_47177350_47179855_p",
+          "ok": true,
+          "detail": "chr18:47177350-47179855 ERV1-other/MER67B 417bp"
+        },
+        {
+          "id": "MLT1I__15q12__chr15_25657708_25658027_m",
+          "ok": true,
+          "detail": "chr15:25657708-25658027 ERVL-MaLR/MLT1I 320bp"
+        },
+        {
+          "id": "MER67C__9p21.1__chr9_32191759_32192294_p",
+          "ok": true,
+          "detail": "chr9:32191759-32192294 ERV1-other/MER67C 514bp"
+        },
+        {
+          "id": "MLT1E2__21q21.1__chr21_17350239_17350815_m",
+          "ok": true,
+          "detail": "chr21:17350239-17350815 ERVL-MaLR/MLT1E2 577bp"
+        },
+        {
+          "id": "MLT1H__3p11.1__chr3_88984451_88984892_p",
+          "ok": true,
+          "detail": "chr3:88984451-88984892 ERVL-MaLR/MLT1H 442bp"
+        }
+      ]
+    },
+    "nonref_loci": {
+      "checked": 30,
+      "passed": 30,
+      "failed": 0,
+      "samples": [
+        {
+          "id": "NR_HML2_chr19_22274433",
+          "ok": true,
+          "detail": "HML-2 chr19:22274433 sub=HML-2 np=3/754 srcs=['asm_noncat_v2', 'track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr9_41380179",
+          "ok": true,
+          "detail": "HML-2 chr9:41380179 sub=HML-2 np=26/754 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr5_196721",
+          "ok": true,
+          "detail": "HML-2 chr5:196721 sub=HML-2 np=1/754 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr12_58327457",
+          "ok": true,
+          "detail": "HML-2 chr12:58327457 sub=HML-2 np=0/351 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr19_57485560",
+          "ok": true,
+          "detail": "HML-2 chr19:57485560 sub=HML-2 np=11/753 srcs=['asm_noncat_v2', 'hml2_scan_754', 'track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr10_132630708",
+          "ok": true,
+          "detail": "HML-2 chr10:132630708 sub=HML-2 np=7/754 srcs=['hml2_scan_754', 'r3_netnew', 'track1a_754']"
+        },
+        {
+          "id": "NR_HML2_chr22_11330060",
+          "ok": true,
+          "detail": "HML-2 chr22:11330060 sub=HML-2 np=4/754 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr19_20070894",
+          "ok": true,
+          "detail": "HML-2 chr19:20070894 sub=HML-2 np=0/754 srcs=['track1a_754']"
+        },
+        {
+          "id": "NR_HML2_chr19_22231576",
+          "ok": true,
+          "detail": "HML-2 chr19:22231576 sub=HML-2 np=198/462 srcs=['washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HML2_chr10_84468753",
+          "ok": true,
+          "detail": "HML-2 chr10:84468753 sub=HML-2 np=1/464 srcs=['asm_noncat_v2']"
+        },
+        {
+          "id": "NR_HERV_chrX_135734723",
+          "ok": true,
+          "detail": "HERV_LTR chrX:135734723 sub=LTR13 np=6/561 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HERV_chr3_128695825",
+          "ok": true,
+          "detail": "HERV_LTR chr3:128695825 sub=HERV np=30/753 srcs=['track1a_754']"
+        },
+        {
+          "id": "NR_HERV_chr15_44854527",
+          "ok": true,
+          "detail": "HERV_LTR chr15:44854527 sub=LTR12C np=4/754 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HERV_chr7_6882080",
+          "ok": true,
+          "detail": "HERV_LTR chr7:6882080 sub=HERV np=9/754 srcs=['track1a_754']"
+        },
+        {
+          "id": "NR_HERV_chr2_158852922",
+          "ok": true,
+          "detail": "HERV_LTR chr2:158852922 sub=HERV np=0/754 srcs=['track1a_754']"
+        },
+        {
+          "id": "NR_HERV_chrX_155198917",
+          "ok": true,
+          "detail": "HERV_LTR chrX:155198917 sub=MER11A np=0/558 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HERV_chr10_4981094",
+          "ok": true,
+          "detail": "HERV_LTR chr10:4981094 sub=MER9a2 np=0/753 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HERV_chr7_6865586",
+          "ok": true,
+          "detail": "HERV_LTR chr7:6865586 sub=HERV np=1/754 srcs=['track1a_754']"
+        },
+        {
+          "id": "NR_HERV_chr8_48962575",
+          "ok": true,
+          "detail": "HERV_LTR chr8:48962575 sub=HERVK9-int np=13/754 srcs=['track1a_754', 'washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HERV_chr3_44699792",
+          "ok": true,
+          "detail": "HERV_LTR chr3:44699792 sub=MER67C np=8/462 srcs=['washu_hprcv2_mei']"
+        },
+        {
+          "id": "NR_HERV_chr3_171281618",
+          "ok": true,
+          "detail": "LINE-1 chr3:171281618 sub=L1_5prime_truncated_ORF2 np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr2_125470407",
+          "ok": true,
+          "detail": "LINE-1 chr2:125470407 sub=L1_5prime_truncated_ORF2 np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr15_53663909",
+          "ok": true,
+          "detail": "LINE-1 chr15:53663909 sub=L1_5prime_truncated_ORF2 np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr18_69865438",
+          "ok": true,
+          "detail": "LINE-1 chr18:69865438 sub=L1_5prime_truncated_ORF2 np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr9_86089074",
+          "ok": true,
+          "detail": "LINE-1 chr9:86089074 sub=L1HS_ORF1_ORF2_candidate np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chrX_76703968",
+          "ok": true,
+          "detail": "LINE-1 chrX:76703968 sub=L1HS_ORF1_ORF2_candidate np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr20_26634557",
+          "ok": true,
+          "detail": "LINE-1 chr20:26634557 sub=L1HS_ORF1_ORF2_candidate np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr12_32859808",
+          "ok": true,
+          "detail": "LINE-1 chr12:32859808 sub=L1HS_ORF1_ORF2_candidate np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr17_21990389",
+          "ok": true,
+          "detail": "LINE-1 chr17:21990389 sub=L1_5prime_truncated_ORF2 np=1/292 srcs=['r3_netnew']"
+        },
+        {
+          "id": "NR_HERV_chr10_35635618",
+          "ok": true,
+          "detail": "LINE-1 chr10:35635618 sub=L1_5prime_truncated_ORF2 np=1/292 srcs=['r3_netnew']"
+        }
+      ]
+    },
+    "all_tes": {
+      "checked": 30,
+      "passed": 30,
+      "failed": 0,
+      "samples": [
+        {
+          "id": "chr22:30882881-30882923:2465743",
+          "ok": true,
+          "detail": "LINE/RTE-X/L4_A_Mam div=11.6% sw=249"
+        },
+        {
+          "id": "chr22:36369769-36369995:2477143",
+          "ok": true,
+          "detail": "SINE/MIR/MIRc div=33.5% sw=242"
+        },
+        {
+          "id": "chr22:33385151-33385254:2471199",
+          "ok": true,
+          "detail": "LINE/L1/L1ME4b div=29.9% sw=256"
+        },
+        {
+          "id": "chr22:21781578-21781755:2448053",
+          "ok": true,
+          "detail": "SINE/Alu/AluSg div=10.7% sw=1384"
+        },
+        {
+          "id": "chr22:42541210-42541509:2490624",
+          "ok": true,
+          "detail": "LINE/L1/HAL1M8 div=21.6% sw=2139"
+        },
+        {
+          "id": "chr22:37594977-37595284:2479914",
+          "ok": true,
+          "detail": "SINE/Alu/AluSq div=11.0% sw=2272"
+        },
+        {
+          "id": "chr22:49171862-49172195:2501466",
+          "ok": true,
+          "detail": "LTR/ERVL-MaLR/THE1B div=10.3% sw=2216"
+        },
+        {
+          "id": "chr22:27486426-27486602:2458978",
+          "ok": true,
+          "detail": "LINE/L1/L1MD2 div=24.7% sw=406"
+        },
+        {
+          "id": "chr22:49951999-49952032:2502389",
+          "ok": true,
+          "detail": "Simple_repeat/(CCCA)n div=10.7% sw=12"
+        },
+        {
+          "id": "chr22:31587042-31587297:2467367",
+          "ok": true,
+          "detail": "DNA/TcMar-Tigger/MER2 div=15.8% sw=1827"
+        },
+        {
+          "id": "chr17:38103432-38103740:1615168",
+          "ok": true,
+          "detail": "SINE/Alu/AluY div=6.2% sw=2623"
+        },
+        {
+          "id": "chr17:32077361-32077666:1603954",
+          "ok": true,
+          "detail": "SINE/Alu/AluSz div=12.8% sw=2212"
+        },
+        {
+          "id": "chr18:31372079-31372319:1736414",
+          "ok": true,
+          "detail": "LTR/ERVL-MaLR/MLT1A0 div=18.8% sw=866"
+        },
+        {
+          "id": "chr18:50673870-50674010:1764696",
+          "ok": true,
+          "detail": "LINE/L1/L1MEf div=23.9% sw=621"
+        },
+        {
+          "id": "chr12:97341892-97341950:925159",
+          "ok": true,
+          "detail": "SINE/MIR/MIRc div=18.6% sw=332"
+        },
+        {
+          "id": "chr12:80503714-80504933:899720",
+          "ok": true,
+          "detail": "LINE/L1/L1MEd div=27.1% sw=1681"
+        },
+        {
+          "id": "chr2:114672109-114672185:2089554",
+          "ok": true,
+          "detail": "DNA/hAT-Charlie/MER5B div=28.3% sw=194"
+        },
+        {
+          "id": "chr2:36666901-36667389:1976472",
+          "ok": true,
+          "detail": "LINE/L1/L1MA9 div=14.8% sw=4610"
+        },
+        {
+          "id": "chr8:114407703-114408111:3974489",
+          "ok": true,
+          "detail": "LINE/L2/L2 div=37.0% sw=293"
+        },
+        {
+          "id": "chr8:75539218-75539367:3918397",
+          "ok": true,
+          "detail": "LINE/L2/L2c div=31.7% sw=186"
+        },
+        {
+          "id": "chr6:64827640-64827690:3427065",
+          "ok": true,
+          "detail": "Low_complexity/A-rich div=28.0% sw=11"
+        },
+        {
+          "id": "chr6:73202567-73202870:3437535",
+          "ok": true,
+          "detail": "SINE/Alu/AluYe6 div=4.0% sw=2864"
+        },
+        {
+          "id": "chr10:57816812-57818206:455948",
+          "ok": true,
+          "detail": "LTR/ERVL/HERVL18-int div=13.8% sw=6678"
+        },
+        {
+          "id": "chr10:25851419-25851869:413374",
+          "ok": true,
+          "detail": "LTR/ERV1/MER4A1 div=11.2% sw=2593"
+        },
+        {
+          "id": "chr13:21474223-21474519:1001272",
+          "ok": true,
+          "detail": "SINE/Alu/AluSz div=12.8% sw=2297"
+        },
+        {
+          "id": "chr13:50211592-50211890:1045122",
+          "ok": true,
+          "detail": "SINE/Alu/AluSc div=7.7% sw=2467"
+        },
+        {
+          "id": "chr15:28500987-28501081:1279958",
+          "ok": true,
+          "detail": "LINE/L1/L1MC4 div=19.9% sw=589"
+        },
+        {
+          "id": "chr15:23795490-23795649:1273796",
+          "ok": true,
+          "detail": "LTR/ERVL-MaLR/MLT1G div=26.2% sw=634"
+        },
+        {
+          "id": "chr1:192949361-192949648:285870",
+          "ok": true,
+          "detail": "SINE/Alu/AluJb div=19.1% sw=1353"
+        },
+        {
+          "id": "chr1:55576333-55576485:108292",
+          "ok": true,
+          "detail": "LINE/L2/L2b div=29.4% sw=230"
+        }
+      ]
+    }
+  },
+  "raw_kcon_crosscheck_5": {
+    "HML-2_1q32.2": {
+      "combined_tsv_rows": 754,
+      "raw_gag_intact_rows": 0,
+      "summary_sc_gag": 0,
+      "summary_elig": 754
+    },
+    "HML-2_19p13.3": {
+      "combined_tsv_rows": 754,
+      "raw_gag_intact_rows": 0,
+      "summary_sc_gag": 0,
+      "summary_elig": 754
+    },
+    "HML-2_8p23.1c": {
+      "combined_tsv_rows": 754,
+      "raw_gag_intact_rows": 0,
+      "summary_sc_gag": 0,
+      "summary_elig": 754
+    },
+    "HML-2_9q34.11": {
+      "combined_tsv_rows": 754,
+      "raw_gag_intact_rows": 0,
+      "summary_sc_gag": 0,
+      "summary_elig": 754
+    },
+    "HML-2_1q21.3": {
+      "combined_tsv_rows": 754,
+      "raw_gag_intact_rows": 0,
+      "summary_sc_gag": 0,
+      "summary_elig": 754
+    }
+  },
+  "chr22_te_5_for_raw_rm_check": [
+    {
+      "chrom": "chr22",
+      "s": 30882881,
+      "e": 30882923,
+      "st": "+",
+      "cls": "LINE/RTE-X",
+      "rep": "L4_A_Mam",
+      "sw": 249,
+      "rm_id": 2465743
+    },
+    {
+      "chrom": "chr22",
+      "s": 36369769,
+      "e": 36369995,
+      "st": "+",
+      "cls": "SINE/MIR",
+      "rep": "MIRc",
+      "sw": 242,
+      "rm_id": 2477143
+    },
+    {
+      "chrom": "chr22",
+      "s": 33385151,
+      "e": 33385254,
+      "st": "+",
+      "cls": "LINE/L1",
+      "rep": "L1ME4b",
+      "sw": 256,
+      "rm_id": 2471199
+    },
+    {
+      "chrom": "chr22",
+      "s": 21781578,
+      "e": 21781755,
+      "st": "+",
+      "cls": "SINE/Alu",
+      "rep": "AluSg",
+      "sw": 1384,
+      "rm_id": 2448053
+    },
+    {
+      "chrom": "chr22",
+      "s": 42541210,
+      "e": 42541509,
+      "st": "C",
+      "cls": "LINE/L1",
+      "rep": "HAL1M8",
+      "sw": 2139,
+      "rm_id": 2490624
+    }
+  ],
+  "chr22_raw_rm_verified": "5/5 exact match against hg38.p14.rm424_dfam40.fa.out.gz (coords, strand, class, repeat, sw, rm_id)"
+}

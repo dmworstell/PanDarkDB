@@ -14,12 +14,13 @@ Reference annotation, insertion presence, proviral structure, and intact coding 
 
 | Series | Donors / Assemblies | Haplotypes | Scope & Overlap |
 | --- | --- | --- | --- |
-| **Broader TE & domain survey** | **377 donors** (`368` superpopulation-assigned: AFR `127`, EAS `76`, SAS `61`, EUR `54`, AMR `50`; **`9` unassigned**) | Up to `754` autosomal (`560` chrX, `189` chrY) | HPRC Release 2-3 phased assemblies. Strict-ATG (`met_to_stop`) ORFs `>= 100 aa` matching a Pfam-A domain via HMMER (`n_int` = haplotypes with a passing Pfam-verified ORF, not necessarily full canonical length; `n_res` = haplotypes where `eff_ref = max(ref_core_aa, ref_pad_aa) == 0` or `orf_aa_len >= 1.15 * eff_ref` and `orf_aa_len - eff_ref >= 30 aa`). |
-| **Artifact-filtered HML-2 structural series** | **292 donors** (HPRC artifact-filtered panel; donor-level overlap with the 377-donor panel is not asserted here without a published per-donor intersection) | `584` autosomal | Artifact-filtered HML-2 structural state (`pre`, `sltr`, `prv`, `delp`, `rem`, `unk`, copy number) and canonical full-length translation routes across proviral alleles. Covers `103` structural summaries: **`99` localized structural summaries** (`21` with both proviral and solo-LTR calls) plus **`4` unlocalized record buckets** excluded from the 99-record denominator (`8p23.1`, `Yq11.23`, `acro_type1`, `acro_type2`). |
+| **Broader TE & domain survey** | **377 donors** (`368` superpopulation-assigned: AFR `127`, EAS `76`, SAS `61`, EUR `54`, AMR `50`; **`9` unassigned**) | Up to `754` autosomal (`561` chrX, `190` chrY; sex-gated) | HPRC Release 2-3 phased assemblies (`690` R3 + `64` R2; HG002 normalized). Non-HML-2 strict-ATG (`met_to_stop`) ORFs `>= 100 aa` matching a Pfam-A domain via HMMER, tiered into `INTACT_FULL`, `PARTIAL_ORF`, and `DOMAIN_FRAGMENT`. All `261` legacy automated HML-2 Pfam rows and `13` pure cross-sex artifact rows were removed to `rebuild_20261217_audit_removed_orfs.json.gz`. |
+| **HML-2 754-hap KCON authority** | **377 donors** (`232` overlap the 293-donor manuscript frame) | Up to `754` autosomal (`561` chrX, `190` chrY) | Sole authoritative HML-2 caller (`orf_analysis_rec8467.py`, corrected Rec exon-2 `8410..8467`, paired with DNA-verified structure classification against `type2_KCON.fa`: full-length `prv >= 6 kb` internal, `delp` / `rem` split for `2–6 kb`). Covers `117` loci (`97` CHM13 canonical + `5` GRCh38-native canonical + `15` non-ref HML-2 candidates). |
+| **Artifact-filtered HML-2 structural series** | **292 donors** (`293`-donor frame = `232` overlapping HPRC-377 + `61` HGSVC3-only) | `584` autosomal | Artifact-filtered HML-2 structural state (`pre`, `sltr`, `prv`, `delp`, `rem`, `unk`, copy number) and canonical full-length translation routes across proviral alleles, retained for exact manuscript parity. Covers `103` structural summaries: **`99` localized structural summaries** (`21` with both proviral and solo-LTR calls) plus **`4` unlocalized record buckets** excluded from the 99-record denominator (`8p23.1`, `Yq11.23`, `acro_type1`, `acro_type2`). |
 | **HPRC Release 2 graph & ncORF series** | **231 diploid assemblies** | `462` (`463` incl. CHM13; up to `346` chrX, `116` chrY) | HPRC Release 2 minigraph-cactus wave VCF full-span structural variation and GENCODE Phase-I Ribo-seq ORF genotyping. |
 
 Paired examples in the 292-donor structural series:
-- **HML-2 1q22 (`K102`, `ERVK-7`):** `581` provirus and `3` solo-LTR of `584` autosomal haplotypes; canonical `gag` ORF on `223` of `581` proviral alleles. In the separate 377-donor domain survey (single-frame 754-haplotype denominators including split `hg002v1` mat/pat): `751` of `754` scored haplotypes carry a passing Pfam-verified `gag` ATG-ORF (`ref_core_max_aa = 434 aa`), and `295` of `751` meet the restoration length rule (`>= 500 aa`).
+- **HML-2 1q22 (`K102`, `ERVK-7`):** `581` provirus and `3` solo-LTR of `584` autosomal haplotypes; canonical `gag` ORF on `223` of `581` proviral alleles (`38.4%`) in the 292-donor series, and `286` of `751` (`38.1%`) under the authoritative 754-haplotype KCON `Rec 8467` caller (`751` provirus + `3` solo-LTR).
 - **HML-2 8q11.23 (`HML-2_8q11.23_new`):** `1` provirus and `583` solo-LTR of `584` autosomal haplotypes.
 
 ### Fiber-seq Single-Molecule Chromatin (HPRC Release 2 FIRE)
@@ -28,11 +29,15 @@ Called across `39` primary HPRC LCL donors (`78` haplotypes; `fire_coverage >= 4
 
 ## Catalog Counts & Deduplication (Build 2026-12-17)
 
-The default browser view displays **65,669 catalog records** (matching `docs/data/manifest.json` and `docs/data/summary.json`, with six tables mirrored in `api/pandarkdb.sqlite`). While identifiers overlapping across files are counted once, a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval; this total is therefore neither a count of distinct genomic loci nor the row count of a single SQLite table:
+The default browser view displays **65,668 catalog records** (matching `docs/data/manifest.json` and `docs/data/summary.json`, with eight tables mirrored in `api/pandarkdb.sqlite`). While identifiers overlapping across files are counted once, a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval; this total is therefore neither a count of distinct genomic loci nor the row count of a single SQLite table:
 
-- **`hml2_322.json`:** **316** HML-2 records (`103` with structural summaries: `99` localized structural summaries, `4` unlocalized buckets; `38` multi-copy; includes `28` folded solo-LTRs; legacy filename retained for existing links).
-- **`te_loci.json.gz`:** **9,359** TE structural loci pre-deduplication (`2,379` `retro.hg38.v1` + `284` UCSC GRCh38 `rmsk` validated; includes `185` folded solo-LTRs). **186** identifiers also appear in `hml2_322.json` and are counted once in the browser (`9,173` unique additions).
-- **`te_orfs_16013.json.gz`:** **15,052** optional per-ORF Pfam-verified TE records (separate opt-in layer, not included in the `65,669` default catalog record count; legacy filename retained).
+- **`hml2_322.json`:** **315** HML-2 records (`103` with 292-donor structural summaries: `99` localized, `4` unlocalized buckets; `38` multi-copy; `28` folded solo-LTRs; `100` canonical loci annotated with `r754` KCON `Rec 8467` summaries; ghost CHM13-coord `HML-2_8q24.3c` removed; legacy filename retained for existing links).
+- **`hml2_rebuild_754hap.json.gz`:** **117** loci scored across `754` HPRC Rel. 2-3 haplotypes by `orf_analysis_rec8467.py` + DNA-verified structure classification (including `45` `unk > 0` audit and `232`-donor overlap parity).
+- **`rm424_all_hml2_1259.json.gz`:** **1,259** GRCh38 primary HML-2 loci (`LTR5_Hs`/`LTR5A`/`LTR5B`/`HERVK-int`) from RepeatMasker `4.2.4` / patched `CONS-Dfam_4.0`, genotyped against HPRC v2.0 MC wave VCF, WashU MEI, and `hml2_scan` (`754` haps).
+- **`nonref_herv_473.json.gz`:** **473** deduplicated non-reference retroelement clusters (`59` HML-2, `45` other HERV/LTR, `369` net-new Rel. 3 LINE-1; labeled by `cls`).
+- **`docs/data/shards/`:** Genome-wide RepeatMasker `4.2.4` / patched `CONS-Dfam_4.0` chromosome shards (`558,279` stitched HERV/LTRs [`523,082` primary] and `5,777,551` total TE rows; `52` `.json.gz` files + `te_vocab.json`, `99 MB` total, largest file `6.5 MB`).
+- **`te_loci.json.gz`:** **9,358** TE structural loci pre-deduplication (`2,379` `retro.hg38.v1` + `284` UCSC GRCh38 `rmsk` validated; `185` folded solo-LTRs; ghost `HML-2_8q24.3c` removed). **185** identifiers also appear in `hml2_322.json` and are counted once in the browser (`9,173` unique additions).
+- **`te_orfs_16013.json.gz`:** **14,778** optional non-HML-2 per-ORF Pfam-verified TE records (`3,573` `INTACT_FULL`, `3,022` `PARTIAL_ORF`, `8,183` `DOMAIN_FRAGMENT`; `0` withheld denominators; `0` HML-2 rows; separate opt-in layer, not included in the `65,668` default catalog record count; legacy filename retained).
 - **`poly_traits.json.gz`:** **2,432** polymorphic retroelement traits with 1KGP 30x LD tagging.
 - **`line1_catalog.json.gz`:** **4,913** coding LINE-1 loci (`1,341` dual-intact retrotransposition-competent).
 - **`mei_alu_sva.json.gz`:** **14,790** HGSVC3 polymorphic mobile-element insertions/deletions.
@@ -57,7 +62,7 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"
 curl "http://127.0.0.1:8010/api/te_orfs?poly=1&limit=20"
 ```
 
-`/api/health` queries live `COUNT(*)` from every table in `api/pandarkdb.sqlite` and checks parity against `docs/data/manifest.json` (`ncorfs=7,391`, `te_loci=9,359`, `te_orfs=15,052`, `poly_traits=2,432`, `noncoding_genes=1,992`, `epigenome=76`).
+`/api/health` queries live `COUNT(*)` from every table in `api/pandarkdb.sqlite` and checks parity against `docs/data/manifest.json` (`ncorfs=7,391`, `te_loci=9,358`, `te_orfs=14,778`, `poly_traits=2,432`, `noncoding_genes=1,992`, `epigenome=76`, `hml2_all_grch38=1,259`, `nonref_herv=473`). Additional read-only endpoints expose `/api/hml2_all`, `/api/nonref_herv`, `/api/shards/herv?chrom=chr22`, and `/api/shards/te?chrom=chr22`.
 
 ## Reproducible Release Build & Tests
 

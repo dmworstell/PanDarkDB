@@ -1,7 +1,7 @@
 {
   "build_date": "2026-12-17",
-  "release_id": "2026-12-17-43ab6030",
-  "release_short_id": "43ab6030",
+  "release_id": "2026-12-17-96b17a13",
+  "release_short_id": "96b17a13",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -17,9 +17,24 @@
         "SAS": 61
       },
       "max_autosomal_haplotypes": 754,
-      "max_chrX_haplotypes": 560,
-      "max_chrY_haplotypes": 189,
-      "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey)"
+      "max_chrX_haplotypes": 561,
+      "max_chrY_haplotypes": 190,
+      "sex_counts_754hap": {
+        "X": 556,
+        "Y": 185,
+        "AMBIG_NONE": 8,
+        "XY_BOTH": 5
+      },
+      "source": "HPRC Release 2-3 phased assemblies (Pan-HERV & retroelement pangenome survey; 690 R3 + 64 R2; HG002 normalized; strictly sex-gated)"
+    },
+    "hml2_rebuild_754": {
+      "donors": 377,
+      "max_autosomal_haplotypes": 754,
+      "max_chrX_haplotypes": 561,
+      "max_chrY_haplotypes": 190,
+      "loci_scored": 117,
+      "ms293_overlap_donors": 232,
+      "source": "Authoritative 754-haplotype HML-2 KCON caller (orf_analysis_rec8467.py, Rec exon-2 8410..8467) + DNA-verified structure classification (97 CHM13 canonical + 5 GRCh38-native canonical + 15 non-ref HML-2 candidates)"
     },
     "hml2_structural_292": {
       "donors": 292,
@@ -34,7 +49,7 @@
         "HML-2_acro_type1",
         "HML-2_acro_type2"
       ],
-      "source": "Artifact-filtered HPRC HML-2 structural & canonical translation-route series (exact donor-ID overlap with the 377-donor and 231-donor series is not asserted here without a published per-donor intersection)"
+      "source": "Artifact-filtered HML-2 structural & canonical translation-route series (293-donor human_sample_frame.tsv comprises 232 donors overlapping HPRC-377 plus 61 HGSVC3-only donors; retained alongside hml2_rebuild_754 for exact manuscript parity)"
     },
     "hprc_r2_graph_231": {
       "diploid_assemblies": 231,
@@ -46,21 +61,36 @@
     }
   },
   "counts": {
-    "browser_catalog_records": 65669,
-    "hml2_records": 316,
+    "browser_catalog_records": 65668,
+    "hml2_records": 315,
     "hml2_with_structural_summary": 103,
     "hml2_localized_structural_summaries": 99,
     "hml2_physical_dual_prv_sltr": 21,
     "hml2_unlocalized_buckets": 4,
     "hml2_multicopy_loci": 38,
-    "te_loci": 9359,
-    "te_loci_overlapping_hml2_deduped": 186,
+    "te_loci": 9358,
+    "te_loci_overlapping_hml2_deduped": 185,
     "te_loci_unique_in_browser": 9173,
-    "pfam_te_orfs_optional": 15052,
+    "pfam_te_orfs_optional": 14778,
     "pfam_te_orfs_withheld_denom": 0,
     "pfam_te_orfs_denom_sources": {
-      "singleframe_754_combine": 15052
+      "singleframe_754_sexgated": 14778
     },
+    "te_orfs_by_tier": {
+      "DOMAIN_FRAGMENT": 8183,
+      "INTACT_FULL": 3573,
+      "PARTIAL_ORF": 3022
+    },
+    "rm424_all_hml2_primary": 1259,
+    "nonref_herv_clusters": 473,
+    "nonref_herv_by_class": {
+      "HERV_LTR": 45,
+      "HML-2": 59,
+      "LINE-1": 369
+    },
+    "rm424_stitched_herv_primary": 523082,
+    "rm424_stitched_herv_total": 558279,
+    "rm424_total_te_rows": 5777551,
     "rescued_te_orfs": 6165,
     "poly_traits": 2432,
     "line1_coding": 4913,
@@ -95,14 +125,16 @@
   },
   "sqlite_table_counts": {
     "ncorfs": 7391,
-    "te_loci": 9359,
-    "te_orfs": 15052,
+    "te_loci": 9358,
+    "te_orfs": 14778,
     "poly_traits": 2432,
     "noncoding_genes": 1992,
-    "epigenome": 76
+    "epigenome": 76,
+    "hml2_all_grch38": 1259,
+    "nonref_herv": 473
   },
   "te_classes": {
-    "HERV_Retroviridae": 3900,
+    "HERV_Retroviridae": 3899,
     "LTR_Retrotransposon_Metaviridae": 42,
     "NonLTR_Retrotransposon_LINE1": 5030,
     "Other_LTR_Retroelement": 11,
@@ -110,7 +142,7 @@
   },
   "top_families": {
     "LINE-1": 5029,
-    "HERV-K": 755,
+    "HERV-K": 754,
     "HERV-H": 680,
     "MaLR": 429,
     "HERV-L": 411,

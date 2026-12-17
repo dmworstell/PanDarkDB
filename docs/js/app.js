@@ -274,7 +274,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-17';
-const PAN_RELEASE_ID = '2026-12-17-43ab6030';
+const PAN_RELEASE_ID = '2026-12-17-96b17a13';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 let activeLookupMode = false;
 let lastFocusedEl = null;
@@ -1469,7 +1469,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
     let how = '';
     const locBp = (x.s > 0 && x.e > x.s) ? (x.e - x.s) : 0;
     const isShortHervFrag = isHerv && x.rs === 'provirus' && locBp > 50 && locBp < 5000 && !x.ltr;
-    const maxExpHaps = x.c === 'chrX' ? 560 : (x.c === 'chrY' ? 189 : 754);
+    const maxExpHaps = x.c === 'chrX' ? 561 : (x.c === 'chrY' ? 190 : 754);
     const lowCallNote = (x.nh > 0 && x.nh < Math.round(0.75 * maxExpHaps))
       ? (x.sd ? ` · ${x.nh}/${maxExpHaps} callable (${x.sd[0]}% segdup)` : ` · ${x.nh}/${maxExpHaps} callable`)
       : '';
@@ -2010,27 +2010,27 @@ async function init() {
 
   try {
     const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv] = await Promise.all([
-      fetchJsonMaybeGz('data/cytobands_hg38.json?r=43ab6030'),
-      fetchJsonMaybeGz('data/ncorfs.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/epigenome_76.json?r=43ab6030'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=43ab6030'),
-      fetchJsonMaybeGz('data/hml2_322.json?r=43ab6030'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/donors_377.json?r=43ab6030'),
-      fetchJsonMaybeGz('data/fasta_catalog.json?r=43ab6030'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=43ab6030'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=43ab6030').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=43ab6030').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=43ab6030').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=43ab6030').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/cytobands_hg38.json?r=96b17a13'),
+      fetchJsonMaybeGz('data/ncorfs.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/epigenome_76.json?r=96b17a13'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=96b17a13'),
+      fetchJsonMaybeGz('data/hml2_322.json?r=96b17a13'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/donors_377.json?r=96b17a13'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?r=96b17a13'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=96b17a13'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=96b17a13').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=96b17a13').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=96b17a13').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=96b17a13').catch(() => ({ _meta: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -4864,7 +4864,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
     const k = o.ft;
     if (!byFt[k] || (o.freq || 0) > (byFt[k].freq || 0)) byFt[k] = o;
   });
-  const defaultNh = r.chrom === 'chrX' ? 560 : (r.chrom === 'chrY' ? 189 : 754);
+  const defaultNh = r.chrom === 'chrX' ? 561 : (r.chrom === 'chrY' ? 190 : 754);
   const locusNh = getOrfVerifiedNh(linkedOrfs && linkedOrfs[0]) || (r.raw?.nh > 0 ? r.raw.nh : defaultNh);
   const nhOf = o => o ? getOrfVerifiedNh(o) : null;
   const pctOf = o => {
@@ -8604,7 +8604,7 @@ function openRecordSheet(r, pushUrl = true) {
       ${r.uniprot ? `<dt>UniProtKB</dt><dd>${uniprotLinksHtml(r.uniprot)}</dd>` : ''}
       ${r.kind === 'hml2' && Array.isArray(x.leg) && x.leg.length ? `<dt>Merged IDs</dt><dd class="mono">${esc(x.leg.join(', '))}</dd>` : ''}
       ${(() => {
-        const maxExp = x.c === 'chrX' ? 560 : (x.c === 'chrY' ? 189 : 754);
+        const maxExp = x.c === 'chrX' ? 561 : (x.c === 'chrY' ? 190 : 754);
         const isLowCall = x.nh > 0 && x.nh < Math.round(0.75 * maxExp);
         const sd = Array.isArray(x.sd) ? x.sd : null;
         let callSub = '';
@@ -8613,7 +8613,7 @@ function openRecordSheet(r, pushUrl = true) {
         if (isLowCall && sd) {
           callSub = `<span class="sub" style="color:#92400e;"><strong>Why ${x.nh} of ${maxExp} callable?</strong> Overlaps a ${sd[0]}% identical GRCh38 segmental duplication (${esc(sd[1])}, ${sd[2]} paralog${sd[2] > 1 ? 's' : ''}); unique flanking anchors cannot place unambiguously in multi-copy haplotypes.${sdDepthNote}</span>`;
         } else if (isLowCall) {
-          callSub = `<span class="sub" style="color:#92400e;"><strong>Why ${x.nh} of ${maxExp} callable?</strong> Reduced unique flanking-anchor placement in a repeat-rich or structurally complex assembly region (${x.c === 'chrX' ? 'chrX max 560' : (x.c === 'chrY' ? 'chrY max 189' : 'autosome max 754')} HPRC haplotypes).</span>`;
+          callSub = `<span class="sub" style="color:#92400e;"><strong>Why ${x.nh} of ${maxExp} callable?</strong> Reduced unique flanking-anchor placement in a repeat-rich or structurally complex assembly region (${x.c === 'chrX' ? 'chrX max 561' : (x.c === 'chrY' ? 'chrY max 190' : 'autosome max 754')} HPRC haplotypes).</span>`;
         } else if (!x.nh && sd) {
           callSub = `<span class="sub" style="color:#92400e;">Overlaps a ${sd[0]}% identical GRCh38 segmental duplication (${esc(sd[1])}); unique flanking anchors failed across assemblies.${sdDepthNote}</span>`;
         } else if (sd && r.kind === 'locus') {
