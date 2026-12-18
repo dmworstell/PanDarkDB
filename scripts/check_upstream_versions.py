@@ -19,29 +19,43 @@ def main():
     cur_gc = int(cfg["gencode"]["release"])
     cur_dfam = str(cfg["repeatmasker"]["dfam_version"])
     updates = 0
+    failed = 0
 
     try:
         html = fetch_text(cfg["gencode"]["index_url"])
         rels = sorted({int(m) for m in re.findall(r"release_(\d+)", html)})
-        latest_gc = rels[-1] if rels else None
-        status = "UP TO DATE" if latest_gc == cur_gc else f"UPDATE AVAILABLE (v{cur_gc} -> v{latest_gc})"
-        if latest_gc and latest_gc > cur_gc:
-            updates += 1
-        print(f"GENCODE: pinned v{cur_gc}, latest upstream v{latest_gc} — {status}")
+        if not rels:
+            failed += 1
+            print(f"GENCODE: pinned v{cur_gc}, UNKNOWN (could not parse any release_N from index)")
+        else:
+            latest_gc = rels[-1]
+            status = "UP TO DATE" if latest_gc == cur_gc else f"UPDATE AVAILABLE (v{cur_gc} -> v{latest_gc})"
+            if latest_gc > cur_gc:
+                updates += 1
+            print(f"GENCODE: pinned v{cur_gc}, latest upstream v{latest_gc} — {status}")
     except Exception as exc:
-        print(f"GENCODE: pinned v{cur_gc}, check failed ({exc})")
+        failed += 1
+        print(f"GENCODE: pinned v{cur_gc}, UNKNOWN / check failed ({exc})")
 
     try:
         html = fetch_text(cfg["repeatmasker"]["dfam_index_url"])
         rels = sorted({m for m in re.findall(r"Dfam_(\d+\.\d+)/", html)}, key=lambda s: [int(x) for x in s.split(".")])
-        latest_dfam = rels[-1] if rels else None
-        status = "UP TO DATE" if latest_dfam == cur_dfam else f"UPDATE AVAILABLE ({cur_dfam} -> {latest_dfam})"
-        if latest_dfam and [int(x) for x in latest_dfam.split(".")] > [int(x) for x in cur_dfam.split(".")]:
-            updates += 1
-        print(f"Dfam:    pinned {cur_dfam}, latest upstream {latest_dfam} — {status}")
+        if not rels:
+            failed += 1
+            print(f"Dfam:    pinned {cur_dfam}, UNKNOWN (could not parse any Dfam_X.Y from index)")
+        else:
+            latest_dfam = rels[-1]
+            status = "UP TO DATE" if latest_dfam == cur_dfam else f"UPDATE AVAILABLE ({cur_dfam} -> {latest_dfam})"
+            if [int(x) for x in latest_dfam.split(".")] > [int(x) for x in cur_dfam.split(".")]:
+                updates += 1
+            print(f"Dfam:    pinned {cur_dfam}, latest upstream {latest_dfam} — {status}")
     except Exception as exc:
-        print(f"Dfam:    pinned {cur_dfam}, check failed ({exc})")
+        failed += 1
+        print(f"Dfam:    pinned {cur_dfam}, UNKNOWN / check failed ({exc})")
 
+    if failed:
+        print(f"\nCHECK FAILED / UNKNOWN: {failed} upstream lookup(s) failed or could not be parsed.")
+        sys.exit(1)
     if updates:
         print("\nTo update GENCODE on Pax:")
         print("  sbatch --export=ALL,GC_VER=<latest> /cluster/tufts/coffinlab/dworst01/pandarkdb_rebuild_20261217/sbatch/update_gencode_release.sbatch")

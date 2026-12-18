@@ -56,7 +56,8 @@
     "is_tss",
     "tx_names",
     "tx_ids",
-    "tss_tx_ids"
+    "tss_tx_ids",
+    "other_gene_tss_tx_ids"
   ],
   "groups": [
     {
@@ -2169,5 +2170,8 @@
       "qc_flag": ""
     }
   ],
-  "gencode_release": "v50"
+  "gencode_release": "v50",
+  "exon_tss_scope": "row_tx_ids_intersection (is_tss=1 iff tss_tx_ids intersect tx_ids is non-empty; extra gene-level TSS transcripts stored in other_gene_tss_tx_ids)",
+  "exon_te_meta_file": "exonized_te_meta.json.gz",
+  "hml2_tier_source": "authoritative_full_precision_pax_shard_builder"
 }

@@ -78,6 +78,11 @@ def stamp_ui_assets(short_id, release_id):
                 rf"\g<1>{release_id}\2",
                 updated,
             )
+            updated = re.sub(
+                r"(const PAN_BUILD_DATE\s*=\s*['\"])[^'\"]*(['\"])",
+                rf"\g<1>{BUILD_DATE}\2",
+                updated,
+            )
         if updated != orig:
             with open(fp, "w", encoding="utf-8") as fh:
                 fh.write(updated)
@@ -335,9 +340,80 @@ def main():
     )
     ncg_unique = len(noncoding) - ncg_overlap_lnc_or_pg
 
-    browser_loci_total = (
+    # Also ignore PAN_BUILD_DATE stamp noise if needed (already equals BUILD_DATE)
+    tandem_array_classes = {
+        "SINGLE_TO_TANDEM_POLYMORPHIC",
+        "TRUE_DIRECT_TANDEM_POLYMORPHIC",
+        "TRUE_DIRECT_TANDEM_FIXED",
+        "SEGDUP_ARRAY_POLYMORPHIC",
+        "SEGDUP_ARRAY_FIXED",
+    }
+    def _tandem_clade_compat(t_clade, t_sub, rec_kind, rec_id, rec_raw):
+        if not t_clade:
+            return True
+        if t_clade == "HML-2":
+            return rec_kind == "hml2" or bool(re.search(r"HML-?2|HERVK-int|LTR5", f"{rec_id} {rec_raw.get('sub', '')}", re.I))
+        if rec_kind == "hml2":
+            return False
+        hay = f"{rec_id} {rec_raw.get('sub', '')} {rec_raw.get('fam', '')} {rec_raw.get('rm424_clade', '')}".upper()
+        tc = t_clade.upper()
+        ts = re.sub(r"-INT$", "", (t_sub or "").upper())
+        m = re.match(r"^HML-(\d+)$", tc)
+        if m:
+            n = m.group(1)
+            if re.search(rf"HML-?{n}\b", hay):
+                return True
+            return {"1": "HERVK14", "3": "HERVK9", "4": "HERVK13", "8": "HERVK11", "9": "HERVK14C"}.get(n, "") in hay if n in {"1", "3", "4", "8", "9"} else False
+        pats = {
+            "HERV-H": r"HERV-?H|LTR7", "HERV-W": r"HERV-?W|HERV17|ERVW", "HERV-E": r"HERV-?E|HARLEQUIN|LTR2",
+            "HERV-9": r"HERV-?9|LTR12", "HERV-I": r"HERV-?I", "HERV-R": r"HERV-?R\b|ERV3-1\b",
+            "HERV-S71": r"HERV-?S71", "ERVL": r"ERVL|HERV-?L|MER68", "ERVL-MALR": r"MALR|THE1|MLT1|MST",
+            "PRIMA4": r"PRIMA4", "MER4/HERV-4": r"MER4|HERV-?4|LOR1", "MER41": r"MER41", "HUERS": r"HUERS",
+        }
+        if tc in pats:
+            return bool(re.search(pats[tc], hay))
+        if ts and len(ts) >= 4 and ts in hay:
+            return True
+        tc_norm = re.sub(r"[^A-Z0-9]", "", tc)
+        fam_norm = re.sub(r"[^A-Z0-9]", "", (rec_raw.get("fam") or "").upper())
+        return bool(tc_norm and tc not in ("ERV1-OTHER", "ERVK-OTHER") and fam_norm == tc_norm)
+
+    herv_by_chr = {}
+    for x in hml2:
+        if x.get("c") and (x.get("s") or 0) > 0:
+            herv_by_chr.setdefault(x["c"], []).append(["hml2", x["id"], x["s"], x.get("e") or x["s"], x, False])
+    for x in te_loci:
+        if x["id"] in hml2_ids:
+            continue
+        if x.get("cls") == "HERV_Retroviridae" and x.get("c") and (x.get("s") or 0) > 0:
+            herv_by_chr.setdefault(x["c"], []).append(["locus", x["id"], x["s"], x.get("e") or x["s"], x, False])
+    tandem_classified = 0
+    tandem_attached = 0
+    tandem_standalone = 0
+    for t in (tandem_doc.get("loci", []) if isinstance(tandem_doc, dict) else []):
+        if t.get("classification") not in tandem_array_classes:
+            continue
+        tandem_classified += 1
+        is_chm13 = bool(t.get("ref_build") and t.get("ref_build") != "GRCh38")
+        cands = [] if is_chm13 else [
+            c for c in herv_by_chr.get(t.get("chrom"), [])
+            if not c[5] and max(c[3], c[2]) >= t["start"] and c[2] <= t["end"]
+            and _tandem_clade_compat(t.get("clade"), t.get("subfamily"), c[0], c[1], c[4])
+        ]
+        if cands:
+            cands.sort(key=lambda c: (
+                (0 if c[0] == "hml2" else 1) if t.get("clade") == "HML-2" else 0,
+                -(min(max(c[3], c[2]), t["end"]) - max(c[2], t["start"])),
+            ))
+            cands[0][5] = True
+            tandem_attached += 1
+        else:
+            tandem_standalone += 1
+
+    browser_loci_base = (
         len(hml2) + te_unique + len(mei) + len(mirna) + len(lncrna) + len(pseudogenes) + len(ncorfs) + ncg_unique + len(epigenome)
     )
+    browser_loci_total = browser_loci_base + tandem_standalone
 
     # HML-2 CNV breakdown
     hml2_with_cnv = [x for x in hml2 if x.get("cnv")]
@@ -437,6 +513,10 @@ def main():
         },
         "counts": {
             "browser_catalog_records": browser_loci_total,
+            "browser_catalog_records_excluding_standalone_tandem": browser_loci_base,
+            "tandem_herv_classified_arrays": tandem_classified,
+            "tandem_herv_attached_records": tandem_attached,
+            "tandem_herv_standalone_records": tandem_standalone,
             "hml2_records": len(hml2),
             "hml2_with_structural_summary": len(hml2_with_cnv),
             "hml2_localized_structural_summaries": len(hml2_phys),
@@ -640,7 +720,7 @@ def main():
         }
 
     asset_sha256 = {}
-    for rel in ("index.html", "css/style.css", "js/app.js"):
+    for rel in ("index.html", "css/style.css", "js/app.js", "js/expr.js"):
         fp = os.path.join(DOCS, rel)
         if os.path.isfile(fp):
             asset_sha256[rel] = {"bytes": os.path.getsize(fp), "sha256": sha256_file(fp)}
@@ -663,7 +743,7 @@ def main():
             f"+ {len(mei):,} MEIs + {len(mirna):,} miRNAs + {len(lncrna):,} lncRNAs + {len(pseudogenes):,} pseudogenes "
             f"+ {len(ncorfs):,} ncORF records ({ncorf_distinct_ids:,} distinct IDs; {ncorf_dup_ids} appear in two tracks) "
             f"+ {ncg_unique} other ncRNAs ({len(noncoding):,} total minus {ncg_overlap_lnc_or_pg:,} overlapping lncRNA/pseudogene tables) "
-            f"+ {len(epigenome)} epigenome leads. The optional {len(te_orfs):,} per-ORF TE rows (te_orfs_16013.json.gz) are separate. "
+            f"+ {len(epigenome)} epigenome leads + {tandem_standalone} standalone classified tandem/segdup HERV arrays ({tandem_classified} total classified arrays minus {tandem_attached} attached to overlapping GRCh38 HML-2/HERV records). The optional {len(te_orfs):,} per-ORF TE rows (te_orfs_16013.json.gz) are separate. "
             f"All {len(sololtr_raw)} records in sololtr_217.json are folded into hml2_322.json ({hml2_folded_sl}) and te_loci.json.gz ({te_folded_sl})."
         ),
         "orf_calling_rules": {
@@ -689,7 +769,14 @@ def main():
                 "retained for exact manuscript parity alongside hml2_rebuild_754, where 1q22 is 286 of 751 = 38.1%)."
             ),
         },
-        "upstream_versions": rebuild_receipt.get("upstream_versions", {}),
+        "upstream_versions": {
+            **rebuild_receipt.get("upstream_versions", {}),
+            "gencode": "v50 (active expression atlas, exonization, cancer splicing, lncRNA/miRNA/pseudogene & main catalog; see gencode_legacy_secondary for v49)",
+            "gencode_active_release": "v50",
+            "gencode_legacy_secondary": "v49 (retained only for legacy secondary kidney STAR alignment & unified 602k EM comparison)",
+            "genome_hg38": "GRCh38.p14 (primary_assembly, 194 contigs; active annotation GENCODE v50)",
+            "star": "2.7.11b (used with legacy GENCODE v49 --sjdbGTFfile --sjdbOverhang 100 for secondary kidney RNA-seq alignment only)",
+        },
         "shards": shards_manifest,
         "expr": expr_manifest,
         "sqlite": {

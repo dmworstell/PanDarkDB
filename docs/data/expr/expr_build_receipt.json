@@ -202,29 +202,41 @@
     {
       "file": "exonized_tx_links_0.json.gz",
       "rows": 100000,
-      "bytes": 2588663
+      "bytes": 2609498
     },
     {
       "file": "exonized_tx_links_1.json.gz",
       "rows": 100000,
-      "bytes": 2077320
+      "bytes": 2045507
     },
     {
       "file": "exonized_tx_links_2.json.gz",
       "rows": 100000,
-      "bytes": 2053480
+      "bytes": 2023627
     },
     {
       "file": "exonized_tx_links_3.json.gz",
       "rows": 100000,
-      "bytes": 2113119
+      "bytes": 2082144
     },
     {
       "file": "exonized_tx_links_4.json.gz",
       "rows": 17814,
-      "bytes": 364065
+      "bytes": 357851
     }
   ],
   "elapsed_sec": 731.7,
-  "gencode_release": "v50"
+  "gencode_release": "v50",
+  "exon_te_meta": {
+    "file": "exonized_te_meta.json.gz",
+    "rows": 232327,
+    "bytes": 5111860
+  },
+  "exon_tss_audit_20261218": {
+    "row_level_tss_rows": 46555,
+    "demoted_disjoint_gene_level_tss": 14760,
+    "trimmed_partial_gene_level_tss": 23855,
+    "rows_with_other_gene_tss_tx_ids": 38615
+  },
+  "hml2_tier_unified_from_ltr_shards": true
 }

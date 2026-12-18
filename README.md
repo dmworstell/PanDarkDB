@@ -29,7 +29,7 @@ Called across `39` primary HPRC LCL donors (`78` haplotypes; `fire_coverage >= 4
 
 ## Catalog Counts & Deduplication (Build 2026-12-18)
 
-The default browser view displays **76,933 catalog records** (matching `docs/data/manifest.json` and `docs/data/summary.json`, with eight tables mirrored in `api/pandarkdb.sqlite`). While identifiers overlapping across files are counted once, a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval; this total is therefore neither a count of distinct genomic loci nor the row count of a single SQLite table:
+The default browser view displays **77,031 catalog records** (matching `docs/data/manifest.json` and `docs/data/summary.json`, including `98` standalone classified tandem/segdup HERV arrays, with eight tables mirrored in `api/pandarkdb.sqlite`). While identifiers overlapping across files are counted once, a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval; this total is therefore neither a count of distinct genomic loci nor the row count of a single SQLite table:
 
 - **`hml2_322.json`:** **315** HML-2 records (`103` with 292-donor structural summaries: `99` localized, `4` unlocalized buckets; `38` multi-copy; `28` folded solo-LTRs; `100` canonical loci annotated with `r754` KCON `Rec 8467` summaries; ghost CHM13-coord `HML-2_8q24.3c` removed; legacy filename retained for existing links).
 - **`hml2_rebuild_754hap.json.gz`:** **117** loci scored across `754` HPRC Rel. 2-3 haplotypes by `orf_analysis_rec8467.py` + DNA-verified structure classification (including `45` `unk > 0` audit and `232`-donor overlap parity).
@@ -37,7 +37,7 @@ The default browser view displays **76,933 catalog records** (matching `docs/dat
 - **`nonref_herv_473.json.gz`:** **473** deduplicated non-reference retroelement clusters (`59` HML-2, `45` other HERV/LTR, `369` net-new Rel. 3 LINE-1; labeled by `cls`).
 - **`docs/data/shards/`:** Genome-wide RepeatMasker `4.2.4` / patched `CONS-Dfam_4.0` chromosome shards (`558,279` stitched HERV/LTRs [`523,082` primary] and `5,777,551` total TE rows; `52` `.json.gz` files + `te_vocab.json`, `99 MB` total, largest file `6.5 MB`).
 - **`te_loci.json.gz`:** **9,358** TE structural loci pre-deduplication (`2,379` `retro.hg38.v1` + `284` UCSC GRCh38 `rmsk` validated; `185` folded solo-LTRs; ghost `HML-2_8q24.3c` removed). **185** identifiers also appear in `hml2_322.json` and are counted once in the browser (`9,173` unique additions).
-- **`te_orfs_16013.json.gz`:** **13,904** optional non-HML-2 per-ORF Pfam-verified TE records (`0` withheld denominators; `0` HML-2 rows; separate opt-in layer, not included in the `76,933` default catalog record count; legacy filename retained).
+- **`te_orfs_16013.json.gz`:** **13,904** optional non-HML-2 per-ORF Pfam-verified TE records (`0` withheld denominators; `0` HML-2 rows; separate opt-in layer, not included in the `77,031` default catalog record count; legacy filename retained).
 - **`poly_traits.json.gz`:** **2,432** polymorphic retroelement traits with 1KGP 30x LD tagging.
 - **`line1_catalog.json.gz`:** **4,913** coding LINE-1 loci (`1,341` dual-intact retrotransposition-competent).
 - **`mei_alu_sva.json.gz`:** **14,790** HGSVC3 polymorphic mobile-element insertions/deletions.

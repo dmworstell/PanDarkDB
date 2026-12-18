@@ -55,7 +55,7 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertEqual(self.manifest["build_date"], "2026-12-18")
         self.assertEqual(self.summary["build_date"], "2026-12-18")
         self.assertNotIn("version", self.summary)
-        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 76933)
+        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 77031)
         self.assertEqual(self.manifest["counts"]["te_loci_overlapping_hml2_deduped"], 185)
         self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 13904)
         for fname, info in self.manifest["files"].items():
@@ -157,8 +157,8 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertNotIn("66,520", html_txt)
         self.assertNotIn("deduplicated loci", html_txt.lower())
         self.assertNotIn("deduplicated loci", readme_txt.lower())
-        self.assertIn("76,933 catalog records", html_txt)
-        self.assertIn("76,933 catalog records", readme_txt)
+        self.assertIn("77,031 catalog records", html_txt)
+        self.assertIn("77,031 catalog records", readme_txt)
         self.assertIn("pooled fiber percentage", js_txt)
         self.assertNotIn("version: 1.0.0", cff_txt)
         self.assertIn('version: "2026-12-18"', cff_txt)
@@ -610,7 +610,7 @@ vm.runInNewContext(body, ctx);
             self.assertEqual(health["status"], "ok", health)
             self.assertEqual(health["sqlite_counts"]["ncorfs"], 7391)
             self.assertEqual(health["mismatches"], [])
-            self.assertEqual(health["browser_catalog_records"], 76933)
+            self.assertEqual(health["browser_catalog_records"], 77031)
             self.assertEqual(health["release_id"], self.manifest["release_id"])
             xp_uid = next(o["uid"] for o in self.te_orfs if o["lid"] == "DISCOV_LINE_1_chrX_11219071_11219072" and o["ft"] == "orf2p_en")
             from urllib.parse import quote
@@ -771,7 +771,7 @@ vm.runInNewContext(body, ctx);
         self.assertEqual(em["clade_classifier_version"], "v2_strict_boundary_repclass_gated")
         self.assertEqual(em["n_groups"], 111)
         self.assertEqual(em["n_samples_ok"], 28858)
-        self.assertEqual(em["file_count"], 137)
+        self.assertEqual(em["file_count"], 138)
         self.assertEqual(len(em["group_shards"]), 111)
         self.assertLess(em["max_file_bytes"], 10 * 1024 * 1024)
         self.assertTrue(em["laml_excluded_from_default_cs_tier"])
@@ -885,6 +885,205 @@ vm.runInNewContext(body, ctx);
         # Ensure renderCladeArchitectureAndRoutes hits renderTeConsensusSchematicSvg for gamma_class1 (HERVH/ERVW)
         self.assertIn("if (hervProf) {", app_js)
         self.assertNotIn("['beta_hervk', 'spuma_hervl', 'metaviridae', 'other_rt', 'gamma_herv'", app_js)
+
+    def test_audit_20261218_all_classes(self):
+        # 1. Single authoritative tier across all 1,259 HML-2 loci (HML-2 vs LTR shards) + all 111 group bins valid
+        expr_dir = os.path.join(DATA, "expr")
+        vocab = load_json(os.path.join("expr", "vocab.json"))
+        g111 = load_json(os.path.join("expr", "groups_111.json"))
+        hml2_full = load_json(os.path.join("expr", "hml2_1259_full_111grp.json.gz"))
+        K = g111["n_features_indexed"]
+        self.assertEqual(len(hml2_full["loci"]), 1259)
+        self.assertEqual(len(g111["groups"]), 111)
+        h_by_fid = {loc["f_id"]: loc for loc in hml2_full["loci"]}
+        ltr_tiers = {}
+        for fn in ("features_ltr_0.json.gz", "features_ltr_1.json.gz", "features_ltr_2.json.gz"):
+            for r in load_json(os.path.join("expr", fn)):
+                if r[0] in h_by_fid:
+                    ltr_tiers[r[0]] = (r[2], vocab["tier"][r[16]], r[16])
+        self.assertEqual(len(ltr_tiers), 1259)
+        tier_diffs = [fid for fid, loc in h_by_fid.items() if loc.get("tier") != ltr_tiers[fid][1] or loc.get("tier_i") != ltr_tiers[fid][2]]
+        self.assertEqual(tier_diffs, [], f"HML-2 vs LTR tier mismatch: {tier_diffs[:5]}")
+        # Verify all 111 binary group shards exist and match exact byte length 3 * K (u16 med + u8 pct*2)
+        for g in g111["groups"]:
+            bp = os.path.join(expr_dir, "g", f"{g['id']:03d}.bin.gz")
+            self.assertTrue(os.path.isfile(bp), bp)
+            with gzip.open(bp, "rb") as fh:
+                raw = fh.read()
+            self.assertEqual(len(raw), 3 * K, f"Bad bin size for group {g['id']}: {len(raw)} vs {3 * K}")
+
+        # 2. Exonized TE links: zero disjoint TSS rows, 100% of te_f_ids resolved in exonized_te_meta.json.gz
+        te_meta_doc = load_json(os.path.join("expr", "exonized_te_meta.json.gz"))
+        meta_fids = {r[0] for r in te_meta_doc["rows"]}
+        self.assertEqual(len(meta_fids), len(te_meta_doc["rows"]))
+        disjoint = 0
+        unresolved = 0
+        tot_ex = 0
+        row_tss = 0
+        for i in range(5):
+            for r in load_json(os.path.join("expr", f"exonized_tx_links_{i}.json.gz")):
+                tot_ex += 1
+                if r[0] not in meta_fids:
+                    unresolved += 1
+                txs = {x for x in (r[13] or "").split(",") if x}
+                tsxs = {x for x in (r[14] or "").split(",") if x}
+                if r[11]:
+                    row_tss += 1
+                    if not tsxs or not tsxs.issubset(txs):
+                        disjoint += 1
+                else:
+                    self.assertEqual(tsxs, set())
+        self.assertEqual(tot_ex, 417814)
+        self.assertEqual(unresolved, 0)
+        self.assertEqual(disjoint, 0)
+        self.assertEqual(row_tss, 46555)
+
+        # 3 & 4. Manifest tracks js/expr.js, 77,031 total (76,933 + 98 standalone tandem), 168 classified arrays, zero /754 literals in app.js
+        self.assertIn("js/expr.js", self.manifest["assets"])
+        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 77031)
+        self.assertEqual(self.manifest["counts"]["tandem_herv_classified_arrays"], 168)
+        self.assertEqual(self.manifest["counts"]["tandem_herv_standalone_records"], 98)
+        with open(os.path.join(DOCS, "js", "app.js"), encoding="utf-8") as fh:
+            app_js = fh.read()
+        with open(os.path.join(DOCS, "js", "expr.js"), encoding="utf-8") as fh:
+            expr_js = fh.read()
+        self.assertIn("const PAN_BUILD_DATE = '2026-12-18';", app_js)
+        self.assertNotIn("/754", app_js)
+        self.assertNotIn("/ 754", app_js)
+        self.assertNotIn("MAX_EXPORT_ROWS + 1", expr_js)
+        self.assertNotIn("DB.byUid[`nc:${base}`]", expr_js)
+        self.assertIn("DB.byUid[`ncg:${base}`]", expr_js)
+        self.assertIn("activeBinGid", expr_js)
+        self.assertIn("reqSeq", expr_js)
+        self.assertIn("setExprExportEnabled", expr_js)
+        self.assertIn("cls === 'ltr' ? document.getElementById('ef-clade').value : ''", expr_js)
+        self.assertIn("cls !== 'hml2' && document.getElementById('ef-f-tss').checked", expr_js)
+        self.assertIn("<th>% of exon covered</th>", expr_js)
+        self.assertNotIn("<th>% TE</th>", expr_js)
+        self.assertNotIn("pct_ge1", expr_js)
+        self.assertNotIn("≥1", expr_js)
+        self.assertNotIn("&ge;1 TPM", expr_js)
+        self.assertIn("getExprUrlParams", expr_js)
+        self.assertIn("setPendingExprParams", expr_js)
+        self.assertIn("prev.mode === 'expr'", app_js)
+        self.assertIn("panRegisterExprSheet", app_js)
+        self.assertIn("x.r754", app_js)
+        self.assertIn("Total prv-bearing", app_js)
+        self.assertIn("series_754_kcon_total_prv_bearing", app_js)
+        self.assertNotIn("if (r.kind === 'hml2' && (r.cnv.mc || 0) > 0) r.hasTandem = true;", app_js)
+
+        # 5. Manifest distinguishes active GENCODE v50 from legacy v49 secondary kidney/EM inputs
+        uv = self.manifest["upstream_versions"]
+        self.assertEqual(uv.get("gencode_active_release"), "v50")
+        self.assertIn("v50", uv.get("gencode", ""))
+        self.assertIn("v49", uv.get("gencode_legacy_secondary", ""))
+        self.assertIn("v50", uv.get("genome_hg38", ""))
+
+        # 6. check_upstream_versions.py must fail (exit 1) when offline / unreachable
+        import sys
+        import importlib.util
+        import unittest.mock as mock
+        import io
+        spec = importlib.util.spec_from_file_location("cuv", os.path.join(ROOT, "scripts", "check_upstream_versions.py"))
+        cuv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cuv)
+        buf = io.StringIO()
+        with mock.patch.object(cuv, "fetch_text", side_effect=OSError("offline")), \
+             mock.patch.object(sys, "stdout", buf):
+            with self.assertRaises(SystemExit) as cm:
+                cuv.main()
+        self.assertEqual(cm.exception.code, 1)
+        self.assertNotIn("All checked upstream references match", buf.getvalue())
+        self.assertIn("UNKNOWN", buf.getvalue())
+
+        # Execute JS helpers in Node vm: getL1OrfStat, isChm13OnlyRec, exportTsv true total, single renderBrowse on #browse
+        node_code = r"""
+const fs = require('fs'), vm = require('vm');
+const appSrc = fs.readFileSync(process.argv[1], 'utf8');
+const exprSrc = fs.readFileSync(process.argv[2], 'utf8');
+const s1 = appSrc.indexOf('const PAN_BUILD_DATE =');
+const e1 = appSrc.indexOf('\nlet activeLookupMode', s1);
+const ctx = { console };
+vm.runInNewContext(appSrc.slice(s1, e1), ctx);
+const l1x = ctx.getL1OrfStat({ c: 'chrX', o1h: 561, o2h: 557 }, { c: 'chrX', nh: 561 }, 'orf1', []);
+const l1x2 = ctx.getL1OrfStat({ c: 'chrX', o1h: 561, o2h: 557 }, { c: 'chrX', nh: 561 }, 'orf2', []);
+const l1xtr = ctx.getL1OrfStat({ c: 'chrX', o1h: 745, o2h: 0 }, { c: 'chrX', nh: 561 }, 'orf1', [{ ft: 'orf1p', n_int: 561, nh: 561 }]);
+const l1y = ctx.getL1OrfStat({ c: 'chrY', o1h: 185, o2h: 190 }, { c: 'chrY', nh: 189 }, 'orf2', [{ ft: 'orf2p', n_int: 189, nh: 189 }]);
+const chm = ctx.isChm13OnlyRec({ refGenome: 'CHM13' });
+const hg = ctx.isChm13OnlyRec({ refGenome: 'GRCh38' });
+// Test exportTsv totalRows footer
+const es = exprSrc.indexOf('function exportTsv(');
+const ee = exprSrc.indexOf('\n  function findCatalogRecord(', es);
+let captured = '';
+const ectx = { MAX_EXPORT_ROWS: 25000, dl: (fn, txt) => { captured = txt; } };
+vm.runInNewContext(exprSrc.slice(es, ee) + '\nexportTsv("t.tsv", ["a"], Array(25000).fill([1]), 417814);', ectx);
+// Test applyUrlState on #browse invokes renderBrowse exactly once
+const as1 = appSrc.indexOf('function applyUrlState()');
+const ae1 = appSrc.indexOf('\nfunction handleBrowserHistoryNav()', as1);
+const ss1 = appSrc.indexOf('function switchTab(');
+const se1 = appSrc.indexOf('\ndocument.querySelectorAll(\'.nav-btn\')', ss1);
+let rbCount = 0;
+const fakeEl = () => ({ value: '', options: [], selectedIndex: -1, style: {}, classList: { toggle() {}, contains() { return false; } }, setAttribute() {} });
+const els = { 'tab-browse': fakeEl(), 'single-q': fakeEl(), 'lookup-results': fakeEl() };
+const rctx = {
+  suppressHashSync: false, lastAppliedHash: '', browseView: 'elements', activeLookupMode: false,
+  lookupMode: 'single', lookupSubFilter: 'all', browseSortCustomized: false,
+  SORT_STATE: { browse: { col: 'var', dir: 1 } }, compareMap: new Map(), DB: { byUid: {}, legacyTeorfByUid: {} },
+  URLSearchParams, window: { location: { hash: '#browse' } },
+  document: { getElementById: id => els[id] || null, querySelectorAll: () => [] },
+  syncAllMasterCheckboxes() {}, syncSortPresetSelect() {}, updateCompareBars() {},
+  toggleBatchDrawer() {}, runLookup() {}, setLookupSubFilter() {}, syncUrlState() {},
+  renderBrowse() { rbCount++; }, renderLookupPage() {}, renderSubfamSummary() {}, renderTfSummary() {},
+  setBrowseView(v, doRender) { rctx.browseView = v; if (doRender && v === 'elements') rbCount++; },
+};
+vm.runInNewContext(appSrc.slice(as1, ae1) + '\n' + appSrc.slice(ss1, se1) + '\napplyUrlState();', rctx);
+console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, l1y: l1y.text, chm, hg, footer: captured.trim().split('\n').pop(), rbCount }));
+"""
+        ev = subprocess.run(["node", "-e", node_code, os.path.join(DOCS, "js", "app.js"), os.path.join(DOCS, "js", "expr.js")], capture_output=True, text=True, check=True)
+        out = json.loads(ev.stdout)
+        self.assertEqual(out["l1x"], "561/561")
+        self.assertEqual(out["l1x2"], "557/561")
+        self.assertEqual(out["l1xtr"], "561/561")
+        self.assertEqual(out["l1y"], "189/189")
+        self.assertTrue(out["chm"])
+        self.assertFalse(out["hg"])
+        self.assertIn("25,000 of 417,814", out["footer"])
+        self.assertEqual(out["rbCount"], 1, f"Expected 1 renderBrowse call on #browse, got {out['rbCount']}")
+
+        # 7. API pagination (offset + limit > 500) and /api/files/ direct download
+        import threading
+        import urllib.request
+        import urllib.error
+        aspec = importlib.util.spec_from_file_location("pan_api_srv", os.path.join(ROOT, "api", "server.py"))
+        pan_api = importlib.util.module_from_spec(aspec)
+        aspec.loader.exec_module(pan_api)
+        srv = pan_api.ThreadingHTTPServer(("127.0.0.1", 0), pan_api.PanDarkHandler)
+        port = srv.server_address[1]
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            p0 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hml2_all?limit=10&offset=0").read())
+            p1 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hml2_all?limit=10&offset=10").read())
+            self.assertEqual(p0["returned"], 10)
+            self.assertEqual(p1["returned"], 10)
+            self.assertEqual(p1["offset"], 10)
+            self.assertTrue({r["locus_id"] for r in p0["results"]}.isdisjoint({r["locus_id"] for r in p1["results"]}))
+            big = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/hml2_all?limit=600").read())
+            self.assertEqual(big["returned"], 600)
+            mf_raw = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/files/manifest.json").read())
+            self.assertEqual(mf_raw["release_id"], self.manifest["release_id"])
+            with self.assertRaises(urllib.error.HTTPError) as herr:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/files/..%2Findex.html")
+            self.assertIn(herr.exception.code, (403, 404))
+            ex0 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?limit=3&offset=0").read())
+            ex1 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?limit=3&offset=3").read())
+            self.assertEqual(ex0["returned"], 3)
+            self.assertEqual(ex1["returned"], 3)
+            self.assertIn("other_gene_tss_tx_ids", ex0["results"][0])
+            self.assertNotEqual(ex0["results"][0], ex1["results"][0])
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

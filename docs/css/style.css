@@ -219,7 +219,8 @@ details.facet-group > summary::-webkit-details-marker { display: none; }
 .inline-menu > summary:hover { text-decoration: underline; }
 .inline-menu-pop {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 50;
-  min-width: 230px; background: #ffffff; border: 1px solid #c0c0c0;
+  min-width: 230px; max-width: calc(100vw - 24px); box-sizing: border-box;
+  background: #ffffff; border: 1px solid #c0c0c0;
   box-shadow: 0 4px 14px rgba(0,0,0,0.12); padding: 6px 0;
 }
 .inline-menu-pop.right { left: auto; right: 0; }
@@ -227,6 +228,7 @@ details.facet-group > summary::-webkit-details-marker { display: none; }
   display: flex; align-items: center; gap: 7px; width: 100%; text-align: left;
   padding: 6px 12px; border: none; background: #ffffff; color: var(--ink);
   font-family: inherit; font-size: 13px; cursor: pointer;
+  white-space: normal; word-break: break-word; box-sizing: border-box;
 }
 .inline-menu-pop button:hover, .inline-menu-pop label:hover { background: var(--rail); color: var(--accent); }
 
@@ -848,8 +850,13 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
 @media (max-width: 920px) {
   .header-inner { flex-wrap: wrap; padding: 8px 12px; gap: 8px; height: auto; }
   .wordmark-sub { display: none; }
-  .nav { width: 100%; overflow-x: auto; gap: 4px; border-top: 1px solid #dcdcdc; padding-top: 2px; }
-  .nav-btn { height: 34px; padding: 0 8px; font-size: 12.5px; }
+  .nav {
+    width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    gap: 4px; border-top: 1px solid #dcdcdc; padding-top: 2px; padding-right: 18px;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+  }
+  .nav-btn { height: 34px; padding: 0 8px; font-size: 12.5px; flex-shrink: 0; }
   .hdr-search { order: 3; flex: 1 1 100%; max-width: none; min-width: 0; }
 
   .portal-layout { display: block; }
@@ -979,6 +986,12 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
 .ex-bar-row.is-hi { background: #eff6ff; padding: 1px 4px; margin: 0 -4px; border-radius: 2px; }
 .ex-bar-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .ex-bar-val { text-align: right; font-size: 11px; color: var(--muted); white-space: nowrap; }
+#cs-marker { max-width: min(100%, 460px); width: 100%; min-width: 0; box-sizing: border-box; }
+.strat-controls select, .cond-bar select, .cond-bar input { max-width: 100%; min-width: 0; box-sizing: border-box; }
 @media (max-width: 640px) {
   .ex-bar-row { grid-template-columns: minmax(82px, 120px) 1fr 78px !important; font-size: 10.8px; }
+  .inline-menu-pop { position: fixed; left: 12px; right: 12px; min-width: 0; width: auto; max-width: none; }
+  .ex-filters label { max-width: 100%; min-width: 0; }
+  .ex-filters select, .ex-filters input[type="text"], .ex-filters input[type="number"] { max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .strat-controls label, .cond-bar label { max-width: 100%; min-width: 0; }
 }

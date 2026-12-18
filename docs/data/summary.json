@@ -1,7 +1,7 @@
 {
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-91f097b2",
-  "release_short_id": "91f097b2",
+  "release_id": "2026-12-18-c6a27078",
+  "release_short_id": "c6a27078",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -61,7 +61,11 @@
     }
   },
   "counts": {
-    "browser_catalog_records": 76933,
+    "browser_catalog_records": 77031,
+    "browser_catalog_records_excluding_standalone_tandem": 76933,
+    "tandem_herv_classified_arrays": 168,
+    "tandem_herv_attached_records": 70,
+    "tandem_herv_standalone_records": 98,
     "hml2_records": 315,
     "hml2_with_structural_summary": 103,
     "hml2_localized_structural_summaries": 99,

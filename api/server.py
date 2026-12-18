@@ -94,7 +94,11 @@ class PanDarkHandler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         qs = parse_qs(u.query)
         q = (qs.get("q", [""])[0] or "").strip()
-        limit = min(500, max(1, int(qs.get("limit", ["50"])[0])))
+        try:
+            limit = min(10000, max(1, int(qs.get("limit", ["50"])[0])))
+            offset = max(0, int(qs.get("offset", ["0"])[0]))
+        except ValueError:
+            return self._send_json({"error": "limit and offset must be integers"}, 400)
 
         if u.path in ("/", "/api/health"):
             mpath = os.path.join(DATA_DIR, "manifest.json")
@@ -142,6 +146,29 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             with open(os.path.join(DATA_DIR, "manifest.json"), "r", encoding="utf-8") as fh:
                 return self._send_json(json.load(fh))
 
+        if u.path.startswith("/api/files/"):
+            rel = u.path[len("/api/files/"):].lstrip("/")
+            if not rel or ".." in rel.split("/"):
+                return self._send_json({"error": "Invalid file path"}, 403)
+            allowed_ext = (".json.gz", ".tsv.gz", ".bin.gz", ".json", ".tsv", ".bed", ".fasta")
+            if not rel.endswith(allowed_ext):
+                return self._send_json({"error": "Unsupported file extension"}, 403)
+            real_root = os.path.realpath(DATA_DIR)
+            target = os.path.realpath(os.path.join(real_root, rel))
+            if not (target.startswith(real_root + os.sep) and os.path.isfile(target)):
+                return self._send_json({"error": "File not found"}, 404)
+            ctype = "application/gzip" if rel.endswith(".gz") else ("application/json" if rel.endswith(".json") else "text/plain")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Disposition", f"attachment; filename={os.path.basename(target)}")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", str(os.path.getsize(target)))
+            self.end_headers()
+            with open(target, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    self.wfile.write(chunk)
+            return
+
         if u.path == "/api/ncorfs":
             track = qs.get("track", [""])[0]
             orf_class = qs.get("orf_class", [""])[0]
@@ -157,9 +184,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (sym LIKE ? OR id LIKE ? OR ensg LIKE ? OR edits LIKE ?)"
                 params.extend([f"%{q}%"] * 4)
-            sql += " ORDER BY intact_pct DESC LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY intact_pct DESC LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/te_orfs":
             fam = qs.get("family", [""])[0]
@@ -182,9 +210,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (locus_id LIKE ? OR subfamily LIKE ? OR feature LIKE ? OR domain LIKE ?)"
                 params.extend([f"%{q}%"] * 4)
-            sql += " ORDER BY global_fst DESC NULLS LAST LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY global_fst DESC NULLS LAST LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/te_loci":
             fam = qs.get("family", [""])[0]
@@ -200,9 +229,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (locus_id LIKE ? OR subfamily LIKE ? OR gene_symbol LIKE ?)"
                 params.extend([f"%{q}%"] * 3)
-            sql += " ORDER BY top_fst DESC NULLS LAST LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY top_fst DESC NULLS LAST LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/traits":
             min_fst = float(qs.get("min_fst", ["0"])[0])
@@ -215,9 +245,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (trait_id LIKE ? OR subfamily LIKE ? OR top_gwas LIKE ? OR top_qtl LIKE ?)"
                 params.extend([f"%{q}%"] * 4)
-            sql += " ORDER BY global_fst DESC LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY global_fst DESC LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/noncoding":
             bt = qs.get("biotype", [""])[0]
@@ -229,9 +260,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (sym LIKE ? OR ensg LIKE ? OR top_cancers LIKE ?)"
                 params.extend([f"%{q}%"] * 3)
-            sql += " ORDER BY best_pct DESC LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY best_pct DESC LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/epigenome":
             mod = qs.get("modality", [""])[0]
@@ -243,9 +275,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (trait_id LIKE ? OR subfamily LIKE ? OR notes LIKE ?)"
                 params.extend([f"%{q}%"] * 3)
-            sql += " LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/hml2_all":
             chrom = qs.get("chrom", [""])[0]
@@ -269,9 +302,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (locus_id LIKE ? OR cytoband LIKE ? OR subfamily LIKE ?)"
                 params.extend([f"%{q}%"] * 3)
-            sql += " ORDER BY chrom, start LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY chrom, start LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path == "/api/nonref_herv":
             chrom = qs.get("chrom", [""])[0]
@@ -290,9 +324,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             if q:
                 sql += " AND (cluster_id LIKE ? OR subfamily LIKE ? OR members LIKE ?)"
                 params.extend([f"%{q}%"] * 3)
-            sql += " ORDER BY n_present DESC, chrom, start LIMIT ?"
-            params.append(limit)
-            return self._send_json({"results": query_db(sql, params)})
+            sql += " ORDER BY n_present DESC, chrom, start LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+            rows = query_db(sql, params)
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(rows), "results": rows})
 
         if u.path in ("/api/shards/herv", "/api/shards/te"):
             chrom = (qs.get("chrom", [""])[0] or "").strip()
@@ -334,7 +369,7 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                         "subfamily": rsub, "structure": rstr, "exonic_bp": rexbp,
                         "div": round(rdiv / 10.0, 1), "sw": rsw, "n_exons": rnex,
                     })
-                    if len(out) >= limit:
+                    if len(out) >= offset + limit:
                         break
             else:
                 vocab = get_te_vocab() or {}
@@ -359,9 +394,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                         "strand": "+" if r[2] else "-", "class_family": c_name,
                         "repeat": r_name, "div": round(r[5] / 10.0, 1), "sw": r[6], "rm_id": r[7],
                     })
-                    if len(out) >= limit:
+                    if len(out) >= offset + limit:
                         break
-            return self._send_json({"chrom": chrom, "returned": len(out), "shard_total": len(rows), "results": out})
+            page = out[offset:offset + limit]
+            return self._send_json({"chrom": chrom, "offset": offset, "limit": limit, "returned": len(page), "shard_total": len(rows), "results": page})
 
         if u.path == "/api/expr/groups":
             meta = _load_expr_meta()
@@ -483,7 +519,8 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                         rec["group_pct_gt1"] = g_pct1
                     hits.append((g_tpm if g_tpm is not None else tm, rec))
             hits.sort(key=lambda x: -x[0])
-            return self._send_json({"matched": len(hits), "returned": min(limit, len(hits)), "results": [x[1] for x in hits[:limit]]})
+            page = hits[offset:offset + limit]
+            return self._send_json({"matched": len(hits), "offset": offset, "limit": limit, "returned": len(page), "results": [x[1] for x in page]})
 
         if u.path == "/api/expr/locus":
             meta = _load_expr_meta()
@@ -550,6 +587,7 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             min_n3 = int(qs["min_tum_n3"][0]) if qs.get("min_tum_n3", [""])[0] else None
             ql = q.lower()
             out = []
+            matched = 0
             for r in doc["rows"]:
                 if chrom_f and r[ci["chrom"]] != chrom_f:
                     continue
@@ -578,10 +616,10 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                         continue
                 if ql and ql not in " ".join(str(x) for x in r).lower():
                     continue
-                out.append(dict(zip(cols, r)))
-                if len(out) >= limit:
-                    break
-            return self._send_json({"type": kind, "total": len(doc["rows"]), "returned": len(out), "results": out})
+                if matched >= offset and len(out) < limit:
+                    out.append(dict(zip(cols, r)))
+                matched += 1
+            return self._send_json({"type": kind, "total": len(doc["rows"]), "matched": matched, "offset": offset, "limit": limit, "returned": len(out), "results": out})
 
         if u.path == "/api/expr/exonized":
             meta = _load_expr_meta()
@@ -624,13 +662,16 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                         "gene_type": v_gt[r[4]], "exon_start": r[5], "exon_end": r[6],
                         "exon_role": v_er[r[7]], "coding_role": crn,
                         "same_strand": bool(r[9]), "frac_exon": round(r[10] / 1000.0, 3),
-                        "is_tss": bool(r[11]), "tx_names": r[12], "tx_ids": r[13], "tss_tx_ids": r[14],
+                        "is_tss": bool(r[11]), "is_row_tx_tss": bool(r[11]),
+                        "tx_names": r[12], "tx_ids": r[13], "tss_tx_ids": r[14],
+                        "other_gene_tss_tx_ids": r[15] if len(r) > 15 else "",
                     })
-                    if len(out) >= limit:
+                    if len(out) >= offset + limit:
                         break
-                if len(out) >= limit:
+                if len(out) >= offset + limit:
                     break
-            return self._send_json({"returned": len(out), "results": out})
+            page = out[offset:offset + limit]
+            return self._send_json({"offset": offset, "limit": limit, "returned": len(page), "results": page})
 
         if u.path == "/api/tandem_herv":
             tp = os.path.join(DATA_DIR, "tandem_754hap_locus_summary.json.gz")
@@ -659,9 +700,8 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                 if ql and ql not in json.dumps(x).lower():
                     continue
                 out.append(x)
-                if len(out) >= limit:
-                    break
-            return self._send_json({"total": len(loci), "returned": len(out), "results": out})
+            page = out[offset:offset + limit]
+            return self._send_json({"total": len(loci), "matched": len(out), "offset": offset, "limit": limit, "returned": len(page), "results": page})
 
         if u.path == "/api/kidney_medulla":
             kp = os.path.join(DATA_DIR, "public_kidney_medulla_herv_tpm.json.gz")
@@ -704,9 +744,8 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                 if ql and ql not in r[ci["id"]].lower() and ql not in r[ci["alias"]].lower() and ("overlap_genes" not in ci or ql not in str(r[ci["overlap_genes"]]).lower()):
                     continue
                 out.append(dict(zip(cols, r)))
-                if len(out) >= limit:
-                    break
-            return self._send_json({"metric": doc.get("metric"), "summary": doc.get("summary", {}), "returned": len(out), "results": out})
+            page = out[offset:offset + limit]
+            return self._send_json({"metric": doc.get("metric"), "summary": doc.get("summary", {}), "matched": len(out), "offset": offset, "limit": limit, "returned": len(page), "results": page})
 
         if u.path == "/api/fasta":
             fasta_path = os.path.join(DATA_DIR, "pandark_hprc_proteomics.fasta")
@@ -721,7 +760,7 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
-        return self._send_json({"error": "Not found", "endpoints": ["/api/health", "/api/manifest", "/api/ncorfs", "/api/te_loci", "/api/te_orfs", "/api/hml2_all", "/api/nonref_herv", "/api/shards/herv", "/api/shards/te", "/api/expr/groups", "/api/expr/search", "/api/expr/locus", "/api/expr/junctions", "/api/expr/exonized", "/api/tandem_herv", "/api/kidney_medulla", "/api/traits", "/api/noncoding", "/api/epigenome", "/api/fasta"]}, 404)
+        return self._send_json({"error": "Not found", "endpoints": ["/api/health", "/api/manifest", "/api/files/<relpath>", "/api/ncorfs", "/api/te_loci", "/api/te_orfs", "/api/hml2_all", "/api/nonref_herv", "/api/shards/herv", "/api/shards/te", "/api/expr/groups", "/api/expr/search", "/api/expr/locus", "/api/expr/junctions", "/api/expr/exonized", "/api/tandem_herv", "/api/kidney_medulla", "/api/traits", "/api/noncoding", "/api/epigenome", "/api/fasta"]}, 404)
 
 
 if __name__ == "__main__":

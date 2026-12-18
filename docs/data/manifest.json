@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-91f097b2",
-  "release_short_id": "91f097b2",
+  "release_id": "2026-12-18-c6a27078",
+  "release_short_id": "c6a27078",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -66,7 +66,11 @@
     }
   },
   "counts": {
-    "browser_catalog_records": 76933,
+    "browser_catalog_records": 77031,
+    "browser_catalog_records_excluding_standalone_tandem": 76933,
+    "tandem_herv_classified_arrays": 168,
+    "tandem_herv_attached_records": 70,
+    "tandem_herv_standalone_records": 98,
     "hml2_records": 315,
     "hml2_with_structural_summary": 103,
     "hml2_localized_structural_summaries": 99,
@@ -130,7 +134,7 @@
     "tandem_herv_754hap_loci": 228,
     "public_kidney_herv_rows": 35847
   },
-  "deduplication_note": "Default browser catalog displays 76,933 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 315 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,358 total minus 185 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 28,668 lncRNAs + 14,466 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 136 other ncRNAs (1,992 total minus 1,856 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 13,904 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
+  "deduplication_note": "Default browser catalog displays 77,031 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 315 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,358 total minus 185 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 28,668 lncRNAs + 14,466 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 136 other ncRNAs (1,992 total minus 1,856 overlapping lncRNA/pseudogene tables) + 76 epigenome leads + 98 standalone classified tandem/segdup HERV arrays (168 total classified arrays minus 70 attached to overlapping GRCh38 HML-2/HERV records). The optional 13,904 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
   "orf_calling_rules": {
     "hml2_rebuild_754": "Sole authoritative HML-2 coding/structure caller across all 754 HPRC Release 2-3 haplotypes (377 donors; A=754, X=561, Y=190): orf_analysis_rec8467.py (corrected Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *; Type 1 pol 874 aa / env 581 aa; Intact and Intact_FS_End counted intact matching v3r1) paired with DNA-verified structure classification against type2_KCON.fa (full-length prv >= 6,000 bp internal; delp 2,000..5,999 bp with >= 2 LTR blocks; rem 2,000..5,999 bp with <= 1 LTR block; frag 250..1,999 bp; sltr >= 400 bp LTR; mc >= 2 copies). Separate routes_sc (single-copy full-length provirus), routes_mc, routes_delp_rem, and routes_copy counts are retained.",
     "domain_survey_377": "Non-HML-2 strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype, re-aggregated in one strictly sex-gated 754-haplotype frame (singleframe_754_sexgated; A=754, X=561, Y=190; split hg002v1#mat and hg002v1#pat normalized to HG002). All 261 legacy automated HML-2 Pfam rows and 13 pure cross-sex artifact rows were removed (archived in rebuild_20261217_audit_removed_orfs.json.gz; 0 withheld denom_mismatch_hg002_split; n_int <= nh guaranteed). Each row carries canonical-length/domain tiers (INTACT_FULL, PARTIAL_ORF, DOMAIN_FRAGMENT) in addition to n_int and n_res (eff_ref == 0 or >= 1.15x eff_ref and +30 aa).",
@@ -141,9 +145,9 @@
     "rmblastn": "2.14.1",
     "famdb": "3.0.0",
     "dfam": "CONS-Dfam_4.0 (patched: 26 ERV-int/MaLR-int models moved Stage 50 -> Stage 70)",
-    "genome_hg38": "GRCh38.p14 (GENCODE v49 primary_assembly, 194 contigs)",
+    "genome_hg38": "GRCh38.p14 (primary_assembly, 194 contigs; active annotation GENCODE v50)",
     "genome_chm13": "T2T-CHM13v2.0",
-    "gencode": "v49",
+    "gencode": "v50 (active expression atlas, exonization, cancer splicing, lncRNA/miRNA/pseudogene & main catalog; see gencode_legacy_secondary for v49)",
     "cytoband": "UCSC cytoBandIdeo.txt.gz (2022-10-29)",
     "pangenome": "HPRC Release 2-3 (754 phased haplotypes / 377 donors: 690 R3 + 64 R2; HG002 normalized)",
     "pangenome_vcf": "hprc-v2.0-mc-grch38.wave.vcf.gz (231 diploid donors + CHM13)",
@@ -151,11 +155,13 @@
     "kcon_caller": "orf_analysis_rec8467.py (Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *)",
     "telescope": "1.0.3 (legacy baseline); telescope_fast 1.0.3-patched1 (C++17 + htslib + OpenMP, primary EM)",
     "stringtie": "3.0.4-patched (upstream HEAD 7732116c9c + opt-in --keep-short-exons, --extend-guides, --respect-filters, float -j)",
-    "star": "2.7.11b (with on-the-fly GENCODE v49 --sjdbGTFfile --sjdbOverhang 100)",
+    "star": "2.7.11b (used with legacy GENCODE v49 --sjdbGTFfile --sjdbOverhang 100 for secondary kidney RNA-seq alignment only)",
     "fastp": "0.23.2",
     "bowtie2": "2.5.1 (Track 3a legacy smoke/baseline)",
     "samtools": "1.21",
-    "recount3": "GTEx v8 + TCGA (111 groups, 28,858 OK samples, recount3_coverage_TPM)"
+    "recount3": "GTEx v8 + TCGA (111 groups, 28,858 OK samples, recount3_coverage_TPM)",
+    "gencode_active_release": "v50",
+    "gencode_legacy_secondary": "v49 (retained only for legacy secondary kidney STAR alignment & unified 602k EM comparison)"
   },
   "shards": {
     "herv": {
@@ -489,9 +495,9 @@
     "n_cancer_junctions_nonte_ge5": 50564,
     "n_cancer_cassette_exons_retro": 14669,
     "laml_excluded_from_default_cs_tier": true,
-    "file_count": 137,
-    "total_bytes": 190701901,
-    "max_file_bytes": 3986674,
+    "file_count": 138,
+    "total_bytes": 195722585,
+    "max_file_bytes": 5111860,
     "files": {
       "cancer_cassette_exons_retro.json.gz": {
         "bytes": 390841,
@@ -505,29 +511,33 @@
         "bytes": 2226387,
         "sha256": "12443abef08349b850ea8d7f550dedc40613181bc091df25fc1abd8376faf2a9"
       },
+      "exonized_te_meta.json.gz": {
+        "bytes": 5111860,
+        "sha256": "46297f9d6d58c55b7f0e167335885a2e8e8637aeba24d8e1b75d3c293db91e30"
+      },
       "exonized_tx_links_0.json.gz": {
-        "bytes": 2588663,
-        "sha256": "980ea9ead6e5f0344c371bf0be1b7b634d9f86ef35f368f80412aa4f5b4bd482"
+        "bytes": 2609498,
+        "sha256": "43f0de69013b00e9f4ab9b46a3f461cad00eb0e0befdbcebe2d6ce0aa7e692b6"
       },
       "exonized_tx_links_1.json.gz": {
-        "bytes": 2077320,
-        "sha256": "c92c794c5e0199834723e97241b3b587d0aa95adef445feb6b9840d926d138a5"
+        "bytes": 2045507,
+        "sha256": "c45b0a5c54ea67f218a5e0b0a1624bcf2b6100558ff35b4dc10863c2003faa63"
       },
       "exonized_tx_links_2.json.gz": {
-        "bytes": 2053480,
-        "sha256": "c9b1fe56e7b166f77c9f80828550419e64a5c115f1e78388e7a52d4bb342dde5"
+        "bytes": 2023627,
+        "sha256": "09329b9b8ade9df19d9a0b30324ac912840649229987d87075680210476135e6"
       },
       "exonized_tx_links_3.json.gz": {
-        "bytes": 2113119,
-        "sha256": "7a55121614ae54b34ac8b24570cf7724d986407c6a6b866e0006229a465c274d"
+        "bytes": 2082144,
+        "sha256": "932743cd2b7579441227574c712e4eaed1dd9ca3b2d472fbda9633baa1f52886"
       },
       "exonized_tx_links_4.json.gz": {
-        "bytes": 364065,
-        "sha256": "7cbc02b3b8d5ff447f3b775ce0c08f16f0ee72e0227f96f5c49c961cd34135ac"
+        "bytes": 357851,
+        "sha256": "190d94a21fe3078255aa413480ab93647b746885155922788b23ea0e46dba0b8"
       },
       "expr_build_receipt.json": {
-        "bytes": 6041,
-        "sha256": "2fe93bb514fa25704ac8beae1095955b21a22fbb1b1a9e2413694f9fe5a77631"
+        "bytes": 6397,
+        "sha256": "aa924c35b6c2aa82557909b0b2ed6b4961670915748d10c6b08a320829eb498e"
       },
       "features_genes.json.gz": {
         "bytes": 2865075,
@@ -586,12 +596,12 @@
         "sha256": "c42d97d88d60793651aa37f377e1dd77e202ecbf685e1bdbe5010dfd23fa90e6"
       },
       "groups_111.json": {
-        "bytes": 63083,
-        "sha256": "d21ac75e5b91c1725c1d3e7f5a6991de6c716600b598bf6b952838bdc9485818"
+        "bytes": 63404,
+        "sha256": "5d461777e6c12c6aa6f6980736a454cb63f429a2e4e16170552f9952a6a3ea4a"
       },
       "hml2_1259_full_111grp.json.gz": {
-        "bytes": 462654,
-        "sha256": "76ab9649c91a4375b7bdd010337717331421a8cc22914a71cfb96122cec5cedf"
+        "bytes": 448821,
+        "sha256": "24217e33c5d240a7919d10b5d8a762d2680069b4f48da76d0284ca258003a45c"
       },
       "vocab.json": {
         "bytes": 973673,
@@ -1077,16 +1087,20 @@
   },
   "assets": {
     "index.html": {
-      "bytes": 72474,
-      "sha256": "0ecdc1325dfea3010a99e3b43a433eb1833cfa81d8cf57028ee0d97eeb7d8593"
+      "bytes": 72549,
+      "sha256": "8631e4fadefa720f7329be9d5dba342014e83606dcda931cfbbeeb96df9509a8"
     },
     "css/style.css": {
-      "bytes": 47182,
-      "sha256": "bf8cd6535f112a4fd6f96087e95c26e3bf0bdf32a3f264b504235c601f188f37"
+      "bytes": 48184,
+      "sha256": "aa0074b1785539a73c106dd963061de2c82c12aaf2f563904e6c7c0e436e7631"
     },
     "js/app.js": {
-      "bytes": 608610,
-      "sha256": "6b9d8863e0d4a6f787ae7a93050ef0d795fa2c4e8d37a42deaaeaae442631ae6"
+      "bytes": 618991,
+      "sha256": "f2435165611917573adb0a82406b19a9fbd38d6d7f6802c55b75049b2b170e7b"
+    },
+    "js/expr.js": {
+      "bytes": 162314,
+      "sha256": "532a6c0dbeb7187f97d778b6624745efcbbcc3a3903fec20105f3b761da6bfcb"
     }
   },
   "files": {
@@ -1297,8 +1311,8 @@
       "record_unit": "summary document",
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
-      "bytes": 11693,
-      "sha256": "515b6c37e42e26343b2ccf85c9c23598b653edbe4ba47b158f58b8f40b9ff301"
+      "bytes": 11883,
+      "sha256": "4e3c21eddf3cc05e1cf41680da6817d0e23cb20a646efd599e9fdc2ba08f6297"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
