@@ -288,7 +288,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-c1958956';
+const PAN_RELEASE_ID = '2026-12-18-f02909db';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -2240,29 +2240,29 @@ async function init() {
 
   try {
     const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv, tandemDoc, consProfiles] = await Promise.all([
-      fetchJsonMaybeGz('data/cytobands_hg38.json?r=c1958956'),
-      fetchJsonMaybeGz('data/ncorfs.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/epigenome_76.json?r=c1958956'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=c1958956'),
-      fetchJsonMaybeGz('data/hml2_322.json?r=c1958956'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/donors_377.json?r=c1958956'),
-      fetchJsonMaybeGz('data/fasta_catalog.json?r=c1958956'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=c1958956'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=c1958956').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=c1958956').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=c1958956').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=c1958956').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=c1958956').catch(() => ({ loci: [] })),
-      fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=c1958956').catch(() => ({ cons: {}, loci: {} })),
+      fetchJsonMaybeGz('data/cytobands_hg38.json?r=f02909db'),
+      fetchJsonMaybeGz('data/ncorfs.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/epigenome_76.json?r=f02909db'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=f02909db'),
+      fetchJsonMaybeGz('data/hml2_322.json?r=f02909db'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/donors_377.json?r=f02909db'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?r=f02909db'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=f02909db'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=f02909db').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=f02909db').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=f02909db').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=f02909db').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=f02909db').catch(() => ({ loci: [] })),
+      fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=f02909db').catch(() => ({ cons: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -5373,11 +5373,17 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
     return out;
   };
 
-  // Row 1 (y=36..58): Continuous retained genomic DNA backbone behind gene boxes (shows UTRs/spacers/broken DNA)
-  let row1Bg = `<rect x="${intX}" y="42" width="${intW}" height="10" rx="1" fill="#fff5f5" stroke="#fca5a5" stroke-width="0.7" stroke-dasharray="2.5,1.5"/>`;
+  // Single unified track (y=36..58): continuous retained genomic DNA & deletions backbone (shows UTRs/spacers/broken DNA)
+  let row1Bg = `<rect x="${intX}" y="41" width="${intW}" height="12" rx="1" fill="#fff5f5" stroke="#fca5a5" stroke-width="0.7" stroke-dasharray="2.5,1.5"/>`;
   p.cov.forEach(([a, b]) => {
     const sx = xC(a), sw = Math.max(1.5, xC(b) - sx);
-    row1Bg += `<rect x="${sx.toFixed(1)}" y="42" width="${sw.toFixed(1)}" height="10" rx="0.8" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.5"/>`;
+    const tip = `DNA retained in genome||${esc(p.cons || p.sub)}: ${a.toLocaleString()}–${b.toLocaleString()} bp (${(b - a).toLocaleString()} bp)`;
+    row1Bg += `<g data-tip="${tip}"><title>${tip.replace(/\|\|/g, ' · ')}</title><rect x="${sx.toFixed(1)}" y="41" width="${sw.toFixed(1)}" height="12" rx="0.8" fill="#cbd5e1" stroke="#64748b" stroke-width="0.6"/></g>`;
+  });
+  dels.forEach(([da, db]) => {
+    const dx = xC(da), dw = Math.max(2.5, xC(db) - dx);
+    const tip = `Deleted from genome||Missing −${(db - da).toLocaleString()} bp (${da.toLocaleString()}–${db.toLocaleString()} bp)`;
+    row1Bg += `<g data-tip="${tip}"><title>${tip.replace(/\|\|/g, ' · ')}</title><rect x="${dx.toFixed(1)}" y="41" width="${dw.toFixed(1)}" height="12" rx="0.6" fill="#fff5f5" stroke="#b91c1c" stroke-width="0.85" stroke-dasharray="2.5,1.5"/>${dw >= 7 ? `<line x1="${(dx + 1.5).toFixed(1)}" y1="51.5" x2="${(dx + dw - 1.5).toFixed(1)}" y2="42.5" stroke="#b91c1c" stroke-width="0.75" opacity="0.6"/>` : ''}</g>`;
   });
 
   // Gene / ORF boxes positioned at exact Dfam 4.0 / L1.3 consensus coordinates
@@ -5445,11 +5451,10 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
       const rx = xC(ra), rw = Math.max(2, xC(rb) - rx);
       box += `<rect x="${rx.toFixed(1)}" y="${by}" width="${rw.toFixed(1)}" height="${bh}" rx="0.8" fill="${retFill}" stroke="${retStroke}" stroke-width="0.75"/>`;
     });
-    // 3) Partial ORF or domain fragment overlay (keeps remaining retained DNA visible as solid slate!)
-    if (oProf && (oProf.isFragment || oProf.isPartial) && pInt > 0 && retSubs.length) {
-      const isF = oProf.isFragment;
-      const ovCol = isF ? '#d97706' : '#2b6cb0';
-      const ovStroke = isF ? '#92400e' : '#1e40af';
+    // 3) Partial ORF overlay only (short internal-ATG domain fragments stay solid slate as broken/non-coding DNA)
+    if (oProf && oProf.isPartial && pInt > 0 && retSubs.length) {
+      const ovCol = '#2b6cb0';
+      const ovStroke = '#1e40af';
       const [ra, rb] = retSubs[0];
       const rx = xC(ra);
       const maxRw = Math.max(6, xC(rb) - rx);
@@ -5479,8 +5484,8 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
       const bx = gx0 + Math.max(0.04, Math.min(0.96, oInfo.frac)) * gw;
       box += `<line x1="${bx.toFixed(1)}" y1="${by - 2}" x2="${bx.toFixed(1)}" y2="${by + bh + 2}" stroke="#991b1b" stroke-width="1.6"/>`;
       if (gw >= 45) queueLbl(bx, oInfo.tag || 'Break', true, dy);
-    } else if (oProf && (oProf.isFragment || oProf.isPartial) && pInt > 0 && gw >= 48) {
-      queueLbl(gcx, `${oProf.isFragment ? 'Frag' : 'Trunc'} ${oProf.pctCanon}%`, false, dy);
+    } else if (oProf && oProf.isPartial && pInt > 0 && gw >= 48) {
+      queueLbl(gcx, `Trunc ${oProf.pctCanon}%`, false, dy);
     }
 
     // Label text
@@ -5488,8 +5493,10 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
     let txt = nm;
     if (retFrac < 0.08) {
       txt = gw >= 44 ? `${nm} del` : nm;
-    } else if (oProf && (oProf.isFragment || oProf.isPartial) && pInt > 0) {
+    } else if (oProf && oProf.isPartial && pInt > 0) {
       txt = gw >= 66 ? `${nm} ${oProf.aa}aa · ${pInt}%` : `${nm} ${pInt}%`;
+    } else if (oProf && oProf.isFragment) {
+      txt = gw >= 50 ? `${nm} 0%` : nm;
     } else if (isRefIntactOnly) {
       txt = gw >= 66 ? `${nm} ${totAa}aa (ref OK)` : `${nm} OK`;
     } else if (pInt > 0) {
@@ -5503,7 +5510,11 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
     }
     const tipLines = [
       `${nm} (${Math.round(retFrac * 100)}% DNA retained in genome; consensus ${gm.s.toLocaleString()}–${gm.e.toLocaleString()} bp, ${gm.aa} aa)`,
-      oObj ? `HPRC Pfam ORF: ${oObj.n_int}/${nh || locusNh} (${pInt}%)${oProf?.isFragment ? ' · domain fragment' : (oProf?.isPartial ? ' · partial/truncated ORF' : '')}` : (isRefIntactOnly ? 'Intact ORF in GRCh38 (0 stops, 0 FS)' : (isL1 && l1 ? `HPRC LINE-1 intact: ${pInt}%` : 'No intact coding ORF scored')),
+      oObj
+        ? (oProf?.isFragment
+          ? `No canonical ORF (${oProf.aa}/${oProf.canon} aa internal-ATG Pfam stub in ${oObj.n_int}/${nh || locusNh} haps, ${pInt}%; not intact)`
+          : `HPRC Pfam ORF: ${oObj.n_int}/${nh || locusNh} (${pInt}%)${oProf?.isPartial ? ' · partial/truncated ORF' : ''}`)
+        : (isRefIntactOnly ? 'Intact ORF in GRCh38 (0 stops, 0 FS)' : (isL1 && l1 ? `HPRC LINE-1 intact: ${pInt}%` : 'No intact coding ORF scored')),
       brks.length ? `GRCh38 breaks (${brks.length}): ${brks.slice(0, 6).map(fmtConsBreakShort).join(', ')}${brks.length > 6 ? ` +${brks.length - 6} more` : ''}` : (gm.intact === false ? `Note: Dfam 4.0 ${p.gref || p.cons} consensus ${nm} itself lacks a continuous ORF` : ''),
       delSubs.length ? `Deleted inside ${nm}: ${delSubs.map(([a, b]) => `${Math.round(a)}–${Math.round(b)} bp`).join(', ')}` : '',
     ].filter(Boolean).join('||');
@@ -5568,24 +5579,17 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
     row2Ends = `<rect x="${intX + intW + 2}" y="68" width="${polyAW - 2}" height="12" rx="0.8" fill="#94a3b8"/>`;
   }
 
-  // Row 2 (y=68..80): Continuous DNA retention minimap bar (identical x-axis!)
-  let row2Body = `<line x1="${intX}" y1="74" x2="${intX + intW}" y2="74" stroke="#e2e8f0" stroke-width="1"/>`;
-  p.cov.forEach(([a, b]) => {
-    const sx = xC(a), sw = Math.max(1.5, xC(b) - sx);
-    row2Body += `<g data-tip="DNA retained in genome||${esc(p.cons || p.sub)}: ${a.toLocaleString()}–${b.toLocaleString()} bp (${(b - a).toLocaleString()} bp)"><rect x="${sx.toFixed(1)}" y="68" width="${sw.toFixed(1)}" height="12" rx="0.6" fill="#64748b"/></g>`;
-  });
-  dels.forEach(([da, db]) => {
-    const dx = xC(da), dw = Math.max(2.5, xC(db) - dx);
-    row2Body += `<g data-tip="Deleted from genome||Missing −${(db - da).toLocaleString()} bp (${da.toLocaleString()}–${db.toLocaleString()} bp)"><rect x="${dx.toFixed(1)}" y="68" width="${dw.toFixed(1)}" height="12" rx="0.6" fill="#fff5f5" stroke="#b91c1c" stroke-width="0.9" stroke-dasharray="2.5,1.5"/>${dw >= 7 ? `<line x1="${(dx + 1.5).toFixed(1)}" y1="78.5" x2="${(dx + dw - 1.5).toFixed(1)}" y2="69.5" stroke="#b91c1c" stroke-width="0.8" opacity="0.65"/>` : ''}</g>`;
-  });
-  // Nested TE insertions (purple inverted triangles)
+  // Nested TE insertions (purple triangles pointing up into bottom edge of the single track)
+  const hasInsLbl = ins.length > 0 && ins.length <= 3;
   let insSvg = '';
-  ins.forEach(([cpos, rep, bp, st], idx) => {
+  ins.forEach(([cpos, rep, bp, st]) => {
     const ix = xC(cpos);
-    insSvg += `<g data-tip="Nested TE insertion: ${esc(rep)}||+${Number(bp).toLocaleString()} bp (${esc(st || '.')}) at consensus ~${Number(cpos).toLocaleString()} bp"><polygon points="${(ix - 3.2).toFixed(1)},63.5 ${(ix + 3.2).toFixed(1)},63.5 ${ix.toFixed(1)},69" fill="#7c3aed"/>${ins.length <= 3 ? `<text x="${ix.toFixed(1)}" y="62.2" text-anchor="middle" font-size="6.1" font-weight="600" fill="#6d28d9">${esc(rep)}</text>` : ''}</g>`;
+    const tip = `Nested TE insertion: ${esc(rep)}||+${Number(bp).toLocaleString()} bp (${esc(st || '.')}) at consensus ~${Number(cpos).toLocaleString()} bp`;
+    insSvg += `<g data-tip="${tip}"><title>${tip.replace(/\|\|/g, ' · ')}</title><polygon points="${(ix - 3.2).toFixed(1)},64 ${(ix + 3.2).toFixed(1)},64 ${ix.toFixed(1)},58.2" fill="#7c3aed"/>${hasInsLbl ? `<text x="${ix.toFixed(1)}" y="70.2" text-anchor="middle" font-size="6.0" font-weight="600" fill="#6d28d9">${esc(rep)}</text>` : ''}</g>`;
   });
 
   // Scale ticks along internal consensus
+  const tickY = hasInsLbl ? 73 : (ins.length ? 66 : 62);
   const step = clen > 7000 ? 2000 : (clen > 3500 ? 1500 : 1000);
   const ticks = [0];
   for (let v = step; v < clen - step * 0.4; v += step) ticks.push(v);
@@ -5594,19 +5598,20 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
     const tx = xC(v);
     const anc = i === 0 ? 'start' : (i === ticks.length - 1 ? 'end' : 'middle');
     const lbl = v === 0 ? '0' : `${(v / 1000).toFixed(1)} kb`;
-    return `<line x1="${tx.toFixed(1)}" y1="81" x2="${tx.toFixed(1)}" y2="84" stroke="#94a3b8" stroke-width="0.8"/><text x="${tx.toFixed(1)}" y="91" text-anchor="${anc}" font-size="6.8" font-family="Menlo,Consolas,monospace" fill="#64748b">${lbl}</text>`;
+    return `<line x1="${tx.toFixed(1)}" y1="${tickY}" x2="${tx.toFixed(1)}" y2="${tickY + 3}" stroke="#94a3b8" stroke-width="0.8"/><text x="${tx.toFixed(1)}" y="${tickY + 10}" text-anchor="${anc}" font-size="6.8" font-family="Menlo,Consolas,monospace" fill="#64748b">${lbl}</text>`;
   }).join('');
 
   // TSD tags positioned cleanly at outer corners below LTRs / L1 ends
-  const tsdTagL = tsd ? `<text x="${padL}" y="91" font-size="6.5" font-family="Menlo,Consolas,monospace" fill="#0f172a" data-tip="5' TSD: ${esc(tsd.text)}">TSD ${esc(tsd.s5.slice(0, 8))}</text>` : '';
-  const tsdTagR = tsd ? `<text x="${540 - padR}" y="91" text-anchor="end" font-size="6.5" font-family="Menlo,Consolas,monospace" fill="#0f172a" data-tip="3' TSD: ${esc(tsd.text)}">${esc(tsd.s3.slice(0, 8))}</text>` : '';
+  const tsdTagL = tsd ? `<text x="${padL}" y="${tickY + 10}" font-size="6.5" font-family="Menlo,Consolas,monospace" fill="#0f172a" data-tip="5' TSD: ${esc(tsd.text)}">TSD ${esc(tsd.s5.slice(0, 8))}</text>` : '';
+  const tsdTagR = tsd ? `<text x="${540 - padR}" y="${tickY + 10}" text-anchor="end" font-size="6.5" font-family="Menlo,Consolas,monospace" fill="#0f172a" data-tip="3' TSD: ${esc(tsd.text)}">${esc(tsd.s3.slice(0, 8))}</text>` : '';
 
-  const legY = 104;
+  const legY = tickY + 23;
+  const vbH = legY - 4;
   const legendSvg = `<g transform="translate(6,${legY - 7})" font-size="6.9" fill="#475569">
     ${!isL1 ? `<rect x="0" y="0" width="8" height="6.5" rx="0.6" fill="#334155"/><text x="10.5" y="6">LTR present</text>` : ''}
     <rect x="${isL1 ? 0 : 62}" y="0" width="8" height="6.5" rx="0.6" fill="#cbd5e1" stroke="#475569" stroke-width="0.6"/><text x="${isL1 ? 10.5 : 72.5}" y="6">DNA retained (broken/non-coding)</text>
     <rect x="${isL1 ? 132 : 194}" y="0" width="8" height="6.5" rx="0.6" fill="#0b57a4"/><text x="${isL1 ? 142.5 : 204.5}" y="6">Intact ORF</text>
-    <rect x="${isL1 ? 188 : 250}" y="0" width="8" height="6.5" rx="0.6" fill="#d97706"/><text x="${isL1 ? 198.5 : 260.5}" y="6">Partial/frag</text>
+    <rect x="${isL1 ? 188 : 250}" y="0" width="8" height="6.5" rx="0.6" fill="#2b6cb0"/><text x="${isL1 ? 198.5 : 260.5}" y="6">Partial ORF</text>
     <rect x="${isL1 ? 248 : 310}" y="0" width="8" height="6.5" rx="0.6" fill="#fff5f5" stroke="#b91c1c" stroke-width="0.8" stroke-dasharray="1.8,1"/><text x="${isL1 ? 258.5 : 320.5}" y="6">Deleted</text>
     ${ins.length ? `<polygon points="${isL1 ? 298 : 360},0.5 ${isL1 ? 305 : 367},0.5 ${isL1 ? 301.5 : 363.5},6.5" fill="#7c3aed"/><text x="${isL1 ? 308 : 370}" y="6">Nested TE (${ins.length})</text>` : ''}
   </g>`;
@@ -5637,15 +5642,13 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
 
   const title = opts.heading || (isL1 ? `${p.sub || 'LINE-1'} architecture &amp; consensus breaks` : `${p.sub || x.fam || 'HERV'} provirus architecture &amp; coding status`);
   const topNote = activeGenes.length ? '' : `<text x="${intX + intW / 2}" y="31" text-anchor="middle" font-size="7.3" fill="#64748b">No intact canonical ORF coordinates in Dfam 4.0 consensus — showing retained genomic DNA &amp; deletions</text>`;
-  const svgHtml = `<div class="svg-flat"><div class="note-line" style="font-size:11px;font-weight:600;color:#475569;margin:0 0 3px;line-height:1.35;">${metaBits}</div><svg viewBox="0 10 540 100" width="100%" style="display:block;">
+  const svgHtml = `<div class="svg-flat"><div class="note-line" style="font-size:11px;font-weight:600;color:#475569;margin:0 0 3px;line-height:1.35;">${metaBits}</div><svg viewBox="0 10 540 ${vbH}" width="100%" style="display:block;">
     ${topNote}
     ${row1Bg}
     ${geneSvg}
     ${renderQueuedLbls()}
     ${row1Ends}
-    ${row2Body}
     ${insSvg}
-    ${row2Ends}
     ${tickSvg}
     ${tsdTagL}${tsdTagR}
     ${legendSvg}
@@ -5778,18 +5781,21 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
     const drawL1Box = (x0, w, p, lbl, info, oObj) => {
       const cx = x0 + w / 2;
       const prof = (!l1 && oObj) ? getOrfLengthProfile(oObj) : null;
-      if (prof && (prof.isFragment || prof.isPartial) && p > 0) {
+      if (prof && prof.isFragment && p > 0) {
+        const tip = `${lbl}: no canonical ORF (${prof.aa}/${prof.canon} aa internal-ATG Pfam stub in ${oObj.n_int}/${nhOf(oObj) || locusNh} haplotypes, ${p}%; not intact)`;
+        return `<g data-tip="${esc(tip)}"><title>${esc(tip)}</title><rect x="${x0}" y="24" width="${w}" height="25" rx="1" fill="#cbd5e1" stroke="#475569" stroke-width="0.75"/><text x="${cx}" y="40" text-anchor="middle" font-size="9" font-weight="600" fill="#0f172a">${esc(lbl.split(' ')[0])} 0%</text></g>`;
+      }
+      if (prof && prof.isPartial && p > 0) {
         const fracW = Math.max(12, Math.min(w - 6, Math.round((prof.pctCanon / 100) * w)));
-        const isF = prof.isFragment;
-        const fillC = isF ? '#d97706' : '#2b6cb0';
-        const strokeC = isF ? '#b45309' : '#1e40af';
-        const bgC = isF ? '#fffdf5' : '#f1f5f9';
-        const tag = `${isF ? 'Frag' : 'Trunc.'} ${prof.aa}/${prof.canon}aa${p < 95 ? ` (${100 - p}% abs)` : ''}`;
-        const tip = `${lbl}: ${isF ? 'domain fragment' : 'truncated/partial ORF'} (${prof.aa} aa modal, ${prof.pctCanon}% of ${prof.canon} aa canonical) in ${oObj.n_int}/${nhOf(oObj) || locusNh} haplotypes (${p}%)`;
+        const fillC = '#2b6cb0';
+        const strokeC = '#1e40af';
+        const bgC = '#f1f5f9';
+        const tag = `Trunc. ${prof.aa}/${prof.canon}aa${p < 95 ? ` (${100 - p}% abs)` : ''}`;
+        const tip = `${lbl}: truncated/partial ORF (${prof.aa} aa modal, ${prof.pctCanon}% of ${prof.canon} aa canonical) in ${oObj.n_int}/${nhOf(oObj) || locusNh} haplotypes (${p}%)`;
         return `<g data-tip="${esc(tip)}"><title>${esc(tip)}</title>
           <text x="${cx}" y="17" text-anchor="middle" font-size="7.3" font-weight="700" fill="${strokeC}">${esc(tag)}</text>
           <rect x="${x0}" y="24" width="${w}" height="25" rx="1" fill="${bgC}" stroke="${strokeC}" stroke-width="0.9" stroke-dasharray="3,2"/>
-          <rect x="${x0}" y="24" width="${fracW}" height="25" rx="1" fill="${fillC}" opacity="${isF ? '0.82' : '0.88'}"/>
+          <rect x="${x0}" y="24" width="${fracW}" height="25" rx="1" fill="${fillC}" opacity="0.88"/>
           <line x1="${x0 + fracW}" y1="22" x2="${x0 + fracW}" y2="51" stroke="${strokeC}" stroke-width="1.3" stroke-dasharray="2,1.5"/>
           <text x="${cx}" y="40" text-anchor="middle" font-size="8.8" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(`${lbl.split(' ')[0]} ${prof.aa}aa · ${p}%`)}</text>
         </g>`;
@@ -5895,7 +5901,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
     ? fullSpanStrip
     : ((isGeveEntry && (isFrag || allShortFrags))
       ? `<div style="margin-top:6px;padding:6px 8px;background:#fffbeb;border:1px solid #f5d08a;border-radius:2px;font-size:11.8px;line-height:1.45;color:#78350f;">
-          <strong>HPRC-genotyped partial element (${locBp ? locBp.toLocaleString() + ' bp' : 'partial'}):</strong> Genotyped across 754 HPRC Rel. 2–3 haplotypes using a legacy gEVE seed window${r.raw?.rm424_struct ? ` (RepeatMasker 4.2.4 classification: <strong>${esc(r.raw.rm424_struct.replace(/_/g, ' '))}</strong>, ${esc(r.raw.rm424_sub || '')})` : ''}. Any frame below canonical retroviral length (Gag &lt;350 aa, Pro &lt;110 aa, Pol &lt;500 aa, Env &lt;380 aa) is drawn proportionally as a <strong>domain fragment</strong>, not a full-length intact protein.
+          <strong>HPRC-genotyped partial element (${locBp ? locBp.toLocaleString() + ' bp' : 'partial'}):</strong> Genotyped across 754 HPRC Rel. 2–3 haplotypes using a legacy gEVE seed window${r.raw?.rm424_struct ? ` (RepeatMasker 4.2.4 classification: <strong>${esc(r.raw.rm424_struct.replace(/_/g, ' '))}</strong>, ${esc(r.raw.rm424_sub || '')})` : ''}. Any frame below canonical retroviral length (Gag &lt;350 aa, Pro &lt;110 aa, Pol &lt;500 aa, Env &lt;380 aa) is shown as <strong>broken/non-coding DNA</strong> (not an intact protein).
           <div id="geve-parent-provirus-note" style="display:none;margin-top:4px;color:#1f2937;"></div>
           ${sibHtml}
         </div>`
@@ -5922,23 +5928,31 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
     const p = oObj ? info.pctDisplay : pFallback;
     const prof = oObj ? getOrfLengthProfile(oObj) : null;
 
-    if (oObj && prof && (prof.isFragment || prof.isPartial) && p > 0) {
-      const isF = prof.isFragment;
-      const fracW = Math.max(8, Math.min(w - 5, Math.round((prof.pctCanon / 100) * w)));
-      const fillC = isF ? '#d97706' : '#2b6cb0';
-      const strokeC = isF ? '#92400e' : '#1e40af';
-      const bgC = isF ? '#fffdf5' : '#f1f5f9';
-      const kindWord = isF ? 'domain fragment' : 'truncated/partial ORF';
+    if (oObj && prof && prof.isFragment && p > 0) {
       const fragTip = [
-        `${lbl} ${kindWord} (${prof.aa} aa modal · ${prof.pctCanon}% of ~${prof.canon} aa canonical ${prof.label})`,
-        `Present as a ${prof.aa} aa ${isF ? 'stub' : 'truncated ORF'} in ${cntOf(oObj)} HPRC haplotypes (${p}%; ${Math.max(0, 100 - p)}% disrupted/absent) — NOT a full-length intact ${prof.label} protein`,
+        `${lbl}: no canonical ORF (${prof.aa}/${prof.canon} aa internal-ATG Pfam stub, ${prof.pctCanon}%)`,
+        `Chance internal-ATG stub present in ${cntOf(oObj)} HPRC haplotypes (${p}%); NOT an intact ${prof.label} protein`,
+        oObj.dom ? `Pfam: ${oObj.dom.replace(/;/g, ', ')}` : '',
+        oObj.brk ? `Break: ${formatBreakMechanism(oObj.brk)} (${oObj.brk.v})` : '',
+      ].filter(Boolean).join('||');
+      return `<g data-tip="${esc(fragTip)}"><title>${esc(fragTip.replace(/\|\|/g, ' · '))}</title><rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="#cbd5e1" stroke="#475569" stroke-width="0.75"/><text x="${cx}" y="39" text-anchor="middle" font-size="8.4" font-weight="600" fill="#0f172a">${esc(lbl)} 0%</text></g>`;
+    }
+
+    if (oObj && prof && prof.isPartial && p > 0) {
+      const fracW = Math.max(8, Math.min(w - 5, Math.round((prof.pctCanon / 100) * w)));
+      const fillC = '#2b6cb0';
+      const strokeC = '#1e40af';
+      const bgC = '#f1f5f9';
+      const fragTip = [
+        `${lbl} truncated/partial ORF (${prof.aa} aa modal · ${prof.pctCanon}% of ~${prof.canon} aa canonical ${prof.label})`,
+        `Present as a ${prof.aa} aa truncated ORF in ${cntOf(oObj)} HPRC haplotypes (${p}%; ${Math.max(0, 100 - p)}% disrupted/absent) — NOT a full-length intact ${prof.label} protein`,
         oObj.max_aa && oObj.max_aa > prof.aa ? `Max observed haplotype ORF: ${oObj.max_aa} aa` : '',
         oObj.dom ? `Pfam: ${oObj.dom.replace(/;/g, ', ')}` : '',
         oObj.brk ? `Break: ${formatBreakMechanism(oObj.brk)} (${oObj.brk.v})` : '',
       ].filter(Boolean).join('||');
       const topTagTxt = w >= 92
-        ? `${isF ? 'Frag' : 'Trunc.'} ${prof.pctCanon}%${p < 95 ? ` · ${100 - p}% abs` : ''}`
-        : `${isF ? 'Frag' : 'Trunc'} ${prof.pctCanon}%`;
+        ? `Trunc. ${prof.pctCanon}%${p < 95 ? ` · ${100 - p}% abs` : ''}`
+        : `Trunc ${prof.pctCanon}%`;
       const shortLbl = w >= 112
         ? `${lbl} ${prof.aa}aa · ${p}%`
         : (w >= 66 ? `${lbl} ${prof.aa}aa` : `${lbl} ${p}%`);
@@ -5946,7 +5960,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
       return `<g data-tip="${esc(fragTip)}"><title>${esc(fragTip)}</title>
         <text x="${cx}" y="17" text-anchor="middle" font-size="7.1" font-weight="700" fill="${strokeC}">${esc(topTagTxt)}</text>
         <rect x="${x0}" y="23" width="${w}" height="25" rx="1" fill="${bgC}" stroke="${strokeC}" stroke-width="0.9" stroke-dasharray="3,2"/>
-        <rect x="${x0}" y="23" width="${fracW}" height="25" rx="1" fill="${fillC}" opacity="${isF ? '0.82' : '0.88'}"/>
+        <rect x="${x0}" y="23" width="${fracW}" height="25" rx="1" fill="${fillC}" opacity="0.88"/>
         <line x1="${x0 + fracW}" y1="21" x2="${x0 + fracW}" y2="50" stroke="${strokeC}" stroke-width="1.3" stroke-dasharray="2,1.5"/>
         <text x="${cx}" y="39" text-anchor="middle" font-size="8.0" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(shortLbl)}</text>
         ${subPct}
@@ -5997,7 +6011,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
   const mechNoteFor = (oObj, baseTxt, gKey = '') => {
     const prof = oObj ? getOrfLengthProfile(oObj) : null;
     const fragPref = (prof && prof.isFragment)
-      ? `Domain fragment: ${prof.aa}/${prof.canon} aa (${prof.pctCanon}%) · `
+      ? `No canonical ORF (${prof.aa}/${prof.canon} aa internal-ATG Pfam stub, ${prof.pctCanon}%, not intact) · `
       : ((prof && prof.isPartial) ? `Truncated/partial ORF: ${prof.aa}/${prof.canon} aa (${prof.pctCanon}%) · ` : '');
     if (oObj?.brk) return `${fragPref}${formatBreakMechanism(oObj.brk)} (${oObj.brk.v}) · ${baseTxt}`;
     const cBrk = gKey ? formatConsGeneBreaksInline(hervProf?.gb?.[gKey], 3) : '';
@@ -6007,7 +6021,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
   const routeIntactCell = (oObj, pVal) => {
     if (!oObj) return isGeveEntry && isFrag ? 'Not in seed window' : `0/${locusNh} (0%)`;
     const prof = getOrfLengthProfile(oObj);
-    if (prof.isFragment && pVal > 0) return `<span style="color:#92400e;"><strong>${cntOf(oObj)}</strong> (${pVal}% · ${prof.aa} aa frag)</span>`;
+    if (prof.isFragment && pVal > 0) return `<span class="note-line">0% intact <small>(${prof.aa}/${prof.canon} aa internal-ATG stub in ${cntOf(oObj)})</small></span>`;
     if (prof.isPartial && pVal > 0) return `<span style="color:#1e40af;"><strong>${cntOf(oObj)}</strong> (${pVal}% · partial ${prof.aa}/${prof.canon} aa)</span>`;
     return `<strong>${cntOf(oObj)}</strong> (${pVal}%)`;
   };
@@ -6022,7 +6036,7 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
           : `Class I / HERV (${esc(r.raw?.sub || r.raw?.fam || hervProf.sub)}) provirus architecture`));
     const isSpuma = clade === 'spuma_hervl';
     const isBeta = clade === 'beta_hervk';
-    const gagReqNote = pGag === 0 ? ' · no Gag ORF (cannot form Gag-Pro-Pol)' : '';
+    const gagReqNote = (pGag === 0 || (byFt.gag && getOrfLengthProfile(byFt.gag).isFragment)) ? ' · no Gag ORF (cannot form Gag-Pro-Pol)' : '';
     const routeTbl = `<div class="table-surface"><table>
       <thead><tr><th>Canonical Route</th><th>Mechanism / Exact Breaks</th><th>Domain ORF Status</th></tr></thead>
       <tbody>
@@ -6837,9 +6851,9 @@ function renderWhatVariesHere(r, linkedOrfs, l1) {
         const subMeta = o.brk ? `${nh} HPRC haplotypes · ${o.brk.v}` : `${nh} HPRC haplotypes`;
         const profO = getOrfLengthProfile(o);
         const okLbl = profO.isFragment
-          ? `Domain fragment (${profO.aa}/${profO.canon} aa)`
+          ? `Internal-ATG stub only (${profO.aa}/${profO.canon} aa, not intact)`
           : (profO.isPartial ? `Truncated ORF (${profO.aa}/${profO.canon} aa)` : `Full-length Pfam ORF (${profO.aa} aa)`);
-        const okCls = profO.isFragment ? 'seg-alt' : 'seg-ok';
+        const okCls = profO.isFragment ? 'seg-miss' : 'seg-ok';
         rows.push(renderProbRow(`${fl.title} domain scan (${profO.aa} aa modal, ${profO.pctCanon}% canonical)`, subMeta, [
           { lbl: okLbl, pct: p, cnt: `${nOk}/${nh}`, cls: okCls },
           { lbl: disLbl, pct: Math.max(0, 100 - p), cnt: `${Math.max(0, nh - nOk)}/${nh}`, cls: disCls },
@@ -7466,9 +7480,25 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
         const canon = d.canon || CANON_LEN[gKey] || 600;
         const absPct = Math.round(((d.abs || 0) / tot) * 100);
         const delPct = Math.round(((d.del || 0) / tot) * 100);
-        if ((d.abs || 0) / tot >= 0.5 && pVal === 0) return { mode: 'abs', tag: `Deleted (${absPct}%)`, pct: absPct, n: d.abs || 0, tot, canon };
+        const otherBreakdown = excl => {
+          const parts = [];
+          if (excl !== 'del' && d.del) parts.push(`${d.del} del`);
+          if (excl !== 'abs' && d.abs) parts.push(`${d.abs} absent/del`);
+          if (excl !== 'fs' && d.fs) parts.push(`${d.fs} FS`);
+          if (excl !== 'stop' && d.stop) parts.push(`${d.stop} stop`);
+          if (excl !== 'start' && d.start) parts.push(`${d.start} start lost`);
+          if (excl !== 'ins' && d.ins) parts.push(`${d.ins} ins`);
+          if (excl !== 'miss' && d.miss) parts.push(`${d.miss} other/uncalled`);
+          if (d.ok) parts.push(`${d.ok} intact`);
+          return parts.join(', ');
+        };
+        if ((d.abs || 0) / tot >= 0.5 && pVal === 0) {
+          const rest = tot - (d.abs || 0);
+          return { mode: 'abs', tag: `Deleted (${absPct}%)`, pct: absPct, n: d.abs || 0, tot, canon, rest, otherNote: rest > 0 ? otherBreakdown('abs') : '' };
+        }
         if ((d.del || 0) / tot >= 0.5 && pVal === 0) {
-          return { mode: 'del', tag: `${d.pos || 'Major del'} (${delPct}%)`, pct: delPct, n: d.del || 0, tot, dels: d.dels || null, canon };
+          const rest = tot - (d.del || 0);
+          return { mode: 'del', tag: `${d.pos || 'Major del'} (${delPct}%)`, pct: delPct, n: d.del || 0, tot, dels: d.dels || null, canon, rest, otherNote: rest > 0 ? otherBreakdown('del') : '' };
         }
         const disN = tot - (d.ok || 0);
         const disPct = Math.round((disN / tot) * 100);
@@ -7573,7 +7603,9 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     const st = domainState(gKey, pVal);
     if (st.mode === 'abs') {
       const absLbl = st.pct != null && st.pct < 100 ? `${lbl} del (${st.pct}%)` : `${lbl} deleted`;
-      return wrap(`<g data-tip="${esc(`${lbl}: ${st.tag || 'Deleted'}${st.tot ? ` (${st.n}/${st.tot} haps)` : ''}`)}"><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff5f5" stroke="#b91c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" fill="#991b1b">${esc(absLbl)}</text></g>`);
+      const absTip = `${lbl}: ${st.tag || 'Deleted'}${st.tot ? ` (${st.n}/${st.tot} haps)` : ''}${st.otherNote ? `||0% intact · other ${st.rest}/${st.tot}: ${st.otherNote}` : (st.tot ? '||0% intact' : '')}`;
+      if (st.otherNote && st.pct < 100) queueLabel(cx, `0% intact · ${st.otherNote}`, false, dy);
+      return wrap(`<g data-tip="${esc(absTip)}"><title>${esc(absTip.replace(/\|\|/g, ' · '))}</title><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff5f5" stroke="#b91c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" fill="#991b1b">${esc(absLbl)}</text></g>`);
     }
     if (st.mode === 'unscored') {
       return wrap(`<g data-tip="${esc(lbl)}||${esc(st.tag)} present vs. K108a||ORF-level reading-frame intactness is not yet scored for this non-reference allele"><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#dce8f5" stroke="#5b8cc2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.2" font-weight="600" fill="#1e3a5f">${esc(lbl)} (${esc(st.tag)})</text></g>`);
@@ -7621,14 +7653,18 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
       const gapMidX = Math.max(x0 + 22, Math.min(x0 + w - 22, x0 + (((biggestGap[0] + biggestGap[1]) / 2) / canon) * w));
       const pctBit = st.pct != null ? ` (${st.pct}%)` : '';
       const delDesc = merged.length === 1 ? `del ${merged[0][0] + 1}–${merged[0][1]}aa${pctBit}` : st.tag;
-      queueLabel(gapMidX, delDesc, false, dy);
-      svg += `<text x="${cx}" y="41" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(lbl)} ${st.mode === 'del' ? 'trunc.' : pVal + '%'}</text>`;
-      return wrap(`<g><title>${esc(lbl)}: ${esc(st.tag)} (breaks at AA ${merged.map(([a, b]) => `${a + 1}-${b}`).join(', ')} of ${canon} aa)</title>${svg}</g>`);
+      const topDelTxt = (st.mode === 'del' && st.otherNote && st.pct < 100) ? `${delDesc} · ${st.otherNote}` : delDesc;
+      queueLabel(gapMidX, topDelTxt, false, dy);
+      svg += `<text x="${cx}" y="41" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(lbl)} ${st.mode === 'del' ? '0%' : pVal + '%'}</text>`;
+      const delTip = `${lbl}: ${st.tag} (breaks at AA ${merged.map(([a, b]) => `${a + 1}-${b}`).join(', ')} of ${canon} aa)${st.mode === 'del' ? (st.otherNote ? `||0% intact · other ${st.rest}/${st.tot}: ${st.otherNote}` : '||0% intact') : ''}`;
+      return wrap(`<g data-tip="${esc(delTip)}"><title>${esc(delTip.replace(/\|\|/g, ' · '))}</title>${svg}</g>`);
     }
 
     if (st.mode === 'del') {
-      queueLabel(cx, st.tag, false, dy);
-      return wrap(`<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff7f7" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" font-weight="600" fill="#8b1a1a">${esc(lbl)} trunc.</text>`);
+      const topDelTxt = (st.otherNote && st.pct < 100) ? `${st.tag} · ${st.otherNote}` : st.tag;
+      queueLabel(cx, topDelTxt, false, dy);
+      const delTip = `${lbl}: ${st.tag}${st.tot ? ` (${st.n}/${st.tot} haps)` : ''}${st.otherNote ? `||0% intact · other ${st.rest}/${st.tot}: ${st.otherNote}` : '||0% intact'}`;
+      return wrap(`<g data-tip="${esc(delTip)}"><title>${esc(delTip.replace(/\|\|/g, ' · '))}</title><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fff7f7" stroke="#a61c1c" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" font-weight="600" fill="#8b1a1a">${esc(lbl)} 0%</text></g>`);
     }
 
     // Exact localized frameshift or stop break(s) right through the box at proportional AA coordinate(s)
@@ -9989,7 +10025,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
               ? `<span class="sub" style="color:var(--warn);font-weight:600;">${esc(formatBreakMechanism(o.brk))}</span>`
               : '';
             const fragTag = prof.isFragment
-              ? `<span class="sub" style="color:#92400e;font-weight:600;">Domain fragment (~${prof.pctCanon}% of ~${prof.canon} aa ${prof.label})</span>`
+              ? `<span class="sub" style="color:var(--muted);">Internal-ATG stub (~${prof.pctCanon}% of ~${prof.canon} aa ${prof.label}, not intact)</span>`
               : (modalShort ? `<span class="sub" style="color:#92400e;font-weight:600;">Includes truncated ORF (modal ${o.mod_aa} vs. ~${prof.canon} aa)</span>` : '');
             const lenText = o.isCuratedRoute ? `${o.mod_aa} aa canonical` : formatOrfRefToModal(o);
             const rtInfo = !o.isCuratedRoute ? rtMap[String(o.ft || '').toLowerCase()] : null;
@@ -10010,7 +10046,9 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
             ].filter(Boolean).join('||');
             const rateCellHtml = nh == null
               ? `<span style="color:#92400e;">Withheld</span><span class="sub">${o.n_int} intact (no 754-hap denom)</span>${canonSub}`
-              : `${prof.isFragment ? `<span style="color:#92400e;">${((vFreq ?? 0) * 100).toFixed(1)}% frag</span>` : `${((vFreq ?? 0) * 100).toFixed(1)}%`}<span class="sub">${o.n_int}/${nh}</span>${canonSub}`;
+              : (prof.isFragment
+                ? `<span class="note-line">0% intact</span><span class="sub">${o.n_int}/${nh} carry ${prof.aa} aa stub</span>${canonSub}`
+                : `${((vFreq ?? 0) * 100).toFixed(1)}%<span class="sub">${o.n_int}/${nh}</span>${canonSub}`);
             return `<tr data-tip="${esc(rowTip)}">
               <td><strong class="mono">${esc(fl.title)}</strong>${fragTag}${brkNote}<span class="sub">${esc(trimText(o.isCuratedRoute ? o.dom : humanizePfamDomains(o.dom), 44))}</span></td>
               <td class="mono">${esc(lenText)}${o.n_res ? `<span class="sub">${o.n_res} restoration calls</span>` : ''}</td>

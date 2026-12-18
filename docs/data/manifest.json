@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-c1958956",
-  "release_short_id": "c1958956",
+  "release_id": "2026-12-18-f02909db",
+  "release_short_id": "f02909db",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1263,19 +1263,19 @@
   "assets": {
     "index.html": {
       "bytes": 72549,
-      "sha256": "8f4c513af924964213ec3f4ff0ebef00caeab350c7b369f1c954267849b06733"
+      "sha256": "e9dbafd3b731c6384ae7610522df4885e6dd0515315a6b1b9290aba1c99615be"
     },
     "css/style.css": {
       "bytes": 48184,
       "sha256": "aa0074b1785539a73c106dd963061de2c82c12aaf2f563904e6c7c0e436e7631"
     },
     "js/app.js": {
-      "bytes": 620155,
-      "sha256": "5700c7757641540db61cd526ebf93aca4f0c26ee9575c1a7f8c6e090d643ee78"
+      "bytes": 623223,
+      "sha256": "b37993a84e146b5abb71d7299ab1b097a3fa591fcd8d8ef6964b250bd77ae047"
     },
     "js/expr.js": {
-      "bytes": 162314,
-      "sha256": "967f3a6df09cded05a9b6fc3c9daaaf4c6f23670516883c0a4e42059ec3c3cc8"
+      "bytes": 162399,
+      "sha256": "6e36b5890a17ff1dcabf33a6282109e9f6d5769489fc3e03166b2f13c2276d0d"
     }
   },
   "files": {
@@ -1325,8 +1325,8 @@
       "record_unit": "haplotype-level diversity summary",
       "count": 2311,
       "source_and_release": "HPRC Rel. 2-3 haplotype matrices for conditional stratification",
-      "bytes": 94692,
-      "sha256": "521ab0a68e46174397ddab511dd12efba5ea2a72ab10efa159ed07275a61be97"
+      "bytes": 94544,
+      "sha256": "417f71d64d321132ade20ec3a39bf6313c63599479026ac17435ee594281cfa5"
     },
     "hml2_322.json": {
       "record_unit": "HML-2 catalog record",
@@ -1487,7 +1487,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "6be8b1b68d333c9a5fb385723bef5816de61b6af3fadb1f9de042778f0353cf1"
+      "sha256": "bd48f81a7b406d18fe72a0cbb0ef9bb0019d22a3b035f5824ea11b6cec9bdee1"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",

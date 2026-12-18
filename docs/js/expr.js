@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=c1958956';
+  const EXPR_REL_STAMP = '?r=f02909db';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const MAX_EXPORT_ROWS = 25000;
   const GROUP_BIN_LRU_MAX = 24;
@@ -264,7 +264,7 @@
       const pv = isLog ? Math.log2(v + 1) : v;
       const w = v > 0 ? Math.max(1.2, (pv / scaleMax) * 100) : 0;
       const col = it.color || 'var(--bar-fill)';
-      const tag = it.badge ? ` <span class="ex-mini-badge">${esc(it.badge)}</span>` : '';
+      const tag = it.badge ? ` <span class="ex-mini-badge"${it.badgeTip ? ` title="${esc(it.badgeTip)}"` : ''}>${esc(it.badge)}</span>` : '';
       const right = it.right != null ? it.right : `${fmtTpm(v)} TPM`;
       return `<div class="bar-row ex-bar-row${it.highlight ? ' is-hi' : ''}" title="${esc(it.tip || `${it.label}: ${fmtTpm(v)} TPM`)}">
         <span class="ex-bar-lbl">${esc(it.label)}${tag}</span>
@@ -615,6 +615,9 @@
         const isLaml = g.code === 'TCGA_TUM::LAML';
         const is75 = g.qc_flag === 'higher_depth_75bp_library';
         const badge = isLaml ? 'QC 2.83×' : (is75 ? '75bp' : '');
+        const badgeTip = isLaml
+          ? '2.83x non-exonic retroelement-to-gene coverage ratio (no bone-marrow normal in GTEx v8); excluded from default cancer-specificity tiers'
+          : (is75 ? '75 bp RNA-seq reads (vs. ~48-50 bp in most other TCGA cohorts; slightly higher repeat mappability; coverage-TPM normalizes read length)' : '');
         const label = g.source === 'tcga_tumor' ? `${g.project}`
           : (g.source === 'tcga_normal' ? `${g.project} norm` : g.label);
         const col = g.source === 'tcga_tumor' ? (isLaml ? '#9a3412' : '#0b57a4')
@@ -622,11 +625,14 @@
             : (g.category === 'germ' || g.category === 'pituitary' ? '#7c3aed' : '#475569'));
         const rightParts = [`${fmtTpm(v)}`];
         if (p != null) rightParts.push(`${Number(p).toFixed(0)}%>1`);
+        const qcTxt = is75
+          ? '75 bp RNA-seq reads (vs. ~48-50 bp in most TCGA cohorts)'
+          : (isLaml ? '2.83x non-exonic retro/gene ratio; excl. default tiers' : (g.qc_flag || ''));
         return {
-          id: g.id, label, val: v == null ? 0 : Number(v), badge, col, color: col,
-          highlight: g.code === 'GTEX::Kidney - Medulla' || g.code === 'GTEX::Kidney - Cortex',
+          id: g.id, label, val: v == null ? 0 : Number(v), badge, badgeTip, col, color: col,
+          highlight: false,
           right: rightParts.join(' · '),
-          tip: `${g.code} (n=${g.n_ok}): median ${fmtTpm(v)} TPM${p != null ? `, ${Number(p).toFixed(1)}% >1 TPM` : ''}${p90 != null ? `, p90 ${fmtTpm(p90)} TPM` : ''}${g.qc_flag ? ` · QC: ${g.qc_flag}` : ''}`,
+          tip: `${g.code} (n=${g.n_ok}): median ${fmtTpm(v)} TPM${p != null ? `, ${Number(p).toFixed(1)}% >1 TPM` : ''}${p90 != null ? `, p90 ${fmtTpm(p90)} TPM` : ''}${qcTxt ? ` · ${qcTxt}` : ''}`,
         };
       });
       arr = arr.filter(x => medArr[x.id] != null && !Number.isNaN(medArr[x.id]));
@@ -640,16 +646,6 @@
     const gtex = buildGroupItems(g => g.source === 'gtex', expandAll ? 0 : (opts.gtexLimit || 10));
     const globalMax = Math.max(tum.maxV, norm.maxV, gtex.maxV, 0.25);
 
-    const medG = groups.find(g => g.code === 'GTEX::Kidney - Medulla');
-    const corG = groups.find(g => g.code === 'GTEX::Kidney - Cortex');
-    const kidStrip = (medG && corG && medArr[medG.id] != null && medArr[corG.id] != null)
-      ? `<div class="ex-kid-strip">
-          <span><strong>GTEx v8 Kidney - Medulla</strong> (n=${medG.n_ok}): <code class="mono">${fmtTpm(medArr[medG.id])} TPM</code>${pctArr ? ` (${Number(pctArr[medG.id]).toFixed(0)}% >1)` : ''}</span>
-          <span class="sep-dot">&middot;</span>
-          <span><strong>Kidney - Cortex</strong> (n=${corG.n_ok}): <code class="mono">${fmtTpm(medArr[corG.id])} TPM</code>${pctArr ? ` (${Number(pctArr[corG.id]).toFixed(0)}% >1)` : ''}</span>
-        </div>`
-      : '';
-
     const ctrl = `<div class="ex-ctrl-row">
       <span class="note-line">Metric: <code>recount3_coverage_TPM</code> (median TPM &middot; % samples &gt;1 TPM)</span>
       <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
@@ -661,13 +657,13 @@
       </span>
     </div>`;
 
-    return `${ctrl}${kidStrip}
+    return `${ctrl}
       <div class="ex-prof-grid">
         ${tum.total ? `<div><h5>TCGA Tumors (${tum.shown.length}/${tum.total})</h5>${renderBarList(tum.shown, globalMax, { log: isLog })}</div>` : ''}
         ${norm.total ? `<div><h5>TCGA Matched Normals (${norm.shown.length}/${norm.total})</h5>${renderBarList(norm.shown, globalMax, { log: isLog })}</div>` : ''}
         ${gtex.total ? `<div><h5>GTEx v8 Tissues (${gtex.shown.length}/${gtex.total})</h5>${renderBarList(gtex.shown, globalMax, { log: isLog })}</div>` : ''}
       </div>
-      <p class="note-line" style="font-size:11px;margin-top:5px;">STAR coverage TPM (not EM). <code>LAML</code> excluded from default tiers; <code>ESCA</code>/<code>OV</code>/<code>STAD</code> are 75-bp.</p>`;
+      <p class="note-line" style="font-size:11px;margin-top:5px;">STAR coverage TPM (not EM). <code>LAML</code> excluded from default tiers; <code>ESCA</code>/<code>OV</code>/<code>STAD</code> use 75-bp reads (vs. ~48&ndash;50 bp in most other TCGA cohorts).</p>`;
   }
 
   function renderCatSchematicForExpr(catRec) {
@@ -737,9 +733,9 @@
     <div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts</h4>
       <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button></div>
     </div>
-    <div class="sheet-sec"><h4>12-sample public kidney dual-EM</h4>
-      <div id="ex-dr-kid"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Compare dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
-    </div>`;
+    <details class="sheet-sec" style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">Secondary: 12-sample public kidney dual-EM comparison</summary>
+      <div id="ex-dr-kid" style="margin-top:6px;"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Load dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
+    </details>`;
 
     const drTitle = (catRec && catRec.kind === 'hml2') ? `${catRec.name} · ${loc.id}` : loc.id;
     openExprDrawer(drTitle, `HML-2 · ${loc.chrom}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()}`, renderBody(), () => openHml2ExprDrawer(entry, { fromBack: true }), navOpts);
@@ -779,7 +775,6 @@
     const maxTum = decodeU16Tpm(row[18]), topPct1 = row[19] / 2;
     const maxSom = decodeU16Tpm(row[20]), maxNorm = decodeU16Tpm(row[21]);
     const testis = decodeU16Tpm(row[22]), pit = decodeU16Tpm(row[23]);
-    const medulla = decodeU16Tpm(row[24]), cortex = decodeU16Tpm(row[25]);
     const catRec = findCatalogRecord(chrom, start, end, id, cls === 'GENE' ? id : null);
     const catSchem = renderCatSchematicForExpr(catRec);
     const title = cls === 'GENE' && sub ? `${sub} (${id})` : (catRec && catRec.kind === 'hml2' ? `${catRec.name} · ${id}` : id);
@@ -801,7 +796,6 @@
         <dt>Top TCGA tumor</dt><dd>${topTumG ? `<strong>${esc(topTumG.project)}</strong>: ${fmtTpm(maxTum)} TPM (${topPct1.toFixed(1)}% &gt;1 TPM; excl. LAML)` : '—'}</dd>
         <dt>Max GTEx somatic</dt><dd>${fmtTpm(maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(maxNorm)} TPM</dd>
         <dt>Testis / Pituitary</dt><dd>${fmtTpm(testis)} / ${fmtTpm(pit)} TPM</dd>
-        <dt>Kidney (GTEx v8)</dt><dd>Medulla ${fmtTpm(medulla)} TPM (n=4) &middot; Cortex ${fmtTpm(cortex)} TPM (n=85)</dd>
       </dl>
       <div class="link-bar" style="margin-top:8px;">
         ${catRec ? `<button type="button" class="btn btn-sm btn-primary" onclick="openRecordSheet(DB.byUid['${esc(catRec.uid)}'])">Open in Catalog &rarr;</button>` : ''}
@@ -821,9 +815,9 @@
     ${cls !== 'GENE' ? `<div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts</h4>
       <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button></div>
     </div>` : ''}
-    ${cls === 'LTR' ? `<div class="sheet-sec"><h4>12-sample public kidney dual-EM</h4>
-      <div id="ex-dr-kid"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Compare dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
-    </div>` : ''}`;
+    ${cls === 'LTR' ? `<details class="sheet-sec" style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">Secondary: 12-sample public kidney dual-EM comparison</summary>
+      <div id="ex-dr-kid" style="margin-top:6px;"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Load dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
+    </details>` : ''}`;
 
     openExprDrawer(title, `${cls} · ${chrom}:${start.toLocaleString()}–${end.toLocaleString()}`, html, () => openIndexedFeatureDrawer(row, { fromBack: true }), navOpts);
 
@@ -1086,7 +1080,6 @@
           <dt>Top TCGA tumor</dt><dd>${topG ? `<strong>${esc(topG.project)}</strong>: ${fmtTpm(decodeU16Tpm(best[18]))} TPM (${(best[19] / 2).toFixed(1)}% &gt;1)` : '—'}</dd>
           <dt>Max somatic / norm</dt><dd>${fmtTpm(decodeU16Tpm(best[20]))} / ${fmtTpm(decodeU16Tpm(best[21]))} TPM</dd>
           <dt>Testis / Pituitary</dt><dd>${fmtTpm(decodeU16Tpm(best[22]))} / ${fmtTpm(decodeU16Tpm(best[23]))} TPM</dd>
-          <dt>Kidney (GTEx v8)</dt><dd>Medulla ${fmtTpm(decodeU16Tpm(best[24]))} &middot; Cortex ${fmtTpm(decodeU16Tpm(best[25]))} TPM</dd>
         </dl>
         <div class="link-bar" style="margin-top:6px;">
           <button type="button" class="btn btn-sm btn-primary" id="rc3-open-full-dr">Load 33 TCGA / 111-group profile &rarr;</button>
@@ -1290,20 +1283,19 @@
 
     root.innerHTML = `<div class="page-full">
       <h1>Expression, exonization &amp; cancer splicing</h1>
-      <p class="lead"><strong>${nTum} TCGA tumors</strong>, <strong>${nNorm} TCGA matched normals</strong>, and <strong>${nGtex} GTEx v8 tissues</strong> (${gm.n_samples_total_ok.toLocaleString()} samples; ${gm.n_features_indexed.toLocaleString()} indexed retrotransposons and GENCODE v50 genes) from <code>recount3</code>, plus dual-mode EM kidney profiling (12 public runs).</p>
+      <p class="lead"><strong>${nTum} TCGA tumors</strong>, <strong>${nNorm} TCGA matched normals</strong>, and <strong>${nGtex} GTEx v8 tissues</strong> (${gm.n_samples_total_ok.toLocaleString()} samples; ${gm.n_features_indexed.toLocaleString()} indexed retrotransposons and GENCODE v50 genes) from <code>recount3</code>.</p>
 
       <div class="view-tabs" id="expr-sub-tabs" style="margin-bottom:10px;">
         <button type="button" class="view-tab active" data-esub="features">GTEx + TCGA (recount3)</button>
         <button type="button" class="view-tab" data-esub="exonized">Exonized TEs (417,814)</button>
         <button type="button" class="view-tab" data-esub="splicing">Cancer Splicing</button>
-        <button type="button" class="view-tab" data-esub="kidney">Kidney Medulla vs. Cortex (Dual EM)</button>
         <div class="view-tab-right">
-          <details class="inline-menu">
+          <details class="inline-menu" id="expr-methods-menu">
             <summary>Methods &amp; QC &#9662;</summary>
             <div class="inline-menu-pop right" style="width:360px;padding:10px 12px;font-size:11.8px;line-height:1.48;color:var(--ink);white-space:normal;">
               <p style="margin:0 0 6px;"><strong>recount3:</strong> STAR coverage depth normalized to TPM over GENCODE v50 primary genes + non-exonic stitched HERV/LTRs (<code>recount3_coverage_TPM</code>, not Telescope EM). No DNA repeats.</p>
-              <p style="margin:0 0 6px;"><strong>Cohort QC:</strong> <code>TCGA_TUM::LAML</code> (2.83&times; non-exonic retro/gene ratio; no bone-marrow normal in GTEx v8) is excluded from default cancer-specificity tiers but remains selectable directly. <code>ESCA</code>/<code>OV</code>/<code>STAD</code> are higher-depth 75-bp libraries.</p>
-              <p style="margin:0 0 6px;"><strong>Kidney dual-EM:</strong> STAR 2.7.11b + <code>telescope_fast 1.0.3-patched1</code> across 12 public runs (<code>p1</code> = PRJNA638927 3+3; <code>p2</code> = PRJNA878298 3+3, cortex more mRNA-enriched). Primary = HERV-only + 75 non-ref EM (GENCODE-independent); secondary = unified 602,056-feature GENCODE v49+HERV EM (use primary when <code>host_sub_valid=0</code>); overlap classes and recount3 comparisons use GENCODE v50.</p>
+              <p style="margin:0 0 6px;"><strong>Cohort QC:</strong> <code>TCGA_TUM::LAML</code> (2.83&times; non-exonic retro/gene ratio; no bone-marrow normal in GTEx v8) is excluded from default cancer-specificity tiers but remains selectable directly. <code>ESCA</code>/<code>OV</code>/<code>STAD</code> were sequenced with 75-bp reads (vs. ~48&ndash;50 bp in most other TCGA cohorts), giving slightly higher mappability in repeats.</p>
+              <p style="margin:0 0 6px;"><strong>Secondary kidney dual-EM (n=12):</strong> Because GTEx v8 <code>Kidney - Medulla</code> has only n=4 samples and was absent from Burn et al. 2022, a separate STAR 2.7.11b + <code>telescope_fast</code> table across 12 public runs (PRJNA638927 3+3; PRJNA878298 3+3; legacy GENCODE v49 secondary EM) is retained: <button type="button" class="act-link" id="btn-open-kidney-sub">Open kidney dual-EM table &rarr;</button></p>
               <p style="margin:0;color:var(--muted);">Raw dbGaP GTEx/TCGA BAMs (for repeat-aware EM on non-reference insertions) are not included under Pax Tier 1 HPC policy.</p>
             </div>
           </details>
@@ -1515,6 +1507,11 @@
     root.querySelectorAll('#expr-sub-tabs .view-tab').forEach(btn => {
       btn.onclick = () => switchExprSub(btn.dataset.esub);
     });
+    const kidOpenBtn = document.getElementById('btn-open-kidney-sub');
+    if (kidOpenBtn) kidOpenBtn.onclick = () => {
+      document.getElementById('expr-methods-menu')?.removeAttribute('open');
+      switchExprSub('kidney');
+    };
 
     // Wire sub-view 1 controls
     document.getElementById('ef-cls').onchange = onExprClassChange;
@@ -1725,7 +1722,7 @@
     const grpColTh = grpObj ? `<th class="num">${esc(grpObj.source === 'gtex' ? trimText(grpObj.label, 20) : `${grpObj.project} ${grpObj.source === 'tcga_tumor' ? 'Tum' : 'Norm'}`)}</th>` : '';
     document.getElementById('ef-thead').innerHTML = `<tr>
       <th>Feature / Subfamily</th><th>GRCh38</th><th>Tier / Flags</th>${grpColTh}
-      <th>Top TCGA Tumor</th><th class="num">Max Somatic</th><th class="num">Kidney Med / Cor</th><th class="num">Testis</th>
+      <th>Top TCGA Tumor</th><th class="num">Max Somatic</th><th class="num">Testis</th>
     </tr>`;
 
     let hits = [];
@@ -1822,7 +1819,7 @@
     const gid = STATE.feat.activeGid, bin = getActiveGroupBin();
     const slice = hits.slice((page - 1) * EXPR_PAGE_SIZE, page * EXPR_PAGE_SIZE);
     const tb = document.getElementById('ef-tbody');
-    const colSpan = gid != null ? 8 : 7;
+    const colSpan = gid != null ? 7 : 6;
     if (!slice.length) {
       tb.innerHTML = `<tr><td colspan="${colSpan}" class="note-line" style="padding:18px;">No features match the current filters.</td></tr>`;
     } else if (cls === 'hml2') {
@@ -1836,7 +1833,6 @@
           ${gCell}
           <td class="mono">${tg ? `<strong>${esc(tg.project)}</strong> ${fmtTpm(e.maxTum)}<span class="sub">${Number(e.topPct1).toFixed(0)}%&gt;1</span>` : '—'}</td>
           <td class="mono num">${fmtTpm(e.maxSom)}<span class="sub">norm ${fmtTpm(e.maxNorm)}</span></td>
-          <td class="mono num">${fmtTpm(e.medulla)} / ${fmtTpm(e.cortex)}</td>
           <td class="mono num">${fmtTpm(e.testis)}</td>
         </tr>`;
       }).join('');
@@ -1862,7 +1858,6 @@
           ${gCell}
           <td class="mono">${tg ? `<strong>${esc(tg.project)}</strong> ${fmtTpm(decodeU16Tpm(r[18]))}<span class="sub">${(r[19] / 2).toFixed(0)}%&gt;1</span>` : '—'}</td>
           <td class="mono num">${fmtTpm(decodeU16Tpm(r[20]))}<span class="sub">norm ${fmtTpm(decodeU16Tpm(r[21]))}</span></td>
-          <td class="mono num">${fmtTpm(decodeU16Tpm(r[24]))} / ${fmtTpm(decodeU16Tpm(r[25]))}</td>
           <td class="mono num">${fmtTpm(decodeU16Tpm(r[22]))}</td>
         </tr>`;
       }).join('');
@@ -1945,7 +1940,7 @@
     hits.sort((a, b) => (b[10] - a[10]) || (b[11] - a[11]));
     STATE.exon.filtered = hits;
     STATE.exon.page = page;
-    setStatus('ex-status', `${hits.length.toLocaleString()} of ${src.length.toLocaleString()} exonized TE–transcript links. Sorted by % exon covered by TE.`);
+    setStatus('ex-status', `${hits.length.toLocaleString()} of ${src.length.toLocaleString()} exonized TE–transcript links. Sorted by % exon covered by TE. Click any row to open its TE expression profile.`);
     renderExonizedPage();
   }
 
@@ -1975,7 +1970,8 @@
         const tssBadge = r[11]
           ? ` <span class="ex-tag ex-tag-warn" title="TSS matches row transcript(s): ${esc(r[14] || '')}${otherTss ? ' · Other gene-level TSS tx: ' + esc(otherTss) : ''}">TSS</span>`
           : (otherTss ? ` <span class="ex-tag ex-tag-muted" title="Other transcript(s) of ${esc(r[2])} start at this TE: ${esc(otherTss)}">other-tx TSS</span>` : '');
-        return `<tr>
+        const canClick = Boolean(tm || hml2Hit);
+        return `<tr${canClick ? ` class="row-click" data-ex-row-fid="${r[0]}"` : ''}>
           <td><strong>${esc(r[2])}</strong><span class="sub mono">${esc(r[3])} &middot; ${esc(gt)}</span></td>
           <td class="mono">${exonCoordStr}</td>
           <td class="mono num">${(r[10] / 10).toFixed(1)}%</td>
@@ -1986,7 +1982,10 @@
         </tr>`;
       }).join('');
       tb.querySelectorAll('[data-ex-fid]').forEach(btn => {
-        btn.onclick = () => openExonTeDrawer(parseInt(btn.dataset.exFid, 10));
+        btn.onclick = (ev) => { ev.stopPropagation(); openExonTeDrawer(parseInt(btn.dataset.exFid, 10)); };
+      });
+      tb.querySelectorAll('tr[data-ex-row-fid]').forEach(tr => {
+        tr.onclick = () => openExonTeDrawer(parseInt(tr.dataset.exRowFid, 10));
       });
     }
     renderPager('ex-pager', page, Math.max(1, Math.ceil(hits.length / EXPR_PAGE_SIZE)), hits.length, p => { STATE.exon.page = p; renderExonizedPage(); });

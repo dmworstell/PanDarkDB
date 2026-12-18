@@ -1097,6 +1097,67 @@ console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, 
         self.assertIn("5&prime;-inverted (twin-primed) LINE-1", app_js)
         self.assertIn("Component fragment (", app_js)
 
+        # 9. UI/data polish checks (2026-12-18):
+        #    - Kidney Medulla demoted from #expr-sub-tabs & ex-kid-strip removed
+        #    - 75bp tooltip present; Exonized TE rows clickable via data-ex-row-fid
+        #    - Single unified track in renderTeConsensusSchematicSvg (no row2Bg / Partial/frag amber)
+        #    - DOMAIN_FRAGMENT stubs rendered muted (not amber #d97706 or #92400e)
+        #    - hap_diversity.json.gz maps Protein_Missing/Deletion accurately (0 miss > 0; 1p31.1b pol abs=115)
+        with open(os.path.join(DOCS, "js", "expr.js"), encoding="utf-8") as fh:
+            expr_js = fh.read()
+        self.assertNotIn('data-esub="kidney"', expr_js)
+        self.assertIn('id="btn-open-kidney-sub"', expr_js)
+        self.assertNotIn("ex-kid-strip", expr_js)
+        self.assertNotIn("Kidney Med / Cor", expr_js)
+        self.assertIn("75 bp RNA-seq reads", expr_js)
+        self.assertIn("data-ex-row-fid=", expr_js)
+        self.assertNotIn("Partial/frag", app_js)
+        self.assertNotIn("aa frag)</span>", app_js)
+        self.assertNotIn("${row2Bg}", app_js)
+        self.assertNotIn("${row2Ends}", app_js)
+        hd_hml2 = load_json("hap_diversity.json.gz")["hml2"]
+        self.assertEqual(hd_hml2["HML-2_1p31.1b"]["dis"]["pol"], {"abs": 115, "canon": 874})
+        self.assertEqual(hd_hml2["HML-2_12q24.33"]["dis"]["pro"], {"abs": 550, "canon": 334})
+        self.assertEqual(hd_hml2["HML-2_21p13"]["dis"]["pro"], {"abs": 403, "canon": 334})
+        self.assertEqual(hd_hml2["HML-2_15q25.2"]["dis"]["gag"], {"del": 122, "canon": 666})
+        self.assertFalse(
+            any(
+                isinstance(v, dict) and any(d.get("miss", 0) > 0 for d in v.get("dis", {}).values())
+                for v in hd_hml2.values()
+            )
+        )
+        # Verify HML-2 1p31.1b SVG renders "Gag-Pro-Pol deleted" (not 92%) and 11q12.3 gag lists remainder
+        svg_chk = subprocess.run(
+            [
+                "node", "-e",
+                r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync(process.argv[1], 'utf8');
+const s = src.indexOf('function renderHml2SchematicSvg(');
+const e = src.indexOf('\nfunction renderHml2NonProvSchematicSvg(', s);
+const p = JSON.parse(process.argv[2]);
+const run = (x) => {
+  const ctx = { esc: v => String(v ?? ''), getHml2DisruptMap: r => p.dis[r.loc] || null, renderHml2MinimapStrip: () => '' };
+  vm.runInNewContext(src.slice(s, e) + '\nout = renderHml2SchematicSvg(x, x.pt, []);', Object.assign(ctx, { x }));
+  return ctx.out;
+};
+console.log(JSON.stringify({ k1p: run(p.k1p), k11: run(p.k11) }));
+""",
+                os.path.join(DOCS, "js", "app.js"),
+                json.dumps({
+                    "k1p": next(x for x in hml2 if x.get("loc") == "HML-2_1p31.1b"),
+                    "k11": next(x for x in hml2 if x.get("loc") == "HML-2_11q12.3"),
+                    "dis": {"HML-2_1p31.1b": hd_hml2["HML-2_1p31.1b"]["dis"], "HML-2_11q12.3": hd_hml2["HML-2_11q12.3"]["dis"]},
+                }),
+            ],
+            capture_output=True, text=True, check=True,
+        )
+        sv2 = json.loads(svg_chk.stdout)
+        self.assertIn("Gag-Pro-Pol deleted", sv2["k1p"])
+        self.assertNotIn("Gag-Pro-Pol del (92%)", sv2["k1p"])
+        self.assertIn("139 absent/del", sv2["k11"])
+        self.assertIn("0% intact", sv2["k11"])
+
 
 if __name__ == "__main__":
     unittest.main()

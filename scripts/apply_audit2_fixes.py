@@ -73,6 +73,7 @@ import gzip
 import io
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -160,7 +161,6 @@ def classify_row_orfs(r: dict | None, st_code: str, pt: str):
     mask = g_ok | (pr_ok << 1) | (po_ok << 2) | (e_ok << 3) | (gppe_ok << 4) | (acc_ok << 5)
 
     canon_map = CANON_T1 if pt == "Type 1" else CANON_T2
-    is_frag = st_code in ("D", "R", "I")
     gene_codes = []
     cats = {}
     for g in GENES:
@@ -174,8 +174,10 @@ def classify_row_orfs(r: dict | None, st_code: str, pt: str):
         if raw_st in INTACT_STATES:
             cat = "ok"
         elif raw_st == "Protein_Missing":
-            cat = "abs" if is_frag else "miss"
-        elif raw_st in ("Frameshift", "Nonsense") and tot_del >= 0.35 * canon_map[g]:
+            # Protein_Missing occurs on D/R/I fragments and on M multi-copy proviruses with
+            # deleted gene bodies (e.g., HML-2_1p31.1b pol, 7.55% cov, BODYLESS_UNIT_POL_ABSENT).
+            cat = "abs"
+        elif raw_st == "Deletion" or (raw_st in ("Frameshift", "Nonsense", "Fragment_Intact") and tot_del >= 0.35 * canon_map[g]):
             cat = "del"
         elif raw_st == "Nonsense":
             cat = "stop"
@@ -525,6 +527,9 @@ def main():
         "fallback_cells": fallback_used,
     }
     save_json(DATA / "hap_diversity.json.gz", hd)
+    if "--hap-div-only" in sys.argv[1:]:
+        print(f"Rebuilt hap_diversity.json.gz ({phys_verified} physical loci, fallback={fallback_used}).")
+        return
 
     # 3. Update hml2_322.json (cnv ifrag/na/up, routes separation, unlocalized bucket cleanup)
     n_routes_prv = 0
