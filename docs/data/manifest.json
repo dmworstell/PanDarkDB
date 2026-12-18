@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-f02909db",
-  "release_short_id": "f02909db",
+  "release_id": "2026-12-18-fc8f7222",
+  "release_short_id": "fc8f7222",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -494,9 +494,11 @@
     "n_cancer_junctions_retro": 65221,
     "n_cancer_junctions_nonte_ge5": 50564,
     "n_cancer_cassette_exons_retro": 14669,
+    "gencode_release": "v50",
+    "splicing_schema_note": "Legacy compatibility column names (gc49_ann, gc49_tx_names, gc49_tx_ids, in_gc49, out_gc49) in the three cancer splicing tables and /api/expr/junctions are populated from GENCODE v50 (track4_recount3_junctions/merged_v50/, via gencode.v50.primary_assembly.annotation.gtf: 8,817 annotated retro junctions of 65,221; 50,564 non-TE junctions n>=5; 2,414 in_gc49 / 2,219 out_gc49 of 14,669 cassette exons; distinct from legacy v49 merged/ counts 8,506 / 51,584 / 2,384 / 2,195).",
     "laml_excluded_from_default_cs_tier": true,
     "file_count": 138,
-    "total_bytes": 195718831,
+    "total_bytes": 195419395,
     "max_file_bytes": 5111860,
     "files": {
       "cancer_cassette_exons_retro.json.gz": {
@@ -536,32 +538,32 @@
         "sha256": "190d94a21fe3078255aa413480ab93647b746885155922788b23ea0e46dba0b8"
       },
       "expr_build_receipt.json": {
-        "bytes": 6843,
-        "sha256": "44c381ee5659de3583da10db518b66378c31e830c4bd3d2b6d05122622afd578"
+        "bytes": 7347,
+        "sha256": "634b803162f14b4286a4ae6fc4233894f03c76ed85d0650870f5d098a94fa2d2"
       },
       "features_genes.json.gz": {
         "bytes": 2864946,
         "sha256": "f660f5021c1b8d9d131d4ebf3c49bb9e707b8e66a1f82490a7f62250fc8b33c7"
       },
       "features_line_0.json.gz": {
-        "bytes": 3937943,
-        "sha256": "3d204d04c474fce54b010f5f775c5b64a9a0bc8d9e0c1808d093f08636dfa9de"
+        "bytes": 3879029,
+        "sha256": "20129f5bc34b91b9fe964f647b40e5189456284379548a1f121ce313da5e4323"
       },
       "features_line_1.json.gz": {
         "bytes": 3970639,
         "sha256": "8d65105a176bbeece70b640a2b946ff60ec519fd0cf2b2561e6a9ea7038ded4e"
       },
       "features_line_2.json.gz": {
-        "bytes": 3952693,
-        "sha256": "39da7548bf444db44d9bf6ef6faf3f6d44a4fa0dc0af779bed851845a3d79622"
+        "bytes": 3896003,
+        "sha256": "f7b25792a8fe47512496d08fc64abda01e45e14adc3f81faf949d556fb5fd000"
       },
       "features_line_3.json.gz": {
-        "bytes": 2340942,
-        "sha256": "24c5ed58248e4955d94f929e1168c02f7c36db429a33130713d9bc5fe4b24bd4"
+        "bytes": 2307893,
+        "sha256": "5b616723b0cdefa462237213001613d7afdd81c8165c725da7cfe7f82a263fc7"
       },
       "features_ltr_0.json.gz": {
-        "bytes": 3744334,
-        "sha256": "0f26cc39bd63f7b5c83eb0e80cecd258f5fd99a1a73c01176d78be4b72ec59f3"
+        "bytes": 3648416,
+        "sha256": "5fd1bb118a4779ad77ae2847e9f8b8856c9ff42e451327cc95ad0cf57d1b731b"
       },
       "features_ltr_1.json.gz": {
         "bytes": 3734793,
@@ -588,8 +590,8 @@
         "sha256": "a6d0e1f1d06bbccad269f9b0751ec5030ebe967e5b67a953b8448b3dd802264a"
       },
       "features_sine_4.json.gz": {
-        "bytes": 3828349,
-        "sha256": "402b9ff3816ac6fc14088efcdd8a59c61a24f6e0b860b2d031163e32721608da"
+        "bytes": 3772980,
+        "sha256": "280455f93f800bfca479593bc786555ad2490467a2a3cb31b230855aa40ed327"
       },
       "features_sva_ple.json.gz": {
         "bytes": 172888,
@@ -1068,6 +1070,23 @@
     "hml2_754_linkage": {
       "total_kcon_754_loci": 117,
       "embedded_in_hml2_322": 104,
+      "embedded_kcon_ids_covered": 105,
+      "shared_alias_duplicate_count": 1,
+      "non_distinct_embed_count": 13,
+      "crosswalk_formula": "104 distinct hml2_322 embeds + 1 shared-alias KCON row + 12 unlinked KCON rows = 117",
+      "shared_alias_crosswalk": [
+        {
+          "hml2_322_id": "DISCOV_HERV_K_chr19_22274441_22274442",
+          "hml2_322_loc": "HML-2_19p12d",
+          "embedded_kcon_id": "HML-2_19p12d",
+          "embedded_category": "canonical_hml2_chm13",
+          "embedded_kcon_source": "trimmed_rerun",
+          "secondary_kcon_id": "DISCOV_HERV_K_chr19_22274441_22274442",
+          "secondary_category": "nonref_hml2",
+          "secondary_kcon_source": "primary",
+          "note": "Both KCON rows refer to the same 19p12d insertion with identical 3/754 provirus, 751/754 pre-integration, 3/3 gag, and 3/3 accessory counts; HML-2_19p12d (trimmed_rerun) is embedded on the shared hml2_322 row."
+        }
+      ],
       "newly_embedded_by_id": [
         "POLYLTR_LTR5_Hs_chr4_9979980",
         "POLYLTR_LTR5_chr6_26734078",
@@ -1128,7 +1147,8 @@
           "mc": 0,
           "sltr": 76,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 37,
             "hml2_322_id": "DISCOV_HERV_K_chr1_73129297_73130265",
@@ -1142,7 +1162,8 @@
           "mc": 8,
           "sltr": 0,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 218,
             "hml2_322_id": "GEVE_HML-2_chr1_75377926",
@@ -1156,7 +1177,8 @@
           "mc": 3,
           "sltr": 0,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 3173,
             "hml2_322_id": "GEVE_HML-2_chr3_113025193",
@@ -1170,7 +1192,8 @@
           "mc": 0,
           "sltr": 1,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 62,
             "hml2_322_id": "POLYLTR_LTR5A_chr5_196783",
@@ -1184,7 +1207,8 @@
           "mc": 0,
           "sltr": 0,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 2620,
             "hml2_322_id": "GEVE_HML-2_chr6_77717861",
@@ -1198,7 +1222,8 @@
           "mc": 0,
           "sltr": 0,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 7827,
             "hml2_322_id": "GEVE_HML-2_chr7_4591854",
@@ -1212,7 +1237,8 @@
           "mc": 0,
           "sltr": 0,
           "rem": 0,
-          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "reason": "washu_candidate_proximity_association_le_10kb",
+          "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
           "nearest": {
             "dist_bp": 182,
             "hml2_322_id": "DISCOV_HERV_K_chr8_7813359_7813510",
@@ -1262,20 +1288,20 @@
   },
   "assets": {
     "index.html": {
-      "bytes": 72549,
-      "sha256": "e9dbafd3b731c6384ae7610522df4885e6dd0515315a6b1b9290aba1c99615be"
+      "bytes": 72604,
+      "sha256": "79233e7410daea3e1d930712262eba5a2175179c2712482af9ae61a410451191"
     },
     "css/style.css": {
-      "bytes": 48184,
-      "sha256": "aa0074b1785539a73c106dd963061de2c82c12aaf2f563904e6c7c0e436e7631"
+      "bytes": 48307,
+      "sha256": "46d0ffc944040dacd633a3f18a800d6147870bf73a103170529be69832207350"
     },
     "js/app.js": {
-      "bytes": 623223,
-      "sha256": "b37993a84e146b5abb71d7299ab1b097a3fa591fcd8d8ef6964b250bd77ae047"
+      "bytes": 627234,
+      "sha256": "4a6f7b69951723d15d7aedb1995647c4e9375f2c6154a49160efc2893f761fab"
     },
     "js/expr.js": {
-      "bytes": 162399,
-      "sha256": "6e36b5890a17ff1dcabf33a6282109e9f6d5769489fc3e03166b2f13c2276d0d"
+      "bytes": 179890,
+      "sha256": "14d17986d379086b849389cac5b8f6ac5f33b086ddabad22c57946e8a4b2d6bb"
     }
   },
   "files": {
@@ -1487,7 +1513,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "bd48f81a7b406d18fe72a0cbb0ef9bb0019d22a3b035f5824ea11b6cec9bdee1"
+      "sha256": "fc184f7427ee7c61c5f0b47e0e8b9c4620d9d3a4ea025bf0c4f180f50b703049"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",

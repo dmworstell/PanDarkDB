@@ -31,7 +31,7 @@ Called across `39` primary HPRC LCL donors (`78` haplotypes; `fire_coverage >= 4
 
 The default browser view displays **77,031 catalog records** (matching `docs/data/manifest.json` and `docs/data/summary.json`, including `98` standalone classified tandem/segdup HERV arrays, with eight tables mirrored in `api/pandarkdb.sqlite`). While identifiers overlapping across files are counted once, a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval; this total is therefore neither a count of distinct genomic loci nor the row count of a single SQLite table:
 
-- **`hml2_322.json`:** **315** HML-2 records (`103` with 292-donor structural summaries: `99` localized, `4` unlocalized buckets; `38` multi-copy; `28` folded solo-LTRs; `100` canonical loci annotated with `r754` KCON `Rec 8467` summaries; ghost CHM13-coord `HML-2_8q24.3c` removed; legacy filename retained for existing links).
+- **`hml2_322.json`:** **315** HML-2 records (`103` with 292-donor structural summaries: `99` localized, `4` unlocalized buckets; `38` multi-copy; `28` folded solo-LTRs; `104` loci embedded with `r754` KCON `Rec 8467` summaries covering `105` of `117` KCON source IDs because `HML-2_19p12d` [embedded, `trimmed_rerun`] and `DISCOV_HERV_K_chr19_22274441_22274442` share one row, plus `12` explicitly accounted-for unlinked IDs in `data_sources/audit_pass2_20261218_receipt.json` and `manifest.json`; ghost CHM13-coord `HML-2_8q24.3c` removed; legacy filename retained for existing links).
 - **`hml2_rebuild_754hap.json.gz`:** **117** loci scored across `754` HPRC Rel. 2-3 haplotypes by `orf_analysis_rec8467.py` + DNA-verified structure classification (including `45` `unk > 0` audit and `232`-donor overlap parity).
 - **`rm424_all_hml2_1259.json.gz`:** **1,259** GRCh38 primary HML-2 loci (`LTR5_Hs`/`LTR5A`/`LTR5B`/`HERVK-int`) from RepeatMasker `4.2.4` / patched `CONS-Dfam_4.0`, genotyped against HPRC v2.0 MC wave VCF, WashU MEI, and `hml2_scan` (`754` haps).
 - **`nonref_herv_473.json.gz`:** **473** deduplicated non-reference retroelement clusters (`59` HML-2, `45` other HERV/LTR, `369` net-new Rel. 3 LINE-1; labeled by `cls`).
@@ -42,10 +42,13 @@ The default browser view displays **77,031 catalog records** (matching `docs/dat
 - **`line1_catalog.json.gz`:** **4,913** coding LINE-1 loci (`1,341` dual-intact retrotransposition-competent).
 - **`mei_alu_sva.json.gz`:** **14,790** HGSVC3 polymorphic mobile-element insertions/deletions.
 - **`mirnas_1918.json.gz`:** **1,918** human miRNA loci.
-- **`lncrna_te_exons.json.gz`:** **17,277** GENCODE v46 lncRNA genes with TE-exon overlaps.
-- **`pseudogenes_te.json.gz`:** **14,699** GENCODE v46/v26 pseudogenes with TE-exon overlaps.
+- **`lncrna_te_exons.json.gz`:** **28,668** GENCODE v50 lncRNA genes with TE-exon overlaps (intersected against RepeatMasker `4.2.4`).
+- **`pseudogenes_te.json.gz`:** **14,466** GENCODE v50 pseudogenes with TE-exon overlaps.
 - **`ncorfs.json.gz`:** **7,391** non-canonical ORF track records (`7,380` distinct IDs; `11` IDs appear in two tracks and are preserved using a composite primary key `PRIMARY KEY (id, track)` in SQLite).
-- **`noncoding_1992.json.gz`:** **1,992** non-coding dark transcripts (`1,963` overlap `lncrna_te_exons` or `pseudogenes_te` and are counted once in the browser; `29` unique additions).
+- **`noncoding_1992.json.gz`:** **1,992** non-coding dark transcripts (`1,856` overlap `lncrna_te_exons` or `pseudogenes_te` and are counted once in the browser; `136` unique additions).
+- **`tandem_754hap_locus_summary.json.gz`:** **228** evaluated tandem/segdup HERV candidate loci (`168` classified arrays: `70` attached to existing HML-2/TE catalog records and `98` standalone browser entries; `4` T2T-CHM13-only `TH_001`–`TH_004` kept separate from hg38 exports).
+- **`docs/data/expr/`:** GENCODE v50 + RepeatMasker `4.2.4` `recount3` coverage TPM atlas (`1,177,387` indexed features across `111` groups: `54` GTEx v8 + `33` TCGA tumor + `24` TCGA matched normal; `28,858` samples), `1,259` full 111-group HML-2 matrices, `417,814` exonized TE–transcript links (`232,327` resolved TE IDs in `exonized_te_meta.json.gz`, `27,921` TE IDs with row-level exact TSS matches), and cancer splicing junctions/cassettes (`65,221` retro, `50,564` non-TE `n>=5`, `14,669` cassettes; note `gc49_ann`, `gc49_tx_names`, `gc49_tx_ids`, `in_gc49`, and `out_gc49` are legacy compatibility field names populated from GENCODE v50 `merged_v50`, verified against `merged_v50` counts `8,817` / `50,564` / `2,414` / `2,219`).
+- **`public_kidney_medulla_herv_tpm.json.gz`:** Secondary 12-sample public kidney medulla vs. cortex dual-EM comparison (`STAR 2.7.11b + telescope_fast`, `PRJNA638927` 3+3 and `PRJNA878298` 3+3; `35,847` reference HERV/LTRs + `51` non-reference HERVs; built on legacy `GENCODE v49` secondary annotation, accessible under `Expression & Exons → Methods & QC`).
 - **`epigenome_76.json`:** **76** epigenome/chromatin leads (PacBio 5mC, Fiber-seq FIRE, Hi-C, Kinnex long-read RNA).
 - **`gwas_qtl_441.json`:** **441** GWAS/MAGE eQTL and sQTL links.
 - **`sololtr_217.json`:** **213** archived polymorphic solo-LTR records, all folded into `hml2_322.json` (`28`) and `te_loci.json.gz` (`185`); retained for backward compatibility.
@@ -62,7 +65,7 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"
 curl "http://127.0.0.1:8010/api/te_orfs?poly=1&limit=20"
 ```
 
-`/api/health` queries live `COUNT(*)` from every table in `api/pandarkdb.sqlite` and checks parity against `docs/data/manifest.json` (`ncorfs=7,391`, `te_loci=9,358`, `te_orfs=14,778`, `poly_traits=2,432`, `noncoding_genes=1,992`, `epigenome=76`, `hml2_all_grch38=1,259`, `nonref_herv=473`). Additional read-only endpoints expose `/api/hml2_all`, `/api/nonref_herv`, `/api/shards/herv?chrom=chr22`, and `/api/shards/te?chrom=chr22`.
+`/api/health` queries live `COUNT(*)` from every table in `api/pandarkdb.sqlite` and checks parity against `docs/data/manifest.json` (`ncorfs=7,391`, `te_loci=9,358`, `te_orfs=13,904`, `poly_traits=2,432`, `noncoding_genes=1,992`, `epigenome=76`, `hml2_all_grch38=1,259`, `nonref_herv=473`). Additional read-only paginated endpoints (`limit` up to `10,000`, `offset`) expose `/api/hml2_all`, `/api/nonref_herv`, `/api/shards/herv`, `/api/shards/te`, `/api/expr/groups`, `/api/expr/search`, `/api/expr/locus`, `/api/expr/junctions`, `/api/expr/exonized` (searchable by gene, transcript, or TE name), `/api/tandem_herv` (`poly_only=1` matches the `105` classified `*_POLYMORPHIC` arrays; `unit_var_only=1` includes all `106` loci with `min_n_units != max_n_units`, adding `COMPLEX_OR_OTHER_SV` 0–1 locus `TH_124_MER4_HERV4_chr3_50304k`), `/api/kidney_medulla`, and `/api/files/<relpath>`.
 
 ## Reproducible Release Build & Tests
 
@@ -74,4 +77,4 @@ python3 -m unittest discover -s tests -v
 
 ## License & Data Permissions
 
-Code: MIT. Curated PanDarkDB summary tables: CC-BY 4.0. Upstream public datasets (HPRC Releases 2-3, HGSVC3, 1KGP 30x, UCSC GRCh38 RepeatMasker/cytoBand, `retro.hg38.v1`, GENCODE v26/v46, ENCODE v3, GTEx v8 open-access summary TPM, Burn et al. 2022 *PLOS Biology*, Fiber-seq FIRE compendium, GWAS Catalog, MAGE) remain subject to their respective upstream terms. Coffin Lab, Tufts University.
+Code: MIT. Curated PanDarkDB summary tables: CC-BY 4.0. Upstream public datasets (HPRC Releases 2-3, HGSVC3, 1KGP 30x, RepeatMasker `4.2.4` / patched `CONS-Dfam_4.0`, UCSC GRCh38 cytoBand, `retro.hg38.v1`, GENCODE v50 [active] and v49 [secondary kidney dual-EM], ENCODE v3, GTEx v8 and TCGA open-access `recount3` summary TPM, Burn et al. 2022 *PLOS Biology*, Fiber-seq FIRE compendium, GWAS Catalog, MAGE) remain subject to their respective upstream terms. Coffin Lab, Tufts University.

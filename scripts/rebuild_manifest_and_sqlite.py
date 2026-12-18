@@ -711,6 +711,8 @@ def main():
             "n_cancer_junctions_retro": expr_receipt.get("n_cancer_junctions_retro"),
             "n_cancer_junctions_nonte_ge5": expr_receipt.get("n_cancer_junctions_nonte_ge5"),
             "n_cancer_cassette_exons_retro": expr_receipt.get("n_cancer_cassette_exons_retro"),
+            "gencode_release": expr_receipt.get("gencode_release"),
+            **({"splicing_schema_note": expr_receipt["splicing_schema_note"]} if expr_receipt.get("splicing_schema_note") else {}),
             "laml_excluded_from_default_cs_tier": True,
             "file_count": em_cnt,
             "total_bytes": em_tot,

@@ -1011,12 +1011,12 @@ const l1xtr = ctx.getL1OrfStat({ c: 'chrX', o1h: 745, o2h: 0 }, { c: 'chrX', nh:
 const l1y = ctx.getL1OrfStat({ c: 'chrY', o1h: 185, o2h: 190 }, { c: 'chrY', nh: 189 }, 'orf2', [{ ft: 'orf2p', n_int: 189, nh: 189 }]);
 const chm = ctx.isChm13OnlyRec({ refGenome: 'CHM13' });
 const hg = ctx.isChm13OnlyRec({ refGenome: 'GRCh38' });
-// Test exportTsv totalRows footer
+// Test exportTsv top-header metadata comments & truncation warning (no trailing footer)
 const es = exprSrc.indexOf('function exportTsv(');
 const ee = exprSrc.indexOf('\n  function findCatalogRecord(', es);
 let captured = '';
-const ectx = { MAX_EXPORT_ROWS: 25000, dl: (fn, txt) => { captured = txt; } };
-vm.runInNewContext(exprSrc.slice(es, ee) + '\nexportTsv("t.tsv", ["a"], Array(25000).fill([1]), 417814);', ectx);
+const ectx = { MAX_EXPORT_ROWS: 25000, PAN_RELEASE_ID: 'rel-test', dl: (fn, txt) => { captured = txt; } };
+vm.runInNewContext(exprSrc.slice(es, ee) + '\nexportTsv("t.tsv", ["a"], Array(25000).fill([1]), 417814, { filters: "cls=hml2" });', ectx);
 // Test applyUrlState on #browse invokes renderBrowse exactly once
 const as1 = appSrc.indexOf('function applyUrlState()');
 const ae1 = appSrc.indexOf('\nfunction handleBrowserHistoryNav()', as1);
@@ -1037,7 +1037,9 @@ const rctx = {
   setBrowseView(v, doRender) { rctx.browseView = v; if (doRender && v === 'elements') rbCount++; },
 };
 vm.runInNewContext(appSrc.slice(as1, ae1) + '\n' + appSrc.slice(ss1, se1) + '\napplyUrlState();', rctx);
-console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, l1y: l1y.text, chm, hg, footer: captured.trim().split('\n').pop(), rbCount }));
+const expLines = captured.trim().split('\n');
+const expHdrComments = expLines.filter(l => l.startsWith('# '));
+console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, l1y: l1y.text, chm, hg, hdrComments: expHdrComments.join('\n'), firstData: expLines[expHdrComments.length], lastLine: expLines[expLines.length - 1], rbCount }));
 """
         ev = subprocess.run(["node", "-e", node_code, os.path.join(DOCS, "js", "app.js"), os.path.join(DOCS, "js", "expr.js")], capture_output=True, text=True, check=True)
         out = json.loads(ev.stdout)
@@ -1047,7 +1049,12 @@ console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, 
         self.assertEqual(out["l1y"], "189/189")
         self.assertTrue(out["chm"])
         self.assertFalse(out["hg"])
-        self.assertIn("25,000 of 417,814", out["footer"])
+        self.assertIn("25,000 of 417,814", out["hdrComments"])
+        self.assertIn("# release: rel-test", out["hdrComments"])
+        self.assertIn("# assembly: GRCh38.p14", out["hdrComments"])
+        self.assertIn("# filters: cls=hml2", out["hdrComments"])
+        self.assertEqual(out["firstData"], "a")
+        self.assertEqual(out["lastLine"], "1")
         self.assertEqual(out["rbCount"], 1, f"Expected 1 renderBrowse call on #browse, got {out['rbCount']}")
 
         # 7. API pagination (offset + limit > 500) and /api/files/ direct download
@@ -1081,6 +1088,27 @@ console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, 
             self.assertEqual(ex1["returned"], 3)
             self.assertIn("other_gene_tss_tx_ids", ex0["results"][0])
             self.assertNotEqual(ex0["results"][0], ex1["results"][0])
+            extss = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?is_tss=1&limit=3").read())
+            self.assertEqual(extss["returned"], 3)
+            self.assertTrue(all(r["is_tss"] for r in extss["results"]))
+            exq0 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?q=LTR5_Hs&limit=2&offset=0").read())
+            exq1 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?q=LTR5_Hs&limit=2&offset=2").read())
+            self.assertGreaterEqual(exq0["returned"], 1)
+            self.assertIn("te_subfamily", exq0["results"][0])
+            if exq1["returned"]:
+                self.assertNotEqual(exq0["results"][0], exq1["results"][0])
+            exte = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?te=LTR5_Hs&limit=2").read())
+            self.assertGreaterEqual(exte["returned"], 1)
+            self.assertTrue(all("ltr5_hs" in (r["te_subfamily"] + r["te_id"]).lower() for r in exte["results"]))
+            kn0 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/kidney_medulla?nonref=1&offset=0&limit=2").read())
+            kn1 = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/kidney_medulla?nonref=1&offset=2&limit=2").read())
+            self.assertEqual(kn0["returned"], 2)
+            self.assertEqual(kn1["returned"], 2)
+            self.assertTrue({r["id"] for r in kn0["results"]}.isdisjoint({r["id"] for r in kn1["results"]}))
+            thp = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tandem_herv?poly_only=1&limit=5").read())
+            self.assertEqual(thp["matched"], 105)
+            thu = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tandem_herv?unit_var_only=1&limit=5").read())
+            self.assertEqual(thu["matched"], 106)
         finally:
             srv.shutdown()
             srv.server_close()
@@ -1157,6 +1185,46 @@ console.log(JSON.stringify({ k1p: run(p.k1p), k11: run(p.k11) }));
         self.assertNotIn("Gag-Pro-Pol del (92%)", sv2["k1p"])
         self.assertIn("139 absent/del", sv2["k11"])
         self.assertIn("0% intact", sv2["k11"])
+
+        # 10. Recheck Pass (2026-12-18): single HML-2 SVG, split-bar contrast, two-source labels,
+        #     TSS flag exact parity (27,921), KCON crosswalk (104+1+12=117), keyboard rows, Back hash, index.html count
+        self.assertEqual(subprocess.run(["node", "--check", os.path.join(DOCS, "js", "app.js")], capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(["node", "--check", os.path.join(DOCS, "js", "expr.js")], capture_output=True).returncode, 0)
+        self.assertIn("Two sources differ here:", sv2["k1p"])
+        self.assertIn("backbone/LTRs:", sv2["k1p"])
+        self.assertIn("tabindex=\"0\" role=\"button\"", expr_js)
+        self.assertIn("bindRowClickKey(", expr_js)
+        self.assertIn("panRegisterExprSheet", app_js)
+        self.assertIn("currentSheetUid = '';", app_js)
+        with open(os.path.join(DOCS, "index.html"), encoding="utf-8") as fh:
+            idx_html = fh.read()
+        self.assertIn("136 unique outside GENCODE v50 lncRNA/pseudogene", idx_html)
+        self.assertNotIn("1,963 deduped", idx_html)
+        krec = self.manifest["audit_pass2_20261218"]["hml2_754_linkage"]
+        self.assertEqual(krec["embedded_in_hml2_322"], 104)
+        self.assertEqual(krec["embedded_kcon_ids_covered"], 105)
+        self.assertEqual(krec["shared_alias_duplicate_count"], 1)
+        self.assertEqual(krec["unlinked_count"], 12)
+        self.assertEqual(krec["embedded_in_hml2_322"] + krec["shared_alias_duplicate_count"] + krec["unlinked_count"], 117)
+        self.assertEqual(sum(1 for u in krec["unlinked"] if u["reason"] == "washu_candidate_proximity_association_le_10kb"), 7)
+        self.assertEqual(sum(1 for u in krec["unlinked"] if u["reason"] == "washu_graph_sv_duplicate_of_existing_hml2_322_locus"), 0)
+        expr_dir = os.path.join(DATA, "expr")
+        tss_any = set()
+        for fn in sorted(os.listdir(expr_dir)):
+            if fn.startswith("exonized_tx_links_") and fn.endswith(".json.gz"):
+                with gzip.open(os.path.join(expr_dir, fn), "rt", encoding="utf-8") as fh:
+                    for r in json.load(fh):
+                        if r[11]:
+                            tss_any.add(int(r[0]))
+        tss_flag = 0
+        for fn in sorted(os.listdir(expr_dir)):
+            if fn.startswith("features_") and fn.endswith(".json.gz"):
+                with gzip.open(os.path.join(expr_dir, fn), "rt", encoding="utf-8") as fh:
+                    for r in json.load(fh):
+                        if int(r[15]) & 4:
+                            tss_flag += 1
+        self.assertEqual(len(tss_any), 27921)
+        self.assertEqual(tss_flag, 27921)
 
 
 if __name__ == "__main__":

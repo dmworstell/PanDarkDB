@@ -619,23 +619,43 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                 if matched >= offset and len(out) < limit:
                     out.append(dict(zip(cols, r)))
                 matched += 1
-            return self._send_json({"type": kind, "total": len(doc["rows"]), "matched": matched, "offset": offset, "limit": limit, "returned": len(out), "results": out})
+            return self._send_json({
+                "type": kind, "total": len(doc["rows"]), "matched": matched, "offset": offset, "limit": limit, "returned": len(out),
+                "gencode_release": "v50",
+                "schema_note": "gc49_ann, gc49_tx_names, gc49_tx_ids, in_gc49, and out_gc49 are legacy compatibility field names populated from GENCODE v50 (merged_v50).",
+                "results": out,
+            })
 
         if u.path == "/api/expr/exonized":
             meta = _load_expr_meta()
             if not meta:
                 return self._send_json({"error": "Expression bundle not installed"}, 404)
             _gdoc, vocab, receipt = meta
+            if "exon_te_meta" not in _EXPR_CACHE:
+                mp = os.path.join(EXPR_DIR, "exonized_te_meta.json.gz")
+                if os.path.isfile(mp):
+                    with gzip.open(mp, "rt", encoding="utf-8") as mfh:
+                        mobj = json.load(mfh)
+                    mrows = mobj.get("rows", []) if isinstance(mobj, dict) else mobj
+                    _EXPR_CACHE["exon_te_meta"] = {int(mr[0]): mr for mr in mrows}
+                else:
+                    _EXPR_CACHE["exon_te_meta"] = {}
+            te_meta = _EXPR_CACHE["exon_te_meta"]
             v_gt = vocab["gene_type"]
             v_er = vocab["exon_role"]
             v_cr = vocab["coding_role"]
+            v_tc = vocab.get("top_class", [])
+            v_cl = vocab.get("clade", [])
+            v_sf = vocab.get("subfamily", [])
             gene_f = (qs.get("gene", [""])[0] or "").strip().lower()
             tx_f = (qs.get("tx", [""])[0] or "").strip().lower()
+            te_f = (qs.get("te", [""])[0] or "").strip().lower()
             te_fid_s = (qs.get("te_f_id", [""])[0] or "").strip()
             te_fid_f = int(te_fid_s) if te_fid_s.isdigit() else None
             crole_f = (qs.get("coding_role", [""])[0] or "").strip()
             tss_f = qs.get("is_tss", [""])[0] == "1"
             ql = q.lower()
+            # Pre-filter matching TE f_ids when te= or q= is provided
             out = []
             eshards = [s["file"] for s in receipt.get("exon_link_shards", [])]
             if not eshards:
@@ -655,10 +675,32 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                         continue
                     if tx_f and tx_f not in r[12].lower() and tx_f not in r[13].lower():
                         continue
-                    if ql and ql not in r[2].lower() and ql not in r[12].lower() and ql not in r[13].lower():
-                        continue
+                    tm = te_meta.get(r[0])
+                    if te_f:
+                        if not tm:
+                            continue
+                        if (te_f not in str(tm[1]).lower()
+                                and te_f not in str(v_sf[tm[4]] if tm[4] < len(v_sf) else "").lower()
+                                and te_f not in str(v_cl[tm[3]] if tm[3] < len(v_cl) else "").lower()
+                                and te_f not in str(v_tc[tm[2]] if tm[2] < len(v_tc) else "").lower()):
+                            continue
+                    if ql:
+                        hit_g = (ql in r[2].lower() or ql in r[3].lower() or ql in r[12].lower() or ql in r[13].lower() or str(r[0]) == ql)
+                        if not hit_g:
+                            if not tm or (
+                                ql not in str(tm[1]).lower()
+                                and ql not in str(v_sf[tm[4]] if tm[4] < len(v_sf) else "").lower()
+                                and ql not in str(v_cl[tm[3]] if tm[3] < len(v_cl) else "").lower()
+                                and ql not in str(v_tc[tm[2]] if tm[2] < len(v_tc) else "").lower()
+                            ):
+                                continue
                     out.append({
-                        "te_f_id": r[0], "gene_f_id": r[1], "gene_name": r[2], "gene_id": r[3],
+                        "te_f_id": r[0],
+                        "te_id": tm[1] if tm else "",
+                        "te_class": v_tc[tm[2]] if (tm and tm[2] < len(v_tc)) else "",
+                        "te_clade": v_cl[tm[3]] if (tm and tm[3] < len(v_cl)) else "",
+                        "te_subfamily": v_sf[tm[4]] if (tm and tm[4] < len(v_sf)) else "",
+                        "gene_f_id": r[1], "gene_name": r[2], "gene_id": r[3],
                         "gene_type": v_gt[r[4]], "exon_start": r[5], "exon_end": r[6],
                         "exon_role": v_er[r[7]], "coding_role": crn,
                         "same_strand": bool(r[9]), "frac_exon": round(r[10] / 1000.0, 3),
@@ -686,6 +728,7 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             clade_f = (qs.get("clade", [""])[0] or "").strip()
             chrom_f = (qs.get("chrom", [""])[0] or "").strip()
             poly_f = qs.get("poly_only", [""])[0] == "1"
+            uvar_f = qs.get("unit_var_only", [""])[0] == "1"
             ql = q.lower()
             out = []
             for x in loci:
@@ -695,13 +738,19 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                     continue
                 if chrom_f and x.get("chrom") != chrom_f:
                     continue
-                if poly_f and x.get("min_n_units") == x.get("max_n_units"):
+                if poly_f and not str(x.get("classification") or "").endswith("_POLYMORPHIC"):
+                    continue
+                if uvar_f and x.get("min_n_units") == x.get("max_n_units"):
                     continue
                 if ql and ql not in json.dumps(x).lower():
                     continue
                 out.append(x)
             page = out[offset:offset + limit]
-            return self._send_json({"total": len(loci), "matched": len(out), "offset": offset, "limit": limit, "returned": len(page), "results": page})
+            return self._send_json({
+                "total": len(loci), "matched": len(out), "offset": offset, "limit": limit, "returned": len(page),
+                "poly_only_scope": "classification ending in _POLYMORPHIC (matches UI tandem_poly facet; excludes COMPLEX_OR_OTHER_SV 0-1 contraction TH_124_MER4_HERV4_chr3_50304k; use unit_var_only=1 for min_n_units != max_n_units)",
+                "results": page,
+            })
 
         if u.path == "/api/kidney_medulla":
             kp = os.path.join(DATA_DIR, "public_kidney_medulla_herv_tpm.json.gz")
@@ -712,7 +761,12 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                     _EXPR_CACHE["kidney"] = json.load(fh)
             doc = _EXPR_CACHE["kidney"]
             if qs.get("nonref", [""])[0] == "1":
-                return self._send_json({"metric": doc.get("metric"), "samples": doc.get("samples", []), "results": doc.get("nonref_hervs", [])[:limit]})
+                nrs = doc.get("nonref_hervs", [])
+                ql = q.lower()
+                if ql:
+                    nrs = [x for x in nrs if ql in str(x.get("id", "")).lower() or ql in str(x.get("alias", "")).lower() or ql in str(x.get("clade", "")).lower() or ql in str(x.get("coord", "")).lower()]
+                page = nrs[offset:offset + limit]
+                return self._send_json({"metric": doc.get("metric"), "samples": doc.get("samples", []), "total": len(nrs), "offset": offset, "limit": limit, "returned": len(page), "results": page})
             cols = doc.get("herv_cols", [])
             ci = {c: i for i, c in enumerate(cols)}
             mc = ci.get("med_tot", ci.get("med_eff"))

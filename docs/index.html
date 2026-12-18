@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?r=f02909db" />
+  <link rel="stylesheet" href="css/style.css?r=fc8f7222" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -622,7 +622,7 @@
                 <tbody>
                   <tr><td><strong>Dated release manifest (2026-12-18)</strong> — counts, units, SHA-256</td><td><a href="data/manifest.json" download>manifest.json</a></td></tr>
                   <tr><td>Polymorphic Alu, SVA &amp; MEIs (14,790; 13,192 Alu/SVA)</td><td><a href="data/mei_alu_sva.json.gz" download>mei_alu_sva.json.gz</a></td></tr>
-                  <tr><td>miRNAs (1,918), lncRNAs (17,277) &amp; pseudogenes (14,699)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
+                  <tr><td>miRNAs (1,918), lncRNAs (28,668, GENCODE v50) &amp; pseudogenes (14,466, GENCODE v50)</td><td><a href="data/mirnas_1918.json.gz" download>mirnas_1918.json.gz</a> &middot; <a href="data/lncrna_te_exons.json.gz" download>lncrna_te_exons.json.gz</a> &middot; <a href="data/pseudogenes_te.json.gz" download>pseudogenes_te.json.gz</a></td></tr>
                   <tr><td>HML-2 catalog incl. 28 folded solo-LTRs (315 records; legacy filename) &amp; 754-hap KCON Rec 8467</td><td><a href="data/hml2_322.json" download>hml2_322.json</a> &middot; <a href="data/hml2_rebuild_754hap.json.gz" download>hml2_rebuild_754hap.json.gz</a></td></tr>
                   <tr><td>All GRCh38 primary HML-2 (1,259, RM 4.2.4/Dfam 4.0) &amp; non-ref clusters (473)</td><td><a href="data/rm424_all_hml2_1259.json.gz" download>rm424_all_hml2_1259.json.gz</a> &middot; <a href="data/nonref_herv_473.json.gz" download>nonref_herv_473.json.gz</a></td></tr>
                   <tr><td>Sequencing-depth CNV (40 HML-2 &amp; 874 segdup loci)</td><td><a href="data/hml2_depth_cnv.json" download>hml2_depth_cnv.json</a> &middot; <a href="data/segdup_depth_cnv.json.gz" download>segdup_depth_cnv.json.gz</a></td></tr>
@@ -631,7 +631,7 @@
                   <tr><td>754-hap tandem HERV arrays (228 loci; 850 structural alleles) &amp; dual-mode kidney TPM</td><td><a href="data/tandem_754hap_locus_summary.json.gz" download>tandem_754hap_locus_summary.json.gz</a> &middot; <a href="data/public_kidney_medulla_herv_tpm.json.gz" download>public_kidney_medulla_herv_tpm.json.gz</a></td></tr>
                   <tr><td>TE structural loci (9,358 pre-dedup; 185 overlap HML-2; 185 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
                   <tr><td>LINE-1 catalog (4,913; 1,341 dual-intact RC)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
-                  <tr><td>Other ncRNAs (1,992; 1,963 deduped vs lncRNA/pseudogene) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
+                  <tr><td>Other ncRNAs (1,992; 136 unique outside GENCODE v50 lncRNA/pseudogene; 1,856 overlap) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
                 </tbody>
               </table>
             </div>
@@ -694,7 +694,7 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?r=f02909db"></script>
-  <script src="js/expr.js?r=f02909db"></script>
+  <script src="js/app.js?r=fc8f7222"></script>
+  <script src="js/expr.js?r=fc8f7222"></script>
 </body>
 </html>

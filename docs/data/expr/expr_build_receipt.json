@@ -117,85 +117,85 @@
       "file": "features_genes.json.gz",
       "part": "genes",
       "rows": 72018,
-      "bytes": 2865075
+      "bytes": 2864946
     },
     {
       "file": "features_line_0.json.gz",
       "part": "line",
       "rows": 100000,
-      "bytes": 3938249
+      "bytes": 3879029
     },
     {
       "file": "features_line_1.json.gz",
       "part": "line",
       "rows": 100000,
-      "bytes": 3971185
+      "bytes": 3970639
     },
     {
       "file": "features_line_2.json.gz",
       "part": "line",
       "rows": 100000,
-      "bytes": 3953091
+      "bytes": 3896003
     },
     {
       "file": "features_line_3.json.gz",
       "part": "line",
       "rows": 59051,
-      "bytes": 2341121
+      "bytes": 2307893
     },
     {
       "file": "features_ltr_0.json.gz",
       "part": "ltr",
       "rows": 100000,
-      "bytes": 3744665
+      "bytes": 3648416
     },
     {
       "file": "features_ltr_1.json.gz",
       "part": "ltr",
       "rows": 100000,
-      "bytes": 3735107
+      "bytes": 3734793
     },
     {
       "file": "features_ltr_2.json.gz",
       "part": "ltr",
       "rows": 46344,
-      "bytes": 1729637
+      "bytes": 1729378
     },
     {
       "file": "features_sine_0.json.gz",
       "part": "sine",
       "rows": 100000,
-      "bytes": 3944162
+      "bytes": 3943729
     },
     {
       "file": "features_sine_1.json.gz",
       "part": "sine",
       "rows": 100000,
-      "bytes": 3968847
+      "bytes": 3968402
     },
     {
       "file": "features_sine_2.json.gz",
       "part": "sine",
       "rows": 100000,
-      "bytes": 3986674
+      "bytes": 3986218
     },
     {
       "file": "features_sine_3.json.gz",
       "part": "sine",
       "rows": 100000,
-      "bytes": 3971095
+      "bytes": 3970906
     },
     {
       "file": "features_sine_4.json.gz",
       "part": "sine",
       "rows": 96085,
-      "bytes": 3828578
+      "bytes": 3772980
     },
     {
       "file": "features_sva_ple.json.gz",
       "part": "sva_ple",
       "rows": 3889,
-      "bytes": 172874
+      "bytes": 172888
     }
   ],
   "exon_link_shards": [
@@ -248,5 +248,6 @@
     "spec": 102095,
     "rows": 196786
   },
-  "u16_rounding_note": "Summary uint16 columns (r[17..25]) synchronized directly from the 111 g/*.bin.gz uint16 shards (eliminating float32-vs-float64 1-step rounding discrepancies). Tier column r[16] retains original full-precision float32 classification."
+  "u16_rounding_note": "Summary uint16 columns (r[17..25]) synchronized directly from the 111 g/*.bin.gz uint16 shards (eliminating float32-vs-float64 1-step rounding discrepancies). Tier column r[16] retains original full-precision float32 classification.",
+  "splicing_schema_note": "Legacy compatibility column names (gc49_ann, gc49_tx_names, gc49_tx_ids, in_gc49, out_gc49) in the three cancer splicing tables and /api/expr/junctions are populated from GENCODE v50 (track4_recount3_junctions/merged_v50/, via gencode.v50.primary_assembly.annotation.gtf: 8,817 annotated retro junctions of 65,221; 50,564 non-TE junctions n>=5; 2,414 in_gc49 / 2,219 out_gc49 of 14,669 cassette exons; distinct from legacy v49 merged/ counts 8,506 / 51,584 / 2,384 / 2,195)."
 }

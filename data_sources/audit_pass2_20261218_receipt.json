@@ -11,6 +11,23 @@
   "hml2_754_linkage": {
     "total_kcon_754_loci": 117,
     "embedded_in_hml2_322": 104,
+    "embedded_kcon_ids_covered": 105,
+    "shared_alias_duplicate_count": 1,
+    "non_distinct_embed_count": 13,
+    "crosswalk_formula": "104 distinct hml2_322 embeds + 1 shared-alias KCON row + 12 unlinked KCON rows = 117",
+    "shared_alias_crosswalk": [
+      {
+        "hml2_322_id": "DISCOV_HERV_K_chr19_22274441_22274442",
+        "hml2_322_loc": "HML-2_19p12d",
+        "embedded_kcon_id": "HML-2_19p12d",
+        "embedded_category": "canonical_hml2_chm13",
+        "embedded_kcon_source": "trimmed_rerun",
+        "secondary_kcon_id": "DISCOV_HERV_K_chr19_22274441_22274442",
+        "secondary_category": "nonref_hml2",
+        "secondary_kcon_source": "primary",
+        "note": "Both KCON rows refer to the same 19p12d insertion with identical 3/754 provirus, 751/754 pre-integration, 3/3 gag, and 3/3 accessory counts; HML-2_19p12d (trimmed_rerun) is embedded on the shared hml2_322 row."
+      }
+    ],
     "newly_embedded_by_id": [
       "POLYLTR_LTR5_Hs_chr4_9979980",
       "POLYLTR_LTR5_chr6_26734078",
@@ -71,7 +88,8 @@
         "mc": 0,
         "sltr": 76,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 37,
           "hml2_322_id": "DISCOV_HERV_K_chr1_73129297_73130265",
@@ -85,7 +103,8 @@
         "mc": 8,
         "sltr": 0,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 218,
           "hml2_322_id": "GEVE_HML-2_chr1_75377926",
@@ -99,7 +118,8 @@
         "mc": 3,
         "sltr": 0,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 3173,
           "hml2_322_id": "GEVE_HML-2_chr3_113025193",
@@ -113,7 +133,8 @@
         "mc": 0,
         "sltr": 1,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 62,
           "hml2_322_id": "POLYLTR_LTR5A_chr5_196783",
@@ -127,7 +148,8 @@
         "mc": 0,
         "sltr": 0,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 2620,
           "hml2_322_id": "GEVE_HML-2_chr6_77717861",
@@ -141,7 +163,8 @@
         "mc": 0,
         "sltr": 0,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 7827,
           "hml2_322_id": "GEVE_HML-2_chr7_4591854",
@@ -155,7 +178,8 @@
         "mc": 0,
         "sltr": 0,
         "rem": 0,
-        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "reason": "washu_candidate_proximity_association_le_10kb",
+        "association_note": "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence.",
         "nearest": {
           "dist_bp": 182,
           "hml2_322_id": "DISCOV_HERV_K_chr8_7813359_7813510",

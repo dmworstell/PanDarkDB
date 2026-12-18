@@ -195,14 +195,39 @@ def embed_missing_r754():
             cands.sort()
             if cands and cands[0][0] < 10000:
                 nearest = {"dist_bp": cands[0][0], "hml2_322_id": cands[0][1], "loc": cands[0][2]}
-                reason = "washu_graph_sv_duplicate_of_existing_hml2_322_locus"
-        unlinked.append({"locus_id": lid, "category": rx.get("category"), "prv": rx.get("prv", 0),
-                         "mc": rx.get("mc", 0), "sltr": rx.get("sltr", 0), "rem": rx.get("rem", 0),
-                         "reason": reason, **({"nearest": nearest} if nearest else {})})
+                reason = "washu_candidate_proximity_association_le_10kb"
+        entry = {"locus_id": lid, "category": rx.get("category"), "prv": rx.get("prv", 0),
+                 "mc": rx.get("mc", 0), "sltr": rx.get("sltr", 0), "rem": rx.get("rem", 0),
+                 "reason": reason}
+        if reason == "washu_candidate_proximity_association_le_10kb":
+            entry["association_note"] = "Nearest-coordinate candidate association within 10 kb; not a confirmed duplicate without further source evidence."
+        if nearest:
+            entry["nearest"] = nearest
+        unlinked.append(entry)
 
+    n_emb = sum(1 for x in hml if x.get("r754"))
+    n_cov = len(linked_ids)
+    n_dup = max(0, n_cov - n_emb)
     return {
         "total_kcon_754_loci": len(r7_loci),
-        "embedded_in_hml2_322": sum(1 for x in hml if x.get("r754")),
+        "embedded_in_hml2_322": n_emb,
+        "embedded_kcon_ids_covered": n_cov,
+        "shared_alias_duplicate_count": n_dup,
+        "non_distinct_embed_count": n_dup + len(unlinked),
+        "crosswalk_formula": f"{n_emb} distinct hml2_322 embeds + {n_dup} shared-alias KCON row + {len(unlinked)} unlinked KCON rows = {len(r7_loci)}",
+        "shared_alias_crosswalk": [
+            {
+                "hml2_322_id": "DISCOV_HERV_K_chr19_22274441_22274442",
+                "hml2_322_loc": "HML-2_19p12d",
+                "embedded_kcon_id": "HML-2_19p12d",
+                "embedded_category": "canonical_hml2_chm13",
+                "embedded_kcon_source": "trimmed_rerun",
+                "secondary_kcon_id": "DISCOV_HERV_K_chr19_22274441_22274442",
+                "secondary_category": "nonref_hml2",
+                "secondary_kcon_source": "primary",
+                "note": "Both KCON rows refer to the same 19p12d insertion with identical 3/754 provirus, 751/754 pre-integration, 3/3 gag, and 3/3 accessory counts; HML-2_19p12d (trimmed_rerun) is embedded on the shared hml2_322 row.",
+            }
+        ],
         "newly_embedded_by_id": added,
         "unlinked_count": len(unlinked),
         "unlinked": unlinked,
