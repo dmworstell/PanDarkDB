@@ -264,8 +264,14 @@ def main():
         if d is not None:
             nc = int(d["n_haps_callable"])
             nok = int(d["n_haps_ok"])
-            x["nh"] = nc
-            if x.get("c") in ("chrX", "chrY"):
+            is_short_ref = x.get("rs") != "empty_site" and (x.get("s") or 0) > 0 and ((x.get("e") or 0) - x["s"]) < 100
+            if is_short_ref:
+                x["nh"] = 0
+                x["np"] = 0
+                x["pf"] = None
+                x["nh_note"] = "Seed window <100 bp (below unique-flank assembly extractor minimum length; use HPRC Rel. 2 wave VCF)."
+            else:
+                x["nh"] = nc
                 x["np"] = nok
                 x["pf"] = round(nok / nc, 4) if nc > 0 else None
         new_te_loci.append(x)

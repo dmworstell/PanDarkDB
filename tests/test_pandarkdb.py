@@ -52,10 +52,10 @@ class TestPanDarkDB(unittest.TestCase):
         cls.fiberseq = load_json("fiberseq_fire.json.gz")
 
     def test_manifest_and_summary_checksums_and_counts(self):
-        self.assertEqual(self.manifest["build_date"], "2026-12-17")
-        self.assertEqual(self.summary["build_date"], "2026-12-17")
+        self.assertEqual(self.manifest["build_date"], "2026-12-18")
+        self.assertEqual(self.summary["build_date"], "2026-12-18")
         self.assertNotIn("version", self.summary)
-        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 65668)
+        self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 76933)
         self.assertEqual(self.manifest["counts"]["te_loci_overlapping_hml2_deduped"], 185)
         self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 13904)
         for fname, info in self.manifest["files"].items():
@@ -157,11 +157,11 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertNotIn("66,520", html_txt)
         self.assertNotIn("deduplicated loci", html_txt.lower())
         self.assertNotIn("deduplicated loci", readme_txt.lower())
-        self.assertIn("65,668 catalog records", html_txt)
-        self.assertIn("65,668 catalog records", readme_txt)
+        self.assertIn("76,933 catalog records", html_txt)
+        self.assertIn("76,933 catalog records", readme_txt)
         self.assertIn("pooled fiber percentage", js_txt)
         self.assertNotIn("version: 1.0.0", cff_txt)
-        self.assertIn('version: "2026-12-17"', cff_txt)
+        self.assertIn('version: "2026-12-18"', cff_txt)
         self.assertNotIn("return `Intact ${orfNm} ORF", js_txt)
         self.assertIn("ORF restoration call (377-donor survey)", js_txt)
         self.assertIn("trimText(r.how, 190)", js_txt)
@@ -405,7 +405,7 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
         # Release ID & manifest checks
         rid = self.manifest["release_id"]
         sid = self.manifest["release_short_id"]
-        self.assertEqual(rid, f"2026-12-17-{sid}")
+        self.assertEqual(rid, f"2026-12-18-{sid}")
         self.assertEqual(self.summary["release_id"], rid)
         with open(os.path.join(DOCS, "js", "app.js"), encoding="utf-8") as fh_js:
             js_txt = fh_js.read()
@@ -610,7 +610,7 @@ vm.runInNewContext(body, ctx);
             self.assertEqual(health["status"], "ok", health)
             self.assertEqual(health["sqlite_counts"]["ncorfs"], 7391)
             self.assertEqual(health["mismatches"], [])
-            self.assertEqual(health["browser_catalog_records"], 65668)
+            self.assertEqual(health["browser_catalog_records"], 76933)
             self.assertEqual(health["release_id"], self.manifest["release_id"])
             xp_uid = next(o["uid"] for o in self.te_orfs if o["lid"] == "DISCOV_LINE_1_chrX_11219071_11219072" and o["ft"] == "orf2p_en")
             from urllib.parse import quote
@@ -829,6 +829,59 @@ vm.runInNewContext(body, ctx);
             r_aco = by_kid["LTR5_Hs__1p32.3__chr1_54636121_54637097_m"]
             self.assertEqual(r_aco[ci["overlap_class"]], "EXONIZED_INTERNAL_OR_3P")
             self.assertEqual(r_aco[ci["host_sub_valid"]], 1)
+
+    def test_wave2_20261218_profiles_repeats_and_freqs(self):
+        # Consensus structural profiles + exact breaks + TSDs
+        cp = load_json("te_cons_profiles.json.gz")
+        self.assertEqual(cp["n_profiles"], 7899)
+        loci = cp["loci"]
+        ervw = loci["CURATED_ERVW-1"]
+        self.assertEqual(ervw["l5"][0], "LTR17")
+        self.assertEqual(ervw["l3"][0], "LTR17")
+        self.assertEqual(ervw["tsd"][:4], ["CAAC", "CAAC", 4, 0])
+        self.assertEqual(len(ervw["gb"]["env"]["b"]), 0)
+        k102_cp = loci["GEVE_HML-2_chr1_155627590"]
+        self.assertEqual(k102_cp["tsd"][:4], ["GGGATG", "GGGATG", 6, 0])
+        l1 = loci["GEVE_L1PA3_chr19_43242872"]
+        self.assertEqual(len(l1["gb"]["orf2p"]["b"]), 5)
+        self.assertGreaterEqual(sum(1 for v in loci.values() if "tsd" in v), 2200)
+
+        # Non-HERV TE repeats & SVA VNTRs
+        nh = load_json("nonherv_te_repeats.json.gz")
+        self.assertEqual(nh["n_total"], 22928)
+        self.assertEqual(nh["n_poly"], 11715)
+        self.assertEqual(nh["by_mechanism"]["SVA_VNTR_POLYMORPHIC"], 2148)
+
+        # Zero bogus autosomal 0% frequency on GRCh38-present loci (only verified 463/463-deleted GRCh38-private PRIMA4_LTR)
+        rem_tl = [x["id"] for x in self.te_loci if x.get("rs") != "empty_site" and (x.get("nh") or 0) > 0 and x.get("pf") == 0]
+        self.assertEqual(rem_tl, ["POLYLTR_PRIMA4_LTR_chr19_54679941"])
+        rem_h2 = [x["id"] for x in self.hml2 if x.get("et") != "empty_site" and (x.get("nh") or 0) > 0 and x.get("pf") == 0]
+        self.assertEqual(rem_h2, [])
+        ltr16 = next(x for x in self.te_loci if x["id"] == "POLYLTR_LTR16D2_chr12_10961538")
+        self.assertEqual((ltr16["np"], ltr16["nh"], ltr16["pf"]), (754, 754, 1.0))
+        self.assertEqual(ltr16["polyltr_sv"][:3], [22, 463, -431])
+
+        # GENCODE v50 lncRNAs & pseudogenes (incl. 1q22 chimeric locus ENSG00000287839)
+        lnc = load_json("lncrna_te_exons.json.gz")
+        pg = load_json("pseudogenes_te.json.gz")
+        self.assertGreater(len(lnc), 25000)
+        self.assertTrue(any(g["ensg"] == "ENSG00000287839" and g.get("tx_fusion") for g in pg))
+        k102 = next(x for x in self.hml2 if x["id"] == "GEVE_HML-2_chr1_155627590")
+        self.assertEqual(k102["tx_fusion"]["partner_uid"], "pg:ENSG00000287839")
+
+        # Frontend hygiene: zero legacy tandem jargon or generic ORF2p disruption string
+        with open(os.path.join(DOCS, "js", "app.js"), encoding="utf-8") as fh:
+            app_js = fh.read()
+        with open(os.path.join(DOCS, "js", "expr.js"), encoding="utf-8") as fh:
+            expr_js = fh.read()
+        self.assertEqual(subprocess.run(["node", "--check", os.path.join(DOCS, "js", "expr.js")], capture_output=True).returncode, 0)
+        for bad in ("Internal unit (I", "Expanded copy (>", "ORF2p disrupted by premature stop / frameshift"):
+            self.assertNotIn(bad, app_js)
+        self.assertIn("renderCatSchematicForExpr", expr_js)
+        self.assertIn("openNonhervRepeatSheet", expr_js)
+        # Ensure renderCladeArchitectureAndRoutes hits renderTeConsensusSchematicSvg for gamma_class1 (HERVH/ERVW)
+        self.assertIn("if (hervProf) {", app_js)
+        self.assertNotIn("['beta_hervk', 'spuma_hervl', 'metaviridae', 'other_rt', 'gamma_herv'", app_js)
 
 
 if __name__ == "__main__":

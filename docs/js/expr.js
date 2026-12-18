@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=c1db9fce';
+  const EXPR_REL_STAMP = '?r=458769b5';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const MAX_EXPORT_ROWS = 25000;
   const GROUP_BIN_LRU_MAX = 24;
@@ -207,8 +207,12 @@
       if (byId) return byId;
     }
     if (locusId) {
-      const direct = DB.byUid[`hml2:${locusId}`] || DB.byUid[`loc:${locusId}`] || DB.byUid[locusId];
+      const direct = DB.byUid[`hml2:${locusId}`] || DB.byUid[`loc:${locusId}`] || DB.byUid[`tandem:${locusId}`] || DB.byUid[locusId];
       if (direct) return direct;
+      if (Array.isArray(DB.unified)) {
+        const byRm = DB.unified.find(r => r.raw?.rm424_id === locusId);
+        if (byRm) return byRm;
+      }
     }
     if (!chrom || !start || !Array.isArray(DB.unified)) return null;
     const s = Number(start), e = Number(end || start);
@@ -500,6 +504,14 @@
     });
   }
 
+  async function loadNonhervRepeats() {
+    if (CACHE.nonhervRep) return CACHE.nonhervRep;
+    return dedupLoad('nonherv_rep', async () => {
+      CACHE.nonhervRep = await fetchJsonMaybeGz(exprUrl('data/nonherv_te_repeats.json.gz'));
+      return CACHE.nonhervRep;
+    });
+  }
+
   // --- Drawer helper ---
   function openExprDrawer(title, sub, html) {
     try {
@@ -583,14 +595,53 @@
       <p class="note-line" style="font-size:11px;margin-top:5px;">STAR coverage TPM (not EM). <code>LAML</code> excluded from default tiers; <code>ESCA</code>/<code>OV</code>/<code>STAD</code> are 75-bp.</p>`;
   }
 
+  function renderCatSchematicForExpr(catRec) {
+    if (!catRec || typeof DB === 'undefined') return '';
+    try {
+      const x = catRec.raw || {};
+      let html = '';
+      if (catRec.kind === 'hml2') {
+        const orfs = DB.orfsByLocus?.[x.id] || [];
+        const hasAnyRoute = Boolean(x.routes || x.routes_all_prv || x.routes_s8 || x.frag_routes || x.routes_non_s5);
+        const isProv = Boolean(hasAnyRoute || x.et === 'provirus' || x.et === 'HML2_PROVIRUS' || x.et === 'tandem_array' || x.et === 'array_bucket' || (x.et === 'empty_site' && (x.ins_bp >= 1500 || (Array.isArray(x.cov) && x.cov.length) || x.prv > 0)));
+        if (isProv && typeof window.renderHml2SchematicSvg === 'function') {
+          html = window.renderHml2SchematicSvg(x, x.pt || '', orfs);
+        } else if (typeof window.renderHml2NonProvSchematicSvg === 'function') {
+          html = window.renderHml2NonProvSchematicSvg(catRec);
+        }
+      } else if (catRec.kind === 'tandem_herv' && typeof window.renderTandemSchematicSvg === 'function') {
+        html = window.renderTandemSchematicSvg(catRec);
+      } else if (catRec.kind === 'locus') {
+        const orfs = DB.orfsByLocus?.[x.id] || [];
+        const l1 = catRec.l1 || DB.l1ByLocus?.[x.id] || null;
+        if (typeof window.renderTeConsensusSchematicSvg === 'function' && typeof window.getConsProfile === 'function') {
+          const cp = window.getConsProfile(catRec);
+          if (cp) html = window.renderTeConsensusSchematicSvg(catRec, cp, orfs, l1, { allowZoom: false });
+        }
+        if (!html && typeof window.renderCladeArchitectureAndRoutes === 'function') {
+          html = window.renderCladeArchitectureAndRoutes(catRec, orfs, l1);
+        }
+      } else if ((catRec.kind === 'mei' || catRec.kind === 'sololtr') && typeof window.renderMeiOrSoloSchematicSvg === 'function') {
+        html = window.renderMeiOrSoloSchematicSvg(catRec);
+      }
+      if (!html) return '';
+      // Remove inline LTR-zoom buttons inside expression drawers (use "Open in Catalog" for full interactive zoom)
+      return html.replace(/<div class="link-bar"[^>]*>[\s\S]*?zoomLtrTfbs[\s\S]*?<\/div>\s*<div id="ltr-zoom-host"[^>]*><\/div>/g, '')
+        .replace(/onclick="zoomLtrTfbs\([^"]*\)"/g, '');
+    } catch (_e) {
+      return '';
+    }
+  }
+
   // --- Feature Drawer (from Expression & Exons tab) ---
   function openHml2ExprDrawer(entry) {
     const gm = CACHE.groupsMeta;
     const loc = entry.loc;
     const catRec = findCatalogRecord(loc.chrom, loc.start, loc.end, loc.id, null);
+    const catSchem = renderCatSchematicForExpr(catRec);
     const drawerState = { scale: 'log', sort: 'val', expandAll: true };
     const topG = entry.topTumG >= 0 ? gm.groups[entry.topTumG] : null;
-    const renderBody = () => `<div class="sheet-sec"><h4>Locus summary</h4>
+    const renderBody = () => `${catSchem}<div class="sheet-sec"><h4>Locus summary</h4>
       <dl class="kv">
         <dt>Locus ID</dt><dd class="mono">${esc(loc.id)}</dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(loc.chrom)}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()} (${esc(loc.strand)}) &middot; ${fmtBp(loc.bp)}</dd>
@@ -615,7 +666,8 @@
       <div id="ex-dr-kid"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Compare dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
     </div>`;
 
-    openExprDrawer(loc.id, `HML-2 · ${loc.chrom}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()}`, renderBody());
+    const drTitle = (catRec && catRec.kind === 'hml2') ? `${catRec.name} · ${loc.id}` : loc.id;
+    openExprDrawer(drTitle, `HML-2 · ${loc.chrom}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()}`, renderBody());
     const bind = () => {
       const box = document.getElementById('ex-dr-prof');
       if (box) {
@@ -654,7 +706,8 @@
     const testis = decodeU16Tpm(row[22]), pit = decodeU16Tpm(row[23]);
     const medulla = decodeU16Tpm(row[24]), cortex = decodeU16Tpm(row[25]);
     const catRec = findCatalogRecord(chrom, start, end, id, cls === 'GENE' ? id : null);
-    const title = cls === 'GENE' && sub ? `${sub} (${id})` : id;
+    const catSchem = renderCatSchematicForExpr(catRec);
+    const title = cls === 'GENE' && sub ? `${sub} (${id})` : (catRec && catRec.kind === 'hml2' ? `${catRec.name} · ${id}` : id);
 
     const flagLabels = [];
     if (flags & 1) flagLabels.push('Exonized GCv49');
@@ -664,7 +717,7 @@
     if (flags & 16) flagLabels.push('CS cassette');
 
     const drawerState = { scale: 'log', sort: 'val', expandAll: true };
-    const html = `<div class="sheet-sec"><h4>Feature summary</h4>
+    const html = `${catSchem}<div class="sheet-sec"><h4>Feature summary</h4>
       <dl class="kv">
         <dt>Feature ID</dt><dd class="mono">${esc(id)} <span class="note-line">(f_id ${fId})</span></dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}</dd>
@@ -1921,7 +1974,9 @@
       const oc = r[ci.overlap_class];
       const note = OVERLAP_META[oc]?.note || '';
       const hsv = r[ci.host_sub_valid] === 1;
-      const html = `<div class="sheet-sec"><h4>Dual-mode EM summary</h4>
+      const catRec = findCatalogRecord(r[ci.chrom], r[ci.start], r[ci.end], r[ci.id], null);
+      const catSchem = renderCatSchematicForExpr(catRec);
+      const html = `${catSchem}<div class="sheet-sec"><h4>Dual-mode EM summary</h4>
         <dl class="kv">
           <dt>Locus</dt><dd class="mono">${esc(r[ci.id])}</dd>
           <dt>GRCh38</dt><dd class="mono">${esc(r[ci.chrom])}:${r[ci.start].toLocaleString()}–${r[ci.end].toLocaleString()} &middot; ${r[ci.len]} bp &middot; ${esc(r[ci.cytoband])}</dd>
@@ -1935,7 +1990,7 @@
           <dt>Identifiability</dt><dd>${identTagHtml(r[ci.ident_tot])} &middot; unique ${(Number(r[ci.unique_frac_tot]) * 100).toFixed(1)}% &middot; mean posterior ${Number(r[ci.mean_post_prob_tot]).toFixed(3)} &middot; equiv group ${r[ci.equiv_group_size_tot]}</dd>
           <dt>recount3 GTEx v8</dt><dd class="mono">Medulla ${fmtTpm(r[ci.rc3_med_tpm])} (n=4) &middot; Cortex ${fmtTpm(r[ci.rc3_cor_tpm])} (n=85) &middot; ${esc(r[ci.rc3_tier] || '—')}</dd>
         </dl>
-        <div class="link-bar" style="margin-top:8px;"><a class="act-link" href="${ucscLink(r[ci.chrom], r[ci.start], r[ci.end])}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a></div>
+        <div class="link-bar" style="margin-top:8px;">${catRec ? `<button type="button" class="btn btn-sm btn-primary" onclick="openRecordSheet(DB.byUid['${esc(catRec.uid)}'])">Open in Catalog &rarr;</button>` : ''}<a class="act-link" href="${ucscLink(r[ci.chrom], r[ci.start], r[ci.end])}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a></div>
       </div>`;
       openExprDrawer(r[ci.id], `Kidney dual-EM · ${r[ci.clade]}`, html);
     } else {
@@ -1974,7 +2029,13 @@
   window.initShardsView = async function () {
     const root = document.getElementById('view-browse-shards');
     if (!root) return;
-    if (!STATE.shardsInited) {
+    if (STATE.shardsInitPromise) {
+      await STATE.shardsInitPromise;
+      const bc = document.getElementById('browse-count');
+      if (bc) bc.textContent = `${STATE.shards.filtered.length.toLocaleString()} shard rows`;
+      return;
+    }
+    STATE.shardsInitPromise = (async () => {
       STATE.shardsInited = true;
       const tv = await loadTeVocab();
       const chrOpts = SHARD_CHROMS.map(c => `<option value="${c}" ${c === 'chr22' ? 'selected' : ''}>${c === 'alt_fix_unplaced' ? 'alt_fix_unplaced' : c}</option>`).join('');
@@ -1991,6 +2052,7 @@
             <button type="button" class="btn btn-sm" data-sh-ds="te">All RM 4.2.4 TEs (5,777,551)</button>
             <button type="button" class="btn btn-sm" data-sh-ds="hml2">All GRCh38 HML-2 (1,259)</button>
             <button type="button" class="btn btn-sm" data-sh-ds="nonref">Non-ref HERV / LINE-1 (473)</button>
+            <button type="button" class="btn btn-sm" data-sh-ds="nhrep">Non-HERV TE repeats &amp; SVA VNTRs (22,928)</button>
           </div>
           <label class="sh-chr-only">Chromosome <select id="sh-chr">${chrOpts}</select></label>
           <label class="sh-coord-only">Start <input id="sh-s" type="number" min="0" placeholder="any" style="width:100px;" /></label>
@@ -2028,6 +2090,28 @@
               <option value="LINE-1">LINE-1 (369)</option>
             </select>
           </label>
+          <label class="sh-nh-only" style="display:none;">Mechanism
+            <select id="sh-nhmech">
+              <option value="">All (22,928)</option>
+              <option value="SVA_VNTR_POLYMORPHIC">SVA VNTR polymorphic (2,148)</option>
+              <option value="SVA_TANDEM_CLUSTER">SVA tandem cluster (26)</option>
+              <option value="L1_TANDEM_CLUSTER">LINE-1 tandem cluster (15,282)</option>
+              <option value="L1_SEGDUP_CLUSTER">LINE-1 segdup cluster (940)</option>
+              <option value="ALU_TANDEM_CLUSTER">Alu tandem cluster (4,532)</option>
+            </select>
+          </label>
+          <label class="sh-nh-only" style="display:none;">Class
+            <select id="sh-nhcls">
+              <option value="">All</option>
+              <option value="SVA">SVA</option>
+              <option value="LINE-1">LINE-1</option>
+              <option value="Alu">Alu</option>
+            </select>
+          </label>
+          <label class="sh-nh-only" style="display:none;">Min copies <input id="sh-nhn" type="number" min="1" placeholder="1" style="width:62px;" /></label>
+          <label class="sh-nh-only" style="display:none;">Min |&Delta;bp| <input id="sh-nhdl" type="number" min="0" placeholder="0" style="width:76px;" /></label>
+          <label class="sh-nh-only" style="display:none;flex-direction:row;align-items:center;gap:4px;"><input id="sh-nhpoly" type="checkbox" checked /> Polymorphic only</label>
+          <label class="sh-nh-only" style="display:none;flex-direction:row;align-items:center;gap:4px;"><input id="sh-nhnosd" type="checkbox" /> Exclude segdup</label>
           <label>Search <input id="sh-q" type="text" placeholder="Subfamily, ID, band, chr:start-end" style="width:200px;" /></label>
           <button type="button" class="btn btn-sm btn-primary" id="sh-apply">Load / Filter</button>
           <button type="button" class="act-link" id="sh-export">Export TSV</button>
@@ -2053,16 +2137,15 @@
       document.getElementById('sh-apply').onclick = () => runShards(1);
       document.getElementById('sh-chr').onchange = () => runShards(1);
       document.getElementById('sh-q').onkeydown = e => { if (e.key === 'Enter') runShards(1); };
-      ['sh-clade', 'sh-struct', 'sh-tecls', 'sh-pcls', 'sh-nrcls'].forEach(id => {
+      ['sh-clade', 'sh-struct', 'sh-tecls', 'sh-pcls', 'sh-nrcls', 'sh-nhmech', 'sh-nhcls', 'sh-nhpoly', 'sh-nhnosd'].forEach(id => {
         document.getElementById(id).onchange = () => runShards(1);
       });
       document.getElementById('sh-export').onclick = exportShards;
+      root.querySelectorAll('[data-sh-ds]').forEach(b => b.classList.toggle('btn-primary', b.dataset.shDs === STATE.shards.ds));
       updateShardControlVisibility();
       await runShards(1);
-    } else {
-      const bc = document.getElementById('browse-count');
-      if (bc) bc.textContent = `${STATE.shards.filtered.length.toLocaleString()} shard rows`;
-    }
+    })();
+    return STATE.shardsInitPromise;
   };
 
   function updateShardControlVisibility() {
@@ -2072,11 +2155,14 @@
     document.querySelectorAll('.sh-te-only').forEach(el => { el.style.display = ds === 'te' ? '' : 'none'; });
     document.querySelectorAll('.sh-hml2-only').forEach(el => { el.style.display = ds === 'hml2' ? '' : 'none'; });
     document.querySelectorAll('.sh-nr-only').forEach(el => { el.style.display = ds === 'nonref' ? '' : 'none'; });
+    document.querySelectorAll('.sh-nh-only').forEach(el => { el.style.display = ds === 'nhrep' ? '' : 'none'; });
   }
 
   async function runShards(page = 1) {
     const ds = STATE.shards.ds;
-    const qRaw = (document.getElementById('sh-q').value || '').trim();
+    const qEl = document.getElementById('sh-q');
+    if (!qEl) return;
+    const qRaw = (qEl.value || '').trim();
     const coord = parseCoordQuery(qRaw);
     if (coord && (ds === 'herv' || ds === 'te') && SHARD_CHROMS.includes(coord.chrom)) {
       document.getElementById('sh-chr').value = coord.chrom;
@@ -2142,6 +2228,31 @@
           if (q && !`${r.id} ${r.c} ${r.cb} ${r.sub} ${r.stype} ${r.pcls}`.toLowerCase().includes(q)) continue;
           hits.push(r);
         }
+      } else if (ds === 'nhrep') {
+        setStatus('sh-status', 'Loading 22,928 non-HERV TE repeat & SVA VNTR loci (~0.84 MB once)...');
+        const doc = await loadNonhervRepeats();
+        const src = doc.loci || [];
+        const mechF = document.getElementById('sh-nhmech').value;
+        const clsF = document.getElementById('sh-nhcls').value;
+        const minN = parseInt(document.getElementById('sh-nhn').value, 10) || 1;
+        const minDl = parseInt(document.getElementById('sh-nhdl').value, 10) || 0;
+        const polyOnly = document.getElementById('sh-nhpoly').checked;
+        const noSd = document.getElementById('sh-nhnosd').checked;
+        for (let i = 0; i < src.length; i++) {
+          const r = src[i];
+          if (coord && (r.c !== coord.chrom || r.e < coord.start || r.s > coord.end)) continue;
+          if (r.e < sF || r.s > eF) continue;
+          if (mechF && r.mech !== mechF) continue;
+          if (clsF && r.cls !== clsF) continue;
+          if ((r.n || 1) < minN) continue;
+          if (polyOnly && !r.poly) continue;
+          if (noSd && r.sd) continue;
+          const absDl = Math.max(Math.abs(r.max_dl || 0), Math.abs(r.min_dl || 0));
+          if (minDl > 0 && absDl < minDl) continue;
+          if (q && !`${r.id} ${r.c} ${r.cls} ${r.sub} ${r.mech}`.toLowerCase().includes(q)) continue;
+          hits.push(r);
+        }
+        hits.sort((a, b) => (Number(b.poly) - Number(a.poly)) || (Math.max(Math.abs(b.max_dl || 0), Math.abs(b.min_dl || 0)) - Math.max(Math.abs(a.max_dl || 0), Math.abs(a.min_dl || 0))) || ((b.n || 0) - (a.n || 0)));
       } else {
         setStatus('sh-status', 'Loading 473 non-reference HERV / LINE-1 clusters...');
         const src = await loadNonref473();
@@ -2162,6 +2273,7 @@
 
     STATE.shards.filtered = hits;
     STATE.shards.page = page;
+    STATE.shards.lastLoadedDs = ds;
     setStatus('sh-status', `${hits.length.toLocaleString()} matching row${hits.length === 1 ? '' : 's'}${(ds === 'herv' || ds === 'te') ? ` on ${chrom}` : ''}.`);
     const bc = document.getElementById('browse-count');
     if (bc) bc.textContent = `${hits.length.toLocaleString()} shard rows`;
@@ -2186,7 +2298,7 @@
           <td>${esc(r[7])}<span class="sub">${r[11]} seg${r[11] === 1 ? '' : 's'}</span></td>
           <td class="mono num">${r[8].toLocaleString()}</td>
           <td class="mono num">${(r[9] / 10).toFixed(1)}%</td>
-          <td><a class="act-link" href="${ucscLink(c, s, e)}" target="_blank" rel="noopener">UCSC</a></td>
+          <td>${(() => { const m = findCatalogRecord(c, s, e, r[0], null); return m ? `<button type="button" class="act-link" onclick="openRecordSheet(DB.byUid['${esc(m.uid)}'])">Open</button><span class="sep-dot">&middot;</span>` : ''; })()}<a class="act-link" href="${ucscLink(c, s, e)}" target="_blank" rel="noopener">UCSC</a></td>
         </tr>`;
       }).join('') : '<tr><td colspan="7" class="note-line" style="padding:18px;">No HERV/LTR rows match.</td></tr>';
     } else if (ds === 'te') {
@@ -2215,12 +2327,42 @@
         <td class="mono num">${r.span_bp.toLocaleString()}</td>
         <td class="mono num">${Number(r.div).toFixed(1)}%</td>
         <td><span class="ex-tag ${r.pcls === 'fixed_ref' ? 'ex-tag-muted' : 'ex-tag-accent'}">${esc(r.pcls)}</span></td>
-        <td class="mono num">${(r.del_af * 100).toFixed(1)}% / ${(r.ins_af * 100).toFixed(1)}%</td>
+        <td class="mono num">${(r.del_af * 100).toFixed(1)}% / ${(r.ins_af * 100).toFixed(1)}%${(() => { const m = findCatalogRecord(r.c, r.s, r.e, r.id, null); return m ? `<span class="sub"><button type="button" class="act-link" onclick="openRecordSheet(DB.byUid['${esc(m.uid)}'])">Open &rarr;</button></span>` : ''; })()}</td>
       </tr>`).join('') : '<tr><td colspan="7" class="note-line" style="padding:18px;">No HML-2 loci match.</td></tr>';
+    } else if (ds === 'nhrep') {
+      const mechNice = {
+        SVA_VNTR_POLYMORPHIC: 'SVA VNTR poly',
+        SVA_TANDEM_CLUSTER: 'SVA cluster',
+        L1_TANDEM_CLUSTER: 'LINE-1 cluster',
+        L1_SEGDUP_CLUSTER: 'LINE-1 segdup',
+        ALU_TANDEM_CLUSTER: 'Alu cluster',
+      };
+      th.innerHTML = '<tr><th>Locus</th><th>Mechanism / Class</th><th>GRCh38</th><th class="num">Copies / Span</th><th class="num">HPRC Rel. 2 &Delta;bp</th><th class="num">SV AF (AN)</th><th>Flags</th></tr>';
+      tb.innerHTML = slice.length ? slice.map((r, idx) => {
+        const gIdx = (page - 1) * EXPR_PAGE_SIZE + idx;
+        const dlStr = (r.poly || r.reg_sv)
+          ? `${r.min_dl < 0 ? r.min_dl.toLocaleString() : '0'} to ${r.max_dl > 0 ? '+' + r.max_dl.toLocaleString() : '0'} bp`
+          : '—';
+        const afStr = r.sv_an ? `${((r.sv_af || 0) * 100).toFixed(1)}% (${r.sv_an})` : '—';
+        const flags = [
+          r.poly ? '<span class="ex-tag ex-tag-accent">local poly</span>' : '',
+          r.reg_sv ? '<span class="ex-tag ex-tag-warn">regional SV</span>' : '',
+          r.sd ? '<span class="ex-tag ex-tag-muted">segdup</span>' : '',
+        ].filter(Boolean).join(' ');
+        return `<tr style="cursor:pointer;" onclick="window.openNonhervRepeatSheet(${gIdx})">
+          <td class="mono"><strong>${esc(r.sub)}</strong><span class="sub">${esc(r.id)}</span></td>
+          <td><span class="ex-tag ${r.cls === 'SVA' ? 'ex-tag-info' : (r.cls === 'LINE-1' ? 'ex-tag-accent' : 'ex-tag-muted')}">${esc(mechNice[r.mech] || r.mech)}</span><span class="sub">${esc(r.cls)}</span></td>
+          <td class="mono">${esc(r.c)}:${r.s.toLocaleString()}–${r.e.toLocaleString()} (${esc(r.st || '.')})</td>
+          <td class="mono num">${r.n} &middot; ${r.bp.toLocaleString()} bp</td>
+          <td class="mono num">${dlStr}</td>
+          <td class="mono num">${afStr}</td>
+          <td>${flags || '<span class="note-line">fixed</span>'}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="7" class="note-line" style="padding:18px;">No non-HERV repeat loci match.</td></tr>';
     } else {
       th.innerHTML = '<tr><th>Cluster ID</th><th>Class / Subfamily</th><th>GRCh38 site</th><th class="num">Modal / Max len</th><th class="num">Carriers (np/nh)</th><th>Sources</th><th>Link</th></tr>';
       tb.innerHTML = slice.length ? slice.map(r => `<tr>
-        <td class="mono"><strong>${esc(r.id)}</strong></td>
+        <td class="mono"><strong>${esc(String(r.id).replace(/_new$/i, ''))}</strong></td>
         <td><span class="ex-tag ${r.cls === 'HML-2' ? 'ex-tag-danger' : (r.cls === 'HERV_LTR' ? 'ex-tag-accent' : 'ex-tag-muted')}">${esc(r.cls)}</span><span class="sub">${esc(r.sub)}</span></td>
         <td class="mono">${esc(r.c)}:${r.s.toLocaleString()}–${r.e.toLocaleString()}</td>
         <td class="mono num">${(r.mod_len || 0).toLocaleString()} / ${(r.max_len || 0).toLocaleString()} bp</td>
@@ -2245,9 +2387,82 @@
     } else if (ds === 'hml2') {
       const hdr = ['id', 'c', 's', 'e', 'st', 'cb', 'sub', 'stype', 'ex_bp', 'span_bp', 'div', 'pcls', 'del_af', 'ins_af', 'sv_n'];
       exportTsv('PanDarkDB_rm424_hml2_1259.tsv', hdr, hits.map(r => hdr.map(k => r[k])));
+    } else if (ds === 'nhrep') {
+      const hdr = ['id', 'cls', 'mech', 'c', 's', 'e', 'st', 'n', 'sub', 'bp', 'spacers', 'sd', 'sv_af', 'sv_an', 'min_dl', 'max_dl', 'n_alleles', 'poly', 'reg_sv'];
+      exportTsv('PanDarkDB_nonherv_te_repeats.tsv', hdr, hits.map(r => hdr.map(k => Array.isArray(r[k]) ? r[k].join(',') : r[k])));
     } else {
       const hdr = ['id', 'c', 's', 'e', 'cls', 'sub', 'mod_len', 'max_len', 'np', 'nh', 'nsrc', 'srcs', 'members', 'notes'];
       exportTsv('PanDarkDB_nonref_herv_473.tsv', hdr, hits.map(r => hdr.map(k => Array.isArray(r[k]) ? r[k].join(',') : r[k])));
     }
   }
+
+  window.openNonhervRepeatSheet = function (idx) {
+    const r = STATE.shards.filtered?.[idx];
+    if (!r) return;
+    let svg = '';
+    if (r.mech === 'SVA_VNTR_POLYMORPHIC') {
+      const dlTxt = `${r.min_dl < 0 ? r.min_dl.toLocaleString() : '0'} to ${r.max_dl > 0 ? '+' + r.max_dl.toLocaleString() : '0'} bp`;
+      svg = `<svg viewBox="0 0 540 76" width="100%" style="display:block;">
+        <text x="4" y="13" font-size="9.2" font-weight="600" fill="#475569">${esc(r.sub)} composite SVA retroposon · ${r.bp.toLocaleString()} bp in GRCh38 · internal VNTR length variation</text>
+        <rect x="6" y="24" width="66" height="24" rx="1" fill="#475569"/><text x="39" y="39" text-anchor="middle" font-size="7.8" fill="#fff">(CCCTCT)n</text>
+        <rect x="74" y="24" width="84" height="24" rx="1" fill="#2c4c76"/><text x="116" y="39" text-anchor="middle" font-size="8" fill="#fff">Alu-like</text>
+        <rect x="160" y="24" width="188" height="24" rx="1" fill="#0b57a4" stroke="#1e3a8a" stroke-width="1"/><text x="254" y="36" text-anchor="middle" font-size="8.2" font-weight="700" fill="#fff">Polymorphic VNTR</text><text x="254" y="45" text-anchor="middle" font-size="6.9" fill="#dbeafe">${esc(dlTxt)} (${r.n_alleles || 1} SV allele${r.n_alleles === 1 ? '' : 's'})</text>
+        <rect x="350" y="24" width="128" height="24" rx="1" fill="#945200"/><text x="414" y="39" text-anchor="middle" font-size="8" fill="#fff">SINE-R (HERV-K)</text>
+        <rect x="480" y="24" width="54" height="24" rx="1" fill="#cbd5e1"/><text x="507" y="39" text-anchor="middle" font-size="7.8" fill="#1e293b">Poly(A)</text>
+        <text x="270" y="64" text-anchor="middle" font-size="7.4" fill="#64748b">Mechanism: slippage / unequal crossing-over inside the GC-rich VNTR domain (distinct from LTR-mediated HERV tandem arrays)</text>
+      </svg>`;
+    } else {
+      const n = Math.max(1, r.n || 1);
+      const sp = Array.isArray(r.spacers) ? r.spacers : [];
+      const col = r.cls === 'SVA' ? '#945200' : (r.cls === 'LINE-1' ? '#0b57a4' : '#2c4c76');
+      const plotX = 12, plotW = 516;
+      const totSp = sp.reduce((a, b) => a + Math.max(0, b), 0);
+      const copyW = Math.max(10, (plotW - Math.min(plotW * 0.45, Math.max(0, n - 1) * 18)) / n);
+      const spW = n > 1 ? Math.max(4, (plotW - copyW * n) / (n - 1)) : 0;
+      let cx = plotX, parts = '';
+      for (let i = 0; i < n; i++) {
+        parts += `<rect x="${cx.toFixed(1)}" y="26" width="${Math.max(4, copyW - 1).toFixed(1)}" height="22" rx="1" fill="${col}"/>`;
+        if (copyW >= 20) parts += `<text x="${(cx + copyW / 2).toFixed(1)}" y="40" text-anchor="middle" font-size="7.3" font-weight="600" fill="#fff">${i + 1} (${esc(r.st || '+')})</text>`;
+        cx += copyW;
+        if (i < n - 1) {
+          const sbp = sp[i] ?? 0;
+          const sl = sbp >= 1000 ? `${(sbp / 1000).toFixed(1)}kb` : `${sbp}bp`;
+          parts += `<line x1="${cx.toFixed(1)}" y1="37" x2="${(cx + spW).toFixed(1)}" y2="37" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2.5,2"/>`;
+          if (spW >= 18) parts += `<text x="${(cx + spW / 2).toFixed(1)}" y="33" text-anchor="middle" font-size="6" fill="#475569">${sl}</text>`;
+          cx += spW;
+        }
+      }
+      svg = `<svg viewBox="0 0 540 76" width="100%" style="display:block;">
+        <text x="4" y="13" font-size="9.2" font-weight="600" fill="#475569">${esc(r.sub)} (${esc(r.cls)}) · ${n} same-strand copies in GRCh38 · total span ${r.bp.toLocaleString()} bp${totSp ? ` (spacers sum ${totSp.toLocaleString()} bp)` : ''}</text>
+        ${parts}
+        <text x="270" y="64" text-anchor="middle" font-size="7.4" fill="#64748b">${r.sd ? 'Overlaps GRCh38 segmental duplication' : 'Local tandem cluster (dashed = intervening genomic DNA)'} · all copies same color (homologous subfamily)</text>
+      </svg>`;
+    }
+    const body = `<div class="sheet-sec"><h4>Repeat cluster architecture</h4><div class="svg-flat">${svg}</div></div>
+      <div class="sheet-sec"><h4>Summary &amp; HPRC Rel. 2 variation</h4>
+      <dl class="kv">
+        <dt>Locus ID</dt><dd class="mono">${esc(r.id)}</dd>
+        <dt>Mechanism</dt><dd>${esc(r.mech.replace(/_/g, ' '))}</dd>
+        <dt>Class / Subfamily</dt><dd>${esc(r.cls)} &middot; <strong>${esc(r.sub)}</strong></dd>
+        <dt>GRCh38 coords</dt><dd class="mono">${esc(r.c)}:${r.s.toLocaleString()}–${r.e.toLocaleString()} (${esc(r.st || '.')}) &middot; ${r.bp.toLocaleString()} bp</dd>
+        <dt>GRCh38 copies</dt><dd>${r.n}${Array.isArray(r.spacers) && r.spacers.length ? ` (spacers: ${r.spacers.map(v => v.toLocaleString() + ' bp').join(', ')})` : ''}</dd>
+        <dt>HPRC Rel. 2 SVs</dt><dd>${r.poly ? `<strong>Locus-contained polymorphic</strong>` : (r.reg_sv ? 'Encompassing regional SV only' : 'Fixed in HPRC Rel. 2 wave VCF')} &middot; AF ${r.sv_an ? ((r.sv_af || 0) * 100).toFixed(2) + '% (' + r.sv_an + ' haps)' : '—'} &middot; &Delta;bp ${r.min_dl} to ${r.max_dl > 0 ? '+' + r.max_dl : r.max_dl}</dd>
+        <dt>Segmental dup</dt><dd>${r.sd ? 'Yes (overlaps UCSC genomicSuperDups)' : 'No'}</dd>
+        <dt>Target-site dup (TSD)</dt><dd><span class="note-line">Not resolved in cluster scan</span></dd>
+      </dl>
+      <div class="link-bar" style="margin-top:8px;"><a class="act-link" href="${ucscLink(r.c, r.s, r.e, 500)}" target="_blank" rel="noopener">Open in UCSC hg38</a></div></div>`;
+    openExprDrawer(`${r.sub} (${r.n} cop${r.n === 1 ? 'y' : 'ies'})`, `${r.cls} · ${r.c}:${r.s.toLocaleString()}–${r.e.toLocaleString()}`, body);
+  };
+
+  window.openNonhervRepeatsBrowser = function () {
+    STATE.shards.ds = 'nhrep';
+    if (typeof window.switchTab === 'function') window.switchTab('browse');
+    if (typeof window.setBrowseView === 'function') window.setBrowseView('shards');
+    window.initShardsView().then(() => {
+      const root = document.getElementById('view-browse-shards');
+      if (root) root.querySelectorAll('[data-sh-ds]').forEach(b => b.classList.toggle('btn-primary', b.dataset.shDs === 'nhrep'));
+      updateShardControlVisibility();
+      if (STATE.shards.lastLoadedDs !== 'nhrep') runShards(1);
+    });
+  };
 })();

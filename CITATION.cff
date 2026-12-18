@@ -5,8 +5,8 @@ authors:
   - family-names: Worstell
     given-names: Daniel
     affiliation: Tufts University School of Medicine (Coffin Lab)
-version: "2026-12-17"
-date-released: 2026-12-17
+version: "2026-12-18"
+date-released: 2026-12-18
 url: "https://dmworstell.github.io/PanDarkDB/"
 repository-code: "https://github.com/dmworstell/PanDarkDB"
 license: MIT

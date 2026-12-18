@@ -1,7 +1,7 @@
 {
-  "build_date": "2026-12-17",
-  "release_id": "2026-12-17-c1db9fce",
-  "release_short_id": "c1db9fce",
+  "build_date": "2026-12-18",
+  "release_id": "2026-12-18-458769b5",
+  "release_short_id": "458769b5",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -61,7 +61,7 @@
     }
   },
   "counts": {
-    "browser_catalog_records": 65668,
+    "browser_catalog_records": 76933,
     "hml2_records": 315,
     "hml2_with_structural_summary": 103,
     "hml2_localized_structural_summaries": 99,
@@ -101,11 +101,11 @@
     "mei_alu_sva_total": 14790,
     "mei_alu_and_sva": 13192,
     "mirnas": 1918,
-    "lncrnas": 17277,
-    "pseudogenes": 14699,
+    "lncrnas": 28668,
+    "pseudogenes": 14466,
     "noncoding_transcripts": 1992,
-    "noncoding_overlap_lnc_or_pg_deduped": 1963,
-    "noncoding_unique_in_browser": 29,
+    "noncoding_overlap_lnc_or_pg_deduped": 1856,
+    "noncoding_unique_in_browser": 136,
     "ncorf_records": 7391,
     "ncorf_distinct_ids": 7380,
     "ncorf_shared_id_across_tracks": 11,

@@ -15,7 +15,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DOCS = os.path.join(ROOT, "docs")
 DATA = os.path.join(DOCS, "data")
 SQLITE_PATH = os.path.join(ROOT, "api", "pandarkdb.sqlite")
-BUILD_DATE = "2026-12-17"
+BUILD_DATE = "2026-12-18"
 
 
 def sha256_file(path):
@@ -318,6 +318,8 @@ def main():
         with open(os.path.join(expr_dir, "expr_build_receipt.json"), "r", encoding="utf-8") as fh:
             expr_receipt = json.load(fh)
     tandem_doc = load_json("tandem_754hap_locus_summary.json.gz") if os.path.isfile(os.path.join(DATA, "tandem_754hap_locus_summary.json.gz")) else {}
+    cons_doc = load_json("te_cons_profiles.json.gz") if os.path.isfile(os.path.join(DATA, "te_cons_profiles.json.gz")) else {}
+    nhrep_doc = load_json("nonherv_te_repeats.json.gz") if os.path.isfile(os.path.join(DATA, "nonherv_te_repeats.json.gz")) else {}
     kidney_doc = load_json("public_kidney_medulla_herv_tpm.json.gz") if os.path.isfile(os.path.join(DATA, "public_kidney_medulla_herv_tpm.json.gz")) else {}
     old_summary = load_json("summary.json")
 
@@ -523,8 +525,8 @@ def main():
         "sololtr_217.json": ("folded solo-LTR archive record", "Folded into hml2_322.json (28) and te_loci.json.gz (185); kept for backward compatibility (filename retains legacy 217)", len(sololtr_raw)),
         "mei_alu_sva.json.gz": ("polymorphic MEI (Alu/SVA/L1)", "HGSVC3 phased callset + ENCODE v3 cCRE / TFBS", len(mei)),
         "mirnas_1918.json.gz": ("human miRNA locus", "GENCODE / miRBase GRCh38 with RepeatMasker TE overlap & ENCODE v3", len(mirna)),
-        "lncrna_te_exons.json.gz": ("lncRNA gene", "GENCODE v46 GRCh38 with TE-exon overlap & ENCODE v3", len(lncrna)),
-        "pseudogenes_te.json.gz": ("pseudogene", "GENCODE v46 + v26 GRCh38 with TE-exon overlap & ENCODE v3", len(pseudogenes)),
+        "lncrna_te_exons.json.gz": ("lncRNA gene", "GENCODE v50 GRCh38 with RepeatMasker 4.2.4 retrotransposon-exon overlap & ENCODE v3", len(lncrna)),
+        "pseudogenes_te.json.gz": ("pseudogene", "GENCODE v50 GRCh38 with RepeatMasker 4.2.4 retrotransposon-exon overlap & ENCODE v3 (incl. ENSG00000287839 / RP11-29H23.5)", len(pseudogenes)),
         "ncorfs.json.gz": ("non-canonical ORF track record", "GENCODE Phase-I Ribo-seq (7,264) + nuORFdb (75) + Aim (a) (28) + RT-inducible (24); 7,380 distinct IDs (11 shared across 2 tracks)", len(ncorfs)),
         "noncoding_1992.json.gz": ("non-coding dark transcript", "GENCODE non-coding RNA summary (1,963 overlap lncRNA/pseudogene tables and are deduped in browser)", len(noncoding)),
         "epigenome_76.json": ("epigenome / chromatin lead", "HPRC PacBio 5mC, Fiber-seq FIRE, Hi-C, Kinnex long-read RNA", len(epigenome)),
@@ -537,6 +539,8 @@ def main():
         "hml2_gtex_burn2022.json.gz": ("HML-2 GTEx v8 locus expression profile", "Burn et al. 2022 PLOS Biol (Telescope median TPM, n=13,812, 53 tissues)", len(hml2_gtex.get("median_tpm", {}))),
         "tandem_754hap_locus_summary.json.gz": ("754-haplotype tandem/expansion HERV locus summary", "HPRC Release 2-3 (754 phased haplotypes + GRCh38 + T2T-CHM13v2.0) structural resolution via minimap2 + RepeatMasker 4.2.4 -s + recount3 TPM cross-link", len(tandem_doc.get("loci", [])) if isinstance(tandem_doc, dict) else 0),
         "tandem_754hap_allele_catalog.tsv.gz": ("754-haplotype tandem HERV structural allele", "Representative structural length-cluster alleles across 228 tandem/expansion HERV loci (L-I-L architecture, outer TSD, pairwise LTR divergence, 5-superpop counts)", 850),
+        "te_cons_profiles.json.gz": ("consensus-aligned TE structural profile", f"RepeatMasker 4.2.4 / Dfam 4.0 + L1.3 (L19088.1) consensus-scaled retention, deletions, LTR tips, nested TEs, codon-level stops/FS, and conservative flanking TSDs ({cons_doc.get('n_consensuses', 0)} consensuses)", len(cons_doc.get("loci", {})) if isinstance(cons_doc, dict) else 0),
+        "nonherv_te_repeats.json.gz": ("non-HERV TE repeat / SVA VNTR locus", f"RepeatMasker 4.2.4 + HPRC Rel. 2 MC wave VCF mechanism-aware repeat scan (SVA VNTRs, LINE-1/Alu/SVA tandem clusters; {nhrep_doc.get('n_poly', 0):,} locus-contained polymorphic)", len(nhrep_doc.get("loci", [])) if isinstance(nhrep_doc, dict) else 0),
         "public_kidney_medulla_herv_tpm.json.gz": ("public kidney medulla vs cortex HERV TPM profile", f"Public normal human kidney RNA-seq (PRJNA638927 + PRJNA878298, n={kidney_doc.get('n_samples_done', 0)}/{kidney_doc.get('n_samples_total', 12)}) quantified with {kidney_doc.get('metric', 'EM TPM')} over unified 602,056-feature catalog (v2 clades)", len(kidney_doc.get("herv_rows", [])) if isinstance(kidney_doc, dict) else 0),
         "fasta_catalog.json": ("proteomics FASTA entry (JSON)", "HPRC non-ref & polymorphic dark-ORF proteomics FASTA", len(fasta_cat)),
         "pandark_hprc_proteomics.fasta": ("proteomics FASTA sequence", "HPRC non-ref & polymorphic dark-ORF proteomics FASTA", count_fasta(os.path.join(DATA, "pandark_hprc_proteomics.fasta"))),
