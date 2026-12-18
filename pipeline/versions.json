@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-18",
+  "genome": {
+    "primary": "GRCh38.p14",
+    "t2t": "T2T-CHM13v2.0"
+  },
+  "gencode": {
+    "release": 50,
+    "gtf_url_template": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_{release}/gencode.v{release}.primary_assembly.annotation.gtf.gz",
+    "index_url": "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/",
+    "release_date": "2026-06-09"
+  },
+  "repeatmasker": {
+    "version": "4.2.4",
+    "library": "CONS-Dfam_4.0",
+    "dfam_version": "4.0",
+    "dfam_index_url": "https://www.dfam.org/releases/"
+  },
+  "pangenome": {
+    "hprc": "Release 2 + Release 3 (754 phased haplotypes, 377 donors)",
+    "hprc_r2_wave_vcf": "hprc-v2.0-mc-grch38.wave.vcf.gz",
+    "hgsvc3": "Freeze 4 / 130 phased haplotypes"
+  },
+  "expression": {
+    "recount3": "release/human (GTEx v8 + TCGA; 111 groups: 33 TCGA tumor, 24 TCGA normal, 54 GTEx v8; 28,858 QC-passed samples)",
+    "l1_reference": "L1.3 (GenBank L19088.1)",
+    "kidney_public_dual_em": "PRJNA638927 (3+3) + PRJNA878298 (3+3); STAR 2.7.11b + telescope_fast 1.0.3-patched1",
+    "burn2022_gtex_hml2": "Burn et al. 2022 PLOS Biol (doi:10.1371/journal.pbio.3001826)"
+  },
+  "pax_rebuild_root": "/cluster/tufts/coffinlab/dworst01/pandarkdb_rebuild_20261217",
+  "rebuild_commands": {
+    "check_updates": "python3 scripts/check_upstream_versions.py",
+    "update_gencode_pax": "sbatch --export=ALL,GC_VER=<N> sbatch/update_gencode_release.sbatch",
+    "update_cons_profiles_pax": "sbatch sbatch/run_te_cons_profiles.sbatch",
+    "update_nonherv_repeats_pax": "sbatch sbatch/run_nonherv_te_repeats.sbatch",
+    "rebuild_manifest_local": "python3 scripts/rebuild_manifest_and_sqlite.py && python3 -m unittest discover -s tests -v"
+  }
+}

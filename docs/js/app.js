@@ -288,7 +288,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-17';
-const PAN_RELEASE_ID = '2026-12-17-7a676cda';
+const PAN_RELEASE_ID = '2026-12-17-c1db9fce';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 let activeLookupMode = false;
 let lastFocusedEl = null;
@@ -1187,7 +1187,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       : (tr && tr.ttier === 'UNTAGGED' ? 'Long-read only' : (tr && tr.r2 != null ? `Tag SNP r²=${tr.r2.toFixed(2)}` : cleanClassLabel(x.et))))));
     const note = regContextText(ccre, tfbs, ntf, fallbackNote);
 
-    const canonicalShort = x.loc ? x.loc.replace(/^HML-2_/, '') : '';
+    const canonicalShort = x.loc ? x.loc.replace(/^HML-2_/, '').replace(/_new$/i, '') : '';
     const firstAlias = x.alias ? x.alias.split(',')[0].trim() : '';
     let displayName = x.id;
     if (x.loc && firstAlias && firstAlias.toLowerCase() !== canonicalShort.toLowerCase()) displayName = `HML-2 ${canonicalShort} · ${firstAlias}`;
@@ -1992,6 +1992,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
       best.tandem = t;
       best.hasTandem = true;
       best.hasTandemPoly = isPoly;
+      best.hasTandemDirectPoly = isPoly && (t.classification === 'SINGLE_TO_TANDEM_POLYMORPHIC' || t.classification === 'TRUE_DIRECT_TANDEM_POLYMORPHIC');
       best.hasCnv = true;
       best.isArray = true;
       best.tandemMaxN = Math.max(best.tandemMaxN || 0, t.max_n_units || 0);
@@ -2024,6 +2025,7 @@ function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololtr, epi
         globalFreq: t.alt_cn_af || 0, afr: null, amr: null, eas: null, eur: null, sas: null,
         tagSnp: '', tagR2: null, hasCnv: true, isArray: true, cnv: null,
         hasTandem: true, hasTandemPoly: isPoly,
+        hasTandemDirectPoly: isPoly && (t.classification === 'SINGLE_TO_TANDEM_POLYMORPHIC' || t.classification === 'TRUE_DIRECT_TANDEM_POLYMORPHIC'),
         tandemMaxN: t.max_n_units || 0, tandemAf: t.alt_cn_af || 0, tandem: t,
         untagged: true, hasGwas: false, isQuiet: false, isActiveL1: false,
         structTier: 'internal', hasInternal: true, isProvirus: true,
@@ -2175,28 +2177,28 @@ async function init() {
 
   try {
     const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv, tandemDoc] = await Promise.all([
-      fetchJsonMaybeGz('data/cytobands_hg38.json?r=7a676cda'),
-      fetchJsonMaybeGz('data/ncorfs.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/epigenome_76.json?r=7a676cda'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=7a676cda'),
-      fetchJsonMaybeGz('data/hml2_322.json?r=7a676cda'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/donors_377.json?r=7a676cda'),
-      fetchJsonMaybeGz('data/fasta_catalog.json?r=7a676cda'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=7a676cda'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=7a676cda').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=7a676cda').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=7a676cda').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=7a676cda').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=7a676cda').catch(() => ({ loci: [] })),
+      fetchJsonMaybeGz('data/cytobands_hg38.json?r=c1db9fce'),
+      fetchJsonMaybeGz('data/ncorfs.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/epigenome_76.json?r=c1db9fce'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=c1db9fce'),
+      fetchJsonMaybeGz('data/hml2_322.json?r=c1db9fce'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/donors_377.json?r=c1db9fce'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?r=c1db9fce'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=c1db9fce'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=c1db9fce').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=c1db9fce').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=c1db9fce').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=c1db9fce').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=c1db9fce').catch(() => ({ loci: [] })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -2806,7 +2808,7 @@ function loadExampleSet(key) {
     document.getElementById('lookup-results').style.display = 'none';
     resetBrowseFilters(false);
     document.getElementById('facet-grp-reg')?.setAttribute('open', '');
-    document.querySelectorAll('.b-feat-box').forEach(cb => { cb.checked = cb.value === 'tandem_poly'; });
+    document.querySelectorAll('.b-feat-box').forEach(cb => { cb.checked = cb.value === 'tandem_direct_poly'; });
     syncAllMasterCheckboxes();
     applySortPreset('tandem_max:-1');
     return;
@@ -3378,7 +3380,7 @@ function computeFacetCounts(arr) {
   const structs = { internal: 0, solo_ltr: 0, empty_site: 0, non_ltr: 0, non_te: 0 };
   const codes = { full: 0, partial: 0, fragment: 0, disrupted: 0, noncoding: 0 };
   const orfs = { gag: 0, pro: 0, pol: 0, env: 0, rec: 0, np9: 0, orf1p: 0, orf2p: 0 };
-  const feats = { provirus: 0, fire: 0, hsca: 0, ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, tandem_poly: 0, tandem_all: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
+  const feats = { provirus: 0, fire: 0, hsca: 0, ccre: 0, tfbs: 0, te_exon: 0, poly_te: 0, tandem_direct_poly: 0, tandem_poly: 0, tandem_all: 0, cnv: 0, hml2_t1: 0, hml2_t2: 0, l1_active: 0, untagged: 0, gwas: 0 };
   arr.forEach(r => {
     cats[r.cat] = (cats[r.cat] || 0) + 1;
     if (r.cat === 'teorf') return;
@@ -3395,6 +3397,7 @@ function computeFacetCounts(arr) {
     if (r.hasTfbs) feats.tfbs++;
     if (r.hasTeExon) feats.te_exon++;
     if (r.hasPolyTe) feats.poly_te++;
+    if (r.hasTandemDirectPoly) feats.tandem_direct_poly++;
     if (r.hasTandemPoly) feats.tandem_poly++;
     if (r.hasTandem) feats.tandem_all++;
     if (r.hasCnv) feats.cnv++;
@@ -3615,6 +3618,7 @@ function renderBrowse() {
       if (featSet.has('tfbs') && r.hasTfbs) ok = true;
       if (featSet.has('te_exon') && r.hasTeExon) ok = true;
       if (featSet.has('poly_te') && r.hasPolyTe) ok = true;
+      if (featSet.has('tandem_direct_poly') && r.hasTandemDirectPoly) ok = true;
       if (featSet.has('tandem_poly') && r.hasTandemPoly) ok = true;
       if (featSet.has('tandem_all') && r.hasTandem) ok = true;
       if (featSet.has('cnv') && r.hasCnv) ok = true;
@@ -6805,9 +6809,11 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
       const tot = (d.ok || 0) + (d.stop || 0) + (d.fs || 0) + (d.del || 0) + (d.abs || 0) + (d.start || 0) + (d.ins || 0) + (d.miss || 0);
       if (tot > 0) {
         const canon = d.canon || CANON_LEN[gKey] || 600;
-        if ((d.abs || 0) / tot >= 0.5 && pVal === 0) return { mode: 'abs', tag: 'Deleted', canon };
+        const absPct = Math.round(((d.abs || 0) / tot) * 100);
+        const delPct = Math.round(((d.del || 0) / tot) * 100);
+        if ((d.abs || 0) / tot >= 0.5 && pVal === 0) return { mode: 'abs', tag: `Deleted (${absPct}%)`, pct: absPct, n: d.abs || 0, tot, canon };
         if ((d.del || 0) / tot >= 0.5 && pVal === 0) {
-          return { mode: 'del', tag: d.pos || 'Major del', dels: d.dels || null, canon };
+          return { mode: 'del', tag: `${d.pos || 'Major del'} (${delPct}%)`, pct: delPct, n: d.del || 0, tot, dels: d.dels || null, canon };
         }
         const disN = tot - (d.ok || 0);
         const disPct = Math.round((disN / tot) * 100);
@@ -6824,7 +6830,7 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
         const maxPoint = Math.max(fsN, stN, insN, startN);
         if (disPct >= 4 || isRecurrent(fsN) || isRecurrent(stN) || isRecurrent(insN) || isRecurrent(startN)) {
           if (delN >= maxPoint && delN > 0) {
-            return { mode: 'del_part', tag: `${d.pos || 'Del'} (${disPct}%)`, dels: d.dels || null, canon };
+            return { mode: 'del_part', tag: `${d.pos || 'Del'} (${delPct}%)`, pct: delPct, n: delN, tot, dels: d.dels || null, canon };
           }
           const breaks = [];
           const fsAa = d.fs_aa || (/^N-del\(/i.test(d.pos || '') ? 1 : null);
@@ -6911,7 +6917,8 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     const cx = x0 + w / 2;
     const st = domainState(gKey, pVal);
     if (st.mode === 'abs') {
-      return wrap(`<rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fafafa" stroke="#b5b5b5" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" fill="#767676">${esc(lbl)} deleted</text>`);
+      const absLbl = st.pct != null && st.pct < 100 ? `${lbl} del (${st.pct}%)` : `${lbl} deleted`;
+      return wrap(`<g data-tip="${esc(`${lbl}: ${st.tag || 'Deleted'}${st.tot ? ` (${st.n}/${st.tot} haps)` : ''}`)}"><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#fafafa" stroke="#b5b5b5" stroke-dasharray="3,2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.4" fill="#767676">${esc(absLbl)}</text></g>`);
     }
     if (st.mode === 'unscored') {
       return wrap(`<g data-tip="${esc(lbl)}||${esc(st.tag)} present vs. K108a||ORF-level reading-frame intactness is not yet scored for this non-reference allele"><rect x="${x0}" y="25" width="${w}" height="25" rx="1" fill="#dce8f5" stroke="#5b8cc2"/><text x="${cx}" y="41" text-anchor="middle" font-size="8.2" font-weight="600" fill="#1e3a5f">${esc(lbl)} (${esc(st.tag)})</text></g>`);
@@ -6957,7 +6964,8 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
         svg += `<rect x="${rx1.toFixed(1)}" y="25" width="${rw.toFixed(1)}" height="25" rx="0.5" fill="${retCol}" stroke="#767676" stroke-width="0.6"/>`;
       });
       const gapMidX = Math.max(x0 + 22, Math.min(x0 + w - 22, x0 + (((biggestGap[0] + biggestGap[1]) / 2) / canon) * w));
-      const delDesc = merged.length === 1 ? `del ${merged[0][0] + 1}–${merged[0][1]}aa` : st.tag;
+      const pctBit = st.pct != null ? ` (${st.pct}%)` : '';
+      const delDesc = merged.length === 1 ? `del ${merged[0][0] + 1}–${merged[0][1]}aa${pctBit}` : st.tag;
       queueLabel(gapMidX, delDesc, false, dy);
       svg += `<text x="${cx}" y="41" text-anchor="middle" font-size="8.3" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.4" paint-order="stroke">${esc(lbl)} ${st.mode === 'del' ? 'trunc.' : pVal + '%'}</text>`;
       return wrap(`<g><title>${esc(lbl)}: ${esc(st.tag)} (breaks at AA ${merged.map(([a, b]) => `${a + 1}-${b}`).join(', ')} of ${canon} aa)</title>${svg}</g>`);
@@ -7040,9 +7048,11 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
     ? `${accName} deleted`
     : (accSt.mode === 'unscored'
       ? `${accName} (${accSt.tag})`
-      : (pAcc === 0 && accSt.mode === 'break' && accSt.shortLbl
-        ? `${accName} 0% · ${accSt.shortLbl}`
-        : `${accName} ${pAcc}% (spliced)`));
+      : (pAcc === 0 && accSt.mode === 'break' && (accSt.tag || accSt.shortLbl)
+        ? `${accName} 0% · ${accSt.tag || accSt.shortLbl}`
+        : (pAcc === 0 && accSt.mode === 'del' && accSt.tag
+          ? `${accName} 0% · ${accSt.tag}`
+          : `${accName} ${pAcc}% (spliced)`)));
   const accCol = (pAcc > 0 || accSt.mode === 'unscored') ? '#0b57a4' : '#767676';
   const headKind = isArray
     ? `${pt || 'HML-2'} tandem array (up to ${x.cnv?.max_cp || '2+'}x/hap)`
