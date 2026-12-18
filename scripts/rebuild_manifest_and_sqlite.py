@@ -53,7 +53,7 @@ def compute_release_short_id():
     expr_rec = os.path.join(DATA, "expr", "expr_build_receipt.json")
     if os.path.isfile(expr_rec):
         h.update(f"expr/expr_build_receipt.json:{sha256_file(expr_rec)}\n".encode("utf-8"))
-    for rel in ("index.html", os.path.join("css", "style.css"), os.path.join("js", "app.js")):
+    for rel in ("index.html", os.path.join("css", "style.css"), os.path.join("js", "app.js"), os.path.join("js", "expr.js")):
         fp = os.path.join(DOCS, rel)
         if os.path.isfile(fp):
             with open(fp, "r", encoding="utf-8") as fh:
@@ -65,7 +65,7 @@ def compute_release_short_id():
 
 
 def stamp_ui_assets(short_id, release_id):
-    for rel in ("index.html", os.path.join("js", "app.js")):
+    for rel in ("index.html", os.path.join("js", "app.js"), os.path.join("js", "expr.js")):
         fp = os.path.join(DOCS, rel)
         if not os.path.isfile(fp):
             continue

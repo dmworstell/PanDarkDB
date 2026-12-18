@@ -299,3 +299,23 @@ In place of controlled-access downloads, all five free (`$0`) expansion tracks b
   - Added a clickable Back button (`#sheet-back-btn`, `goSheetBack()`) with an in-drawer history stack (`Back to <previous element>` -> `Back to catalog/results`) plus a deduplicated `popstate` listener.
   - Replaced artificial empty whitespace at `-1` ribosomal frameshifts (and Class I `UAG readthrough`, plus internal point `FS@`/stop breaks) with contiguous staggered overlapping reading-frame boxes and flush hairline markers (only hatched blocks indicate deleted DNA).
   - Wired `tandem_754hap_locus_summary.json.gz` into the Browse UI (attaching to overlapping loci + adding unmatched genuine tandem/segdup arrays, including `TH_097 n=12` and `TH_046 n=8`), with `Polymorphic tandem HERVs` / `All tandem HERV arrays` facets, `Largest tandem array (max copies)` / `Most polymorphic tandem array` sort presets, a quick `Tandem HERVs` filter shortcut, and a 754-hap copy-number detail section with raw ONT R10 verification badges.
+
+---
+
+## Addendum (2026-12-18): Expression Browser, RM 4.2.4 Shard View & Systematic Schematic/Tandem Audit
+
+- **Pushed baseline:** `origin/main` updated to `742aa5c` (`release_id=2026-12-17-bf3a5b7a`).
+- **New branch:** `feat-20261218-expr-browser` (`release_id=2026-12-17-7a676cda`, unpushed pending review).
+- **Static `docs/js/expr.js` module (lazy-loaded, hashed/stamped via `scripts/rebuild_manifest_and_sqlite.py`):**
+  - `Expression & Exons` tab with 4 sub-views: `GTEx + TCGA (recount3)` (`33` TCGA tumor, `24` TCGA matched-normal, `54` GTEx v8 = `111` groups, `28,858` QC-passed samples, `1,127,227` indexed GENCODE v49 + retrotransposon features, zero DNA repeats; defaults to instant `1,259` HML-2 matrix, on-demand `.bin.gz` per-group shards with LRU cap of `24`), `Exonized TEs` (`367,028` links), `Cancer Splicing` (`65,221` retro junctions, `51,584` non-TE novel junctions, `14,669` retro cassette exons), and `Kidney Medulla vs. Cortex (Dual EM)` (`35,789` reference HERV/LTRs >=100 bp + `51` non-reference HERVs; primary `total_tpm` and secondary `non_gencode_tpm` with `host_sub_valid` and `overlap_class`).
+  - Per-element `recount3` 111-group panel in record detail sheets (auto-loaded for GRCh38 HML-2; 1-click lazy-load for non-HML-2 records).
+  - `Genome-wide (523k / 5.78M)` browse view over RM 4.2.4 stitched HERV/LTRs (`523,082` primary + `35,197` alt/fix/unplaced), all RM 4.2.4 TEs (`5,777,551`), all GRCh38 HML-2 (`1,259`), and non-reference HERV/LINE-1 clusters (`473`).
+  - Removed top-of-page `.confound-note` disclaimer banners from `expr.js`; moved method/QC notes into a collapsed `Methods & QC` dropdown on the sub-tab bar.
+- **Systematic rendering & data-join fixes in `docs/js/app.js`:**
+  - Removed all `Math.max(pPro, pPol)` merges across Class I (`gamma_class1`), Class II (`beta_hervk`), Class III (`spuma_hervl`), and `metaviridae` schematics and route tables (e.g. `HERVH_1q31.1b` now renders `Pro` `128/200 aa` truncated `98%` and `Pol` `102/900 aa` domain fragment `20%` / `80%` absent separately).
+  - Aligned `getOrfLengthProfile` with authoritative `o.tier` (`INTACT_FULL`, `PARTIAL_ORF`, `DOMAIN_FRAGMENT`), `o.canon_aa`, and modal ORF length (`0` mismatches across `13,904` `te_orfs`); both `PARTIAL_ORF` and `DOMAIN_FRAGMENT` render proportionally as truncated dashed boxes in `segRect` and `drawL1Box`.
+  - Restricted tandem array attachment to `hml2` and `HERV_Retroviridae` records with clade-compatibility checking (`isTandemCladeCompatible`) and skipped cross-build attachment for the `4` T2T-CHM13-only tandem loci (`TH_001`–`TH_004`), eliminating `9` non-HERV (LINE-1 / RT) attachments and wrong-clade grabs (`70` attached + `98` standalone = `168` arrays, `0` dropped).
+  - Added `renderTandemSchematicSvg` for all standalone `tandem_herv` records (`0` empty/NaN/undefined across `168` tandem loci and `9,173` `te_loci`).
+  - Renamed legacy `x.nf` fixed-locus browse summary wording from `intact Pfam ORF` to `Pfam domain hit`.
+- **DarkEpi (uncommitted, unpushed):** Updated `ERVK-7` (`1q22`) strand note from `antisense/pseudogene` to `sense-strand pseudogene` in `scripts/rebuild_expr_tpm_and_herv.py` and `docs/data/expr_profiles.json.gz`, synced `docs/data/manifest.json` SHA-256 (`12/12` DarkEpi unit tests PASS).
+- **Verification:** `node --check docs/js/app.js docs/js/expr.js` PASS; `12/12` PanDarkDB unit tests PASS; Node systematic audit (`13,904` ORFs, `9,173` `te_loci`, `168` tandem arrays) PASS; live browser verification on `http://127.0.0.1:8765/` PASS (`0` console errors, `0` localhost HTTP >=400 errors; temporary server stopped afterward).

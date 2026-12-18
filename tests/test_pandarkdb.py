@@ -414,7 +414,18 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
         self.assertIn(f"const PAN_RELEASE_ID = '{rid}';", js_txt)
         self.assertIn(f"css/style.css?r={sid}", html_txt)
         self.assertIn(f"js/app.js?r={sid}", html_txt)
+        self.assertIn(f"js/expr.js?r={sid}", html_txt)
+        self.assertIn('id="tab-expr"', html_txt)
+        self.assertIn('id="view-browse-shards"', html_txt)
+        self.assertIn('data-tab="expr"', html_txt)
         self.assertIn("data/manifest.json", html_txt)
+        with open(os.path.join(DOCS, "js", "expr.js"), encoding="utf-8") as fh_ex:
+            ex_txt = fh_ex.read()
+        self.assertIn(f"const EXPR_REL_STAMP = '?r={sid}';", ex_txt)
+        self.assertNotIn("confound-note", ex_txt)
+        self.assertNotIn("Math.max(pPro, pPol)", js_txt)
+        self.assertIn("function renderTandemSchematicSvg(", js_txt)
+        self.assertIn("isTandemCladeCompatible", js_txt)
         # Ensure batch-q is never added inside syncUrlState
         su_s = js_txt.index("function syncUrlState(")
         su_e = js_txt.index("\nasync function copyCurrentViewLink(", su_s)

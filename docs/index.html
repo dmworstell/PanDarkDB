@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?r=bf3a5b7a" />
+  <link rel="stylesheet" href="css/style.css?r=7a676cda" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -63,6 +63,7 @@
 
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-tab="browse">Catalog &amp; Lookup</button>
+        <button class="nav-btn" data-tab="expr">Expression &amp; Exons</button>
         <button class="nav-btn" data-tab="donors">Cohort Stratifier</button>
         <button class="nav-btn" data-tab="data">Downloads &amp; API</button>
         <span class="nav-sep"></span>
@@ -237,6 +238,7 @@
               <button type="button" class="view-tab active" data-bview="elements" onclick="setBrowseView('elements')">All Elements</button>
               <button type="button" class="view-tab" data-bview="subfam" onclick="setBrowseView('subfam')">By TE Subfamily</button>
               <button type="button" class="view-tab" data-bview="tf" onclick="setBrowseView('tf')">By Bound TF</button>
+              <button type="button" class="view-tab" data-bview="shards" onclick="setBrowseView('shards')">Genome-wide (523k / 5.78M)</button>
               <div class="view-tab-right">
                 <strong id="browse-count" style="color:var(--ink);"></strong>
                 <span class="sep-dot">&middot;</span>
@@ -401,9 +403,15 @@
               </table>
             </div>
           </div>
+
+          <!-- View 4: Genome-wide RM 4.2.4 Shards & Non-ref (lazy-loaded by expr.js) -->
+          <div id="view-browse-shards" style="display:none;"></div>
         </div>
       </div>
     </section>
+
+    <!-- TAB: EXPRESSION, EXONIZATION & CANCER SPLICING (lazy-loaded by expr.js) -->
+    <section id="tab-expr" class="tab-panel"></section>
 
     <!-- TAB 2: COHORT STRATIFIER & HPRC DONORS (377) -->
     <section id="tab-donors" class="tab-panel">
@@ -684,6 +692,7 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?r=bf3a5b7a"></script>
+  <script src="js/app.js?r=7a676cda"></script>
+  <script src="js/expr.js?r=7a676cda"></script>
 </body>
 </html>
