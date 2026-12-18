@@ -701,6 +701,20 @@ def main():
                 em_tot += sz
                 em_max = max(em_max, sz)
                 em_cnt += 1
+        em_sub = {}
+        for sub in ("tx_models", "rm_arch"):
+            sdir = os.path.join(expr_dir, sub)
+            if os.path.isdir(sdir):
+                em_sub[sub] = {}
+                for fn in sorted(os.listdir(sdir)):
+                    fp = os.path.join(sdir, fn)
+                    if not os.path.isfile(fp):
+                        continue
+                    sz = os.path.getsize(fp)
+                    em_sub[sub][fn] = {"bytes": sz, "sha256": sha256_file(fp)}
+                    em_tot += sz
+                    em_max = max(em_max, sz)
+                    em_cnt += 1
         expr_manifest = {
             "path": "docs/data/expr",
             "build_date": expr_receipt.get("build_date", BUILD_DATE),
@@ -725,6 +739,9 @@ def main():
             "max_file_bytes": em_max,
             "files": em_files,
             "group_shards": em_g,
+            **({"tx_models": em_sub["tx_models"]} if "tx_models" in em_sub else {}),
+            **({"rm_arch": em_sub["rm_arch"]} if "rm_arch" in em_sub else {}),
+            **({"exon_arch_and_coding_role_fix_20261218": expr_receipt["exon_arch_and_coding_role_fix_20261218"]} if expr_receipt.get("exon_arch_and_coding_role_fix_20261218") else {}),
         }
 
     asset_sha256 = {}

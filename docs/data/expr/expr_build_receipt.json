@@ -249,5 +249,57 @@
     "rows": 196786
   },
   "u16_rounding_note": "Summary uint16 columns (r[17..25]) synchronized directly from the 111 g/*.bin.gz uint16 shards (eliminating float32-vs-float64 1-step rounding discrepancies). Tier column r[16] retains original full-precision float32 classification.",
-  "splicing_schema_note": "Legacy compatibility column names (gc49_ann, gc49_tx_names, gc49_tx_ids, in_gc49, out_gc49) in the three cancer splicing tables and /api/expr/junctions are populated from GENCODE v50 (track4_recount3_junctions/merged_v50/, via gencode.v50.primary_assembly.annotation.gtf: 8,817 annotated retro junctions of 65,221; 50,564 non-TE junctions n>=5; 2,414 in_gc49 / 2,219 out_gc49 of 14,669 cassette exons; distinct from legacy v49 merged/ counts 8,506 / 51,584 / 2,384 / 2,195)."
+  "splicing_schema_note": "Legacy compatibility column names (gc49_ann, gc49_tx_names, gc49_tx_ids, in_gc49, out_gc49) in the three cancer splicing tables and /api/expr/junctions are populated from GENCODE v50 (track4_recount3_junctions/merged_v50/, via gencode.v50.primary_assembly.annotation.gtf: 8,817 annotated retro junctions of 65,221; 50,564 non-TE junctions n>=5; 2,414 in_gc49 / 2,219 out_gc49 of 14,669 cassette exons; distinct from legacy v49 merged/ counts 8,506 / 51,584 / 2,384 / 2,195).",
+  "exon_arch_and_coding_role_fix_20261218": {
+    "dual_length_ltr_names_count": 45,
+    "dual_length_ltr_rule": "Dfam 4.0 / RM 4.2.4 ProcessRepeats reuses LTR subfamily names for joined internal segments (clen >= 1200 bp vs LTR clen <= 750 bp) across LTR/ERVL-MaLR and LTR81AB (LTR/Gypsy); MER52A/C/D and LTR12C/E retained as true long LTRs.",
+    "ltr_struct_reclassified_herv_shards": {
+      "ltr_fragment->internal_only": 712,
+      "ltr_fragment->ltr_bearing_remnant": 168,
+      "ltr_fragment->provirus_1ltr": 10,
+      "solo_ltr->internal_only": 647,
+      "solo_ltr->ltr_bearing_remnant": 3885,
+      "solo_ltr->provirus_1ltr": 5301,
+      "solo_ltr->provirus_2ltr": 7498
+    },
+    "ltr_struct_reclassified_features_ltr": {
+      "ltr_fragment->internal_only": 271,
+      "ltr_fragment->ltr_bearing_remnant": 72,
+      "ltr_fragment->provirus_1ltr": 2,
+      "solo_ltr->internal_only": 285,
+      "solo_ltr->ltr_bearing_remnant": 1762,
+      "solo_ltr->provirus_1ltr": 2143,
+      "solo_ltr->provirus_2ltr": 3116
+    },
+    "coding_role_rule": "Direct (TE BED12 block \u2229 exon) vs ONLY that row's own GENCODE v50 transcript CDS/UTR5/UTR3 intervals (replaces genome-wide merged CDS mask).",
+    "coding_role_transitions": {
+      "CDS->FIVE_PRIME_UTR": 441,
+      "CDS->NONCODING": 582,
+      "CDS->PC_GENE_OTHER_EXON": 3442,
+      "CDS->THREE_PRIME_UTR": 6960,
+      "FIVE_PRIME_UTR->NONCODING": 5242,
+      "FIVE_PRIME_UTR->PC_GENE_OTHER_EXON": 6064,
+      "FIVE_PRIME_UTR->THREE_PRIME_UTR": 9359,
+      "THREE_PRIME_UTR->NONCODING": 5493,
+      "THREE_PRIME_UTR->PC_GENE_OTHER_EXON": 20722
+    },
+    "coding_role_final_counts": {
+      "CDS": 23418,
+      "FIVE_PRIME_UTR": 26314,
+      "NONCODING": 213228,
+      "PC_GENE_OTHER_EXON": 42432,
+      "THREE_PRIME_UTR": 112422
+    },
+    "features_cds_flag_added": 0,
+    "features_cds_flag_removed": 0,
+    "features_cds_true_totals_by_class": {
+      "LINE": 4969,
+      "LTR": 2479,
+      "PLE": 17,
+      "Retroposon": 49,
+      "SINE": 9826
+    },
+    "tx_models_dir": "docs/data/expr/tx_models/",
+    "rm_arch_dir": "docs/data/expr/rm_arch/"
+  }
 }

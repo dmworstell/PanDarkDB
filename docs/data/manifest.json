@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-b53fca06",
-  "release_short_id": "b53fca06",
+  "release_id": "2026-12-18-21ae029e",
+  "release_short_id": "21ae029e",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -170,104 +170,104 @@
         "sha256": "64f46c59a5491254d6e3b82de8db33faec9810e3f3e9f4de064cc9c5870f3f0a"
       },
       "chr1.herv.json.gz": {
-        "bytes": 1030909,
-        "sha256": "6afe8c6d2bfb6c09e5452d680b9f6c447a6bb577017dea4f78d69fc9ee8c05a6"
+        "bytes": 1032857,
+        "sha256": "508ac53e062545acf2a2d6151da07ec5e3f81fdf0fa09f6e2f42ec4d0a025092"
       },
       "chr10.herv.json.gz": {
-        "bytes": 608946,
-        "sha256": "44fa70838ef943f82d51551408cdb02d5ca147e995e14198a9149cdc0d920003"
+        "bytes": 609651,
+        "sha256": "f07d2665da849349cfff20b482cabda1f062d0c94752eefa7e330110a468d2d1"
       },
       "chr11.herv.json.gz": {
-        "bytes": 602696,
-        "sha256": "de8aaeb6c74aacb9a8cd0a30331e968e8b0fe6ea8cf59b349e13e53a79ae4a52"
+        "bytes": 603708,
+        "sha256": "563da5199d8c38d08e1ed1fdbff055b964e7ceac9cee67cf08b8ec1524e80e5a"
       },
       "chr12.herv.json.gz": {
-        "bytes": 650699,
-        "sha256": "95313b6f9946a2605e30742bfbee81e70c5a81561529c7795a6af5f3e21f5964"
+        "bytes": 651718,
+        "sha256": "a0c61063c57f4f0634ba3d6ab9a32098690157ec71f1ed3cfae8869fdcc7cd72"
       },
       "chr13.herv.json.gz": {
-        "bytes": 519334,
-        "sha256": "0aca927fbfcafe5e1a634a484e21a344347ef459b2649aeab5065cf9e1795357"
+        "bytes": 520426,
+        "sha256": "a5db101810764949690bba7bd5541ebe7ae17f9aa3ed44371244f8de599d50fb"
       },
       "chr14.herv.json.gz": {
-        "bytes": 445981,
-        "sha256": "1ec62e79730ed1e24121239b84872c76a5ed9de6485daa3a178f0f7546d55c2a"
+        "bytes": 446746,
+        "sha256": "f8fd1445c8798019dcd0bc1a17697546e6d2a2021da8c96d4218db2171a5fc50"
       },
       "chr15.herv.json.gz": {
-        "bytes": 344833,
-        "sha256": "e243e59bf307f84618a8f92c5161a328eeac310c3b310349e10a1426ad4c0add"
+        "bytes": 345212,
+        "sha256": "96dac74ba6642ea0e7d2a9f9ebc911359b9811327825c79ede22fa1e1f80a6fa"
       },
       "chr16.herv.json.gz": {
-        "bytes": 396743,
-        "sha256": "5eef7582dd2fd3356ca8b753b63fc65db61852957bc0be581f3773cb1faa9386"
+        "bytes": 397043,
+        "sha256": "533aa45f81867fa8bbbc5a94948264af9518fb3251178bfe771206960a004601"
       },
       "chr17.herv.json.gz": {
-        "bytes": 301164,
-        "sha256": "b685ff32fe8c421ec3e20d67ae029bb809ba6ebaa30a42a34127f954ba808b10"
+        "bytes": 301468,
+        "sha256": "db5e9c7decec77194475d3090eb907a90b0ff7f63870d30acad65e40b89d4087"
       },
       "chr18.herv.json.gz": {
-        "bytes": 372699,
-        "sha256": "8f543d8e7b071f5b7f7fd69e59558c9361c00f88bbb35af5be19211d208cba28"
+        "bytes": 373373,
+        "sha256": "1b7f37a1f23ea6aaf9cc0e349fc1389b49eace4adcfb45180cc4ce03f2c067a9"
       },
       "chr19.herv.json.gz": {
-        "bytes": 251618,
-        "sha256": "86d46d1d35b432c867aeb69b3d768f6977a92b7b6747452577a13029896bdec9"
+        "bytes": 251764,
+        "sha256": "c0ce91f6d634a155b918e6ce91f87eaccea16bf80a3bbe47f175d0dca40674eb"
       },
       "chr2.herv.json.gz": {
-        "bytes": 1171900,
-        "sha256": "a1463aad3e123b52efe2454e32c1535a3b2a9aa8d95a1481762eeadc06ae5b1f"
+        "bytes": 1173780,
+        "sha256": "fd15851859557794f8dca34bdd92cb1a9f0ad4f6709fe67e3b2ba83d3c5d7e7d"
       },
       "chr20.herv.json.gz": {
-        "bytes": 336875,
-        "sha256": "5b191e2d0dc8f09fed9dbbbba27678784afa7ef1e34c9a116e2214e1f2a7d5d1"
+        "bytes": 337151,
+        "sha256": "67dd19f8a354c9b7fba14a9374d2d66ff23a18598d8cb50b04f5a927e57b0d83"
       },
       "chr21.herv.json.gz": {
-        "bytes": 239084,
-        "sha256": "f063a1f8a0d060fad0eabe64a6fe3b66ac0f9006f80141c4cbd20e83de5ffec5"
+        "bytes": 239588,
+        "sha256": "24227de4cf9a49df5182a194fa951cfca0755cd468f30e267b00f58412bcdfdf"
       },
       "chr22.herv.json.gz": {
-        "bytes": 149439,
-        "sha256": "4ababa4a7904e91b44c3fd0da63271df52effd869d025f4ba56c6aa9fe850ad4"
+        "bytes": 149594,
+        "sha256": "11289c65b293231f8f3946f72cebab2394904b5b3282edd594ec102e682170f2"
       },
       "chr3.herv.json.gz": {
-        "bytes": 973556,
-        "sha256": "6b7c0681f18a88904e6205316d93258b79c56aeb0e38cec75b14c41a9fc2841a"
+        "bytes": 975213,
+        "sha256": "327bc3f3ca63edf8f0e4627fb9d40b032673d55a91b4976e2515c057f53d21a7"
       },
       "chr4.herv.json.gz": {
-        "bytes": 1049857,
-        "sha256": "e82dbd49529e6a78c95c509fd1550968b92e27f970ec9aa1f99c1a7c689526ab"
+        "bytes": 1052108,
+        "sha256": "055521eaa2de5ce452488485a65dd669d32b0d0dc0c6c2d8c94044c7951c35b7"
       },
       "chr5.herv.json.gz": {
-        "bytes": 908920,
-        "sha256": "a68cdd035d0ab411f1faae2ca65c5af889851ce241997b52ccee072566daf3f3"
+        "bytes": 910830,
+        "sha256": "adff337aa4698cbb542d73b0dd6ab885163a0376ddc473b561507509629c9f19"
       },
       "chr6.herv.json.gz": {
-        "bytes": 817073,
-        "sha256": "998fa8befe528add3662386256881415b0c9cee6550d9045397a2287829d12f4"
+        "bytes": 818721,
+        "sha256": "e560d5fdda02cf513c27c54baee26827c04e9c06e26532439c273e63f527600b"
       },
       "chr7.herv.json.gz": {
-        "bytes": 740599,
-        "sha256": "39ed64faf909f11f0a7b6d26e9cc9ec9d4571366d1dccdeb4da0fdbf8162f8c0"
+        "bytes": 741698,
+        "sha256": "10019c50eae4b0f8473c6557385b7d361236b5f372c539519c2c699350a4b89d"
       },
       "chr8.herv.json.gz": {
-        "bytes": 746526,
-        "sha256": "3962642434eb22772e5ff28048c31982a244f145c9d10be0337530deb5e57ad3"
+        "bytes": 747753,
+        "sha256": "9a5dc472c2d27a66d50f1e8aa8e0b20fb8f9dbd8d95f8a6c763d6e804172f214"
       },
       "chr9.herv.json.gz": {
-        "bytes": 573629,
-        "sha256": "18c18458aac20726caa20fbb9f4764f0d3706a16bd59fbd71f394ddc63a20d88"
+        "bytes": 574407,
+        "sha256": "d7f25948386bbf173b558460c5a9ead3ab60882b6be9ebbf4728a3a90e208c58"
       },
       "chrM.herv.json.gz": {
         "bytes": 43,
         "sha256": "9e5a1359116e9da8ab6d8c2886020d2075aa75dfb9ae13a0cafc8aa80e7ee09b"
       },
       "chrX.herv.json.gz": {
-        "bytes": 764049,
-        "sha256": "b0472b19cd96df58d1d6b1b60f84740676ef37aa306f5f472f93d84908544ff4"
+        "bytes": 765827,
+        "sha256": "ab8cbc7e65846a7f97c45b9de6818c273b6e1f731d10981a84c72b44e4591ce7"
       },
       "chrY.herv.json.gz": {
-        "bytes": 135283,
-        "sha256": "1b89832e022d71307e6e29d67e99d6a5ebf4c8f3aa29e2b4c4fc43769b8c7f8d"
+        "bytes": 135486,
+        "sha256": "67725609f515e699dad593796ce7d2c82d03b8c286a569a15750e21baba130da"
       }
     },
     "te_json": {
@@ -381,7 +381,7 @@
       "bytes": 201425,
       "sha256": "a29ba10ea9d5dce337084c76b0b7adf905b1e8b23a5b8de7d0e725bc64d30f8c"
     },
-    "total_bytes": 102907922,
+    "total_bytes": 102931632,
     "max_file_bytes": 6801861,
     "file_count": 53
   },
@@ -497,8 +497,8 @@
     "gencode_release": "v50",
     "splicing_schema_note": "Legacy compatibility column names (gc49_ann, gc49_tx_names, gc49_tx_ids, in_gc49, out_gc49) in the three cancer splicing tables and /api/expr/junctions are populated from GENCODE v50 (track4_recount3_junctions/merged_v50/, via gencode.v50.primary_assembly.annotation.gtf: 8,817 annotated retro junctions of 65,221; 50,564 non-TE junctions n>=5; 2,414 in_gc49 / 2,219 out_gc49 of 14,669 cassette exons; distinct from legacy v49 merged/ counts 8,506 / 51,584 / 2,384 / 2,195).",
     "laml_excluded_from_default_cs_tier": true,
-    "file_count": 138,
-    "total_bytes": 195419395,
+    "file_count": 188,
+    "total_bytes": 226940029,
     "max_file_bytes": 5111860,
     "files": {
       "cancer_cassette_exons_retro.json.gz": {
@@ -518,28 +518,28 @@
         "sha256": "46297f9d6d58c55b7f0e167335885a2e8e8637aeba24d8e1b75d3c293db91e30"
       },
       "exonized_tx_links_0.json.gz": {
-        "bytes": 2609498,
-        "sha256": "43f0de69013b00e9f4ab9b46a3f461cad00eb0e0befdbcebe2d6ce0aa7e692b6"
+        "bytes": 2609327,
+        "sha256": "d3ed59fb7f08a3a93792df2bceecd2b80f3be6ed0e297e9ca0d372a66549a595"
       },
       "exonized_tx_links_1.json.gz": {
-        "bytes": 2045507,
-        "sha256": "c45b0a5c54ea67f218a5e0b0a1624bcf2b6100558ff35b4dc10863c2003faa63"
+        "bytes": 2045083,
+        "sha256": "95190aa139e5ac459444a63067d54719c7672de59f4f5ae5bb1169ab8f2d87f8"
       },
       "exonized_tx_links_2.json.gz": {
-        "bytes": 2023627,
-        "sha256": "09329b9b8ade9df19d9a0b30324ac912840649229987d87075680210476135e6"
+        "bytes": 2023370,
+        "sha256": "8470bef0716a2f18fb2284425ad99b7768b0e5310c359e01cf0b36e798bc6764"
       },
       "exonized_tx_links_3.json.gz": {
-        "bytes": 2082144,
-        "sha256": "932743cd2b7579441227574c712e4eaed1dd9ca3b2d472fbda9633baa1f52886"
+        "bytes": 2081812,
+        "sha256": "fa1b0cf9fa00d7f7ca4bb38dc9fe7db566b5178dae2825503a9ca7b05e30468d"
       },
       "exonized_tx_links_4.json.gz": {
-        "bytes": 357851,
-        "sha256": "190d94a21fe3078255aa413480ab93647b746885155922788b23ea0e46dba0b8"
+        "bytes": 357847,
+        "sha256": "0ea507b119121d0ac4aa711ce4ef6c7599d03a97f6f9c5cc6197e29f95a9c8c6"
       },
       "expr_build_receipt.json": {
-        "bytes": 7347,
-        "sha256": "634b803162f14b4286a4ae6fc4233894f03c76ed85d0650870f5d098a94fa2d2"
+        "bytes": 9464,
+        "sha256": "f97e39d7e012bc4a3e8441a335ce40d0ad1b8098a0028d44ec9fd4f8e94ac507"
       },
       "features_genes.json.gz": {
         "bytes": 2864946,
@@ -562,16 +562,16 @@
         "sha256": "5b616723b0cdefa462237213001613d7afdd81c8165c725da7cfe7f82a263fc7"
       },
       "features_ltr_0.json.gz": {
-        "bytes": 3648416,
-        "sha256": "5fd1bb118a4779ad77ae2847e9f8b8856c9ff42e451327cc95ad0cf57d1b731b"
+        "bytes": 3652049,
+        "sha256": "8f3f87abd575b4015f12a8a1fe90c6d993b5e6f7c2d0cbb249aea8a4300ced8f"
       },
       "features_ltr_1.json.gz": {
-        "bytes": 3734793,
-        "sha256": "0efe38699fd10bb87fd153f77a347b068f5d1ddd10ca7b843b2cfb64b8ae5507"
+        "bytes": 3645319,
+        "sha256": "fdecaeaed0a75e1847fcd28895020fa235df0640f05c3db67f0a3b43ae4c31de"
       },
       "features_ltr_2.json.gz": {
-        "bytes": 1729378,
-        "sha256": "d9eee0e777226ad344ef90d3b0ae64ac921c2c18a813020ce386db983bb2ec3f"
+        "bytes": 1687896,
+        "sha256": "2f1430346690e4f1834d27e04f630d9102299bc9425c8fdc02dc9f5ce453f069"
       },
       "features_sine_0.json.gz": {
         "bytes": 3943729,
@@ -1055,6 +1055,262 @@
         "bytes": 949768,
         "sha256": "1d7dfe18e4f0a761bbbb28601962cb68ec5bef26c3660e4a350ee2cc2f14c5ae"
       }
+    },
+    "tx_models": {
+      "chr1.tx.json.gz": {
+        "bytes": 1259214,
+        "sha256": "a821130a5ec7b7a68682a2373ddd165ef5d9364996037946fb2849f8f34e300f"
+      },
+      "chr10.tx.json.gz": {
+        "bytes": 536856,
+        "sha256": "1671e92737dd711cb217f24fb9773f5c51e6e0d2ecf4c02b8ff13666d89331d5"
+      },
+      "chr11.tx.json.gz": {
+        "bytes": 672187,
+        "sha256": "f0235e495e636bed55d50a410b6f88693a06a8e9864f4a1e0735f85cae00d8e4"
+      },
+      "chr12.tx.json.gz": {
+        "bytes": 668887,
+        "sha256": "a7ad9a9a92b17c453f6c9a46af5bb06406d32acb6ca1a2321a32024af55e596b"
+      },
+      "chr13.tx.json.gz": {
+        "bytes": 256272,
+        "sha256": "e5cf38f376a75f2291c6dc63643448332070f0ccbe97970a9a83c3e36fa243a2"
+      },
+      "chr14.tx.json.gz": {
+        "bytes": 407348,
+        "sha256": "28db9739f5707d0daec1571921908c8d27a752b17ab8e08bbc6dada9537dd800"
+      },
+      "chr15.tx.json.gz": {
+        "bytes": 458799,
+        "sha256": "a628b9f6c72dbb8827544529668b7986655b92fcd2858f15309f79f5a79ed86b"
+      },
+      "chr16.tx.json.gz": {
+        "bytes": 507692,
+        "sha256": "534afaf273785d30b9b325350bbdaedf3256873b952828edd9d46016ebfbbcce"
+      },
+      "chr17.tx.json.gz": {
+        "bytes": 614145,
+        "sha256": "b38ccd937d720a60cfa8d15125cb8df65b3a6fa9b44dcce1ed590dc204a29303"
+      },
+      "chr18.tx.json.gz": {
+        "bytes": 228473,
+        "sha256": "b6375baef6a6d3c859a4a0a9c49bc47e8947fb8757791c8f620fe533d6da29db"
+      },
+      "chr19.tx.json.gz": {
+        "bytes": 677060,
+        "sha256": "7f9dbe684f60a0338ee8468b354efb0a06ec8b32814b194135608aa002a90f3a"
+      },
+      "chr2.tx.json.gz": {
+        "bytes": 995342,
+        "sha256": "a9d655df877e5026998ffbb438ee6c3e8944874900ad5f1ecef620c8f7b54088"
+      },
+      "chr20.tx.json.gz": {
+        "bytes": 310454,
+        "sha256": "3f7e0b9aba3e8d7260d90d61643b24bdd7989f1a00e79ef41d2bcca24db6920a"
+      },
+      "chr21.tx.json.gz": {
+        "bytes": 153555,
+        "sha256": "6a8d7d9b15710a9b092c8a615af3f9ed8c95ccc4f5fe9e904519f72179aa8f21"
+      },
+      "chr22.tx.json.gz": {
+        "bytes": 262004,
+        "sha256": "af6961e00a8dec935cef6d8b0cf69109ea89799d1b8639ab3079880ce6db0208"
+      },
+      "chr3.tx.json.gz": {
+        "bytes": 801471,
+        "sha256": "8e248cc18cd8abf9ee20cc5e2ed53d3ce99ce51f63a5438e1fe434efcea546fe"
+      },
+      "chr4.tx.json.gz": {
+        "bytes": 560135,
+        "sha256": "1dbbe3e05b249b2be7f1434f48d4b9d10514a548576709decbb995cda50ad352"
+      },
+      "chr5.tx.json.gz": {
+        "bytes": 622524,
+        "sha256": "e2fdb066bde240df46601a1be22b9fc3ff0196524fed46f869fd0f4e2f2047f7"
+      },
+      "chr6.tx.json.gz": {
+        "bytes": 651015,
+        "sha256": "7dc7feed3edc5554a8b737da04ff7a5c8c23a5b73328ae40bd3b80e02d839ff5"
+      },
+      "chr7.tx.json.gz": {
+        "bytes": 644181,
+        "sha256": "288fa6aed5329175c4a1fc4551d7ae30d4fdb514615fe1a2620ee6235dd92e72"
+      },
+      "chr8.tx.json.gz": {
+        "bytes": 502551,
+        "sha256": "a74cefe9df9830bb6d85423349cd0f536c8d5105f78bae8b13b27365c62fd6ca"
+      },
+      "chr9.tx.json.gz": {
+        "bytes": 536578,
+        "sha256": "7c6b3513602632987d8b33ddbb5a7b50f518f93870fa7f6969752e4987fa2714"
+      },
+      "chrX.tx.json.gz": {
+        "bytes": 375753,
+        "sha256": "1edc68078a4ebf4bc4079ce45aaf3757365df98fdd91dc46f56ab69e408a7d5a"
+      },
+      "chrY.tx.json.gz": {
+        "bytes": 33061,
+        "sha256": "907fb2a0ca5270af1d37e53094da280e5db049376baec3c0acc2d4dacb583ee4"
+      },
+      "vocab.json": {
+        "bytes": 544,
+        "sha256": "d20d185c64a9d781591dcf8c5b639b4c64800e9dffe7b71aba94f6712b2c2565"
+      }
+    },
+    "rm_arch": {
+      "chr1.rm.json.gz": {
+        "bytes": 1751489,
+        "sha256": "2e119dea02af1b77ef3e44f8bfa0104b197ce3882f8e3becb53f0327a4c6ee29"
+      },
+      "chr10.rm.json.gz": {
+        "bytes": 746367,
+        "sha256": "d5d9d8ad1b6a724136078508e18677d4735d1790ca94851f6d005db2e66767ba"
+      },
+      "chr11.rm.json.gz": {
+        "bytes": 946205,
+        "sha256": "c301290b5b2507bfe86bc4287c190bdc954770b5b61b81311ad8bb504bf20f4c"
+      },
+      "chr12.rm.json.gz": {
+        "bytes": 972913,
+        "sha256": "b49aa05f6c5f9c7fb81b77387ae84d1bfc7aaf7f23bc9dde95eeda26035eceb1"
+      },
+      "chr13.rm.json.gz": {
+        "bytes": 426994,
+        "sha256": "c2e511ad9086e0132acf8b70a8eb9fb91773037a1b3fb221da28701ac2a6a220"
+      },
+      "chr14.rm.json.gz": {
+        "bytes": 607420,
+        "sha256": "fe83c75d35e1b3b5021aa78d0e68aaacf74613c5df4a0ead106eb972d8499da5"
+      },
+      "chr15.rm.json.gz": {
+        "bytes": 684836,
+        "sha256": "e29e16ced0fd932a4889ebd33b435378c6d755a31622372fef5408a1cb21b808"
+      },
+      "chr16.rm.json.gz": {
+        "bytes": 749902,
+        "sha256": "33f621eea9a75c6c630e7ccd68550f6a6bda3eb9d5075669675a2026a5eb331f"
+      },
+      "chr17.rm.json.gz": {
+        "bytes": 814201,
+        "sha256": "23aa8abc2f563139d9a9c3e526f46ad0a67ccdad473b6cc1c895e19fdbf6a70d"
+      },
+      "chr18.rm.json.gz": {
+        "bytes": 378809,
+        "sha256": "7a6425f7ee482e101e40bb8de5fe524c9287602f87a143beba20f5122f47f35e"
+      },
+      "chr19.rm.json.gz": {
+        "bytes": 974109,
+        "sha256": "55988a4c002618c899df02f749e94b4825796cac75bffffc7a629e5945831303"
+      },
+      "chr2.rm.json.gz": {
+        "bytes": 1397131,
+        "sha256": "59a09a1125eb169b8a5f27ff05aa454d50f65019c6103ee7781b1d37a0f89771"
+      },
+      "chr20.rm.json.gz": {
+        "bytes": 482913,
+        "sha256": "26b81ce9a269055e239ef062416e5575b57512bba4c6f4cd1c994b00c7e15029"
+      },
+      "chr21.rm.json.gz": {
+        "bytes": 255740,
+        "sha256": "33332f754767ecd989a999ed420a5d76aa198acb2ae7f72ada2613f984a893af"
+      },
+      "chr22.rm.json.gz": {
+        "bytes": 415548,
+        "sha256": "ac0d0a4c7b4a0763f40d7b75b8385b7c0efee831124c3e63345dbbef6c07f61d"
+      },
+      "chr3.rm.json.gz": {
+        "bytes": 1135114,
+        "sha256": "796b2c2f1db8f81ecb29e8870c512a156e8b55660735f4964b38b87113f7cfd4"
+      },
+      "chr4.rm.json.gz": {
+        "bytes": 875005,
+        "sha256": "3dacf1455928a0c79a3d98ca5a2029f4acf894fe7123f07f279fe4fe9f474542"
+      },
+      "chr5.rm.json.gz": {
+        "bytes": 973959,
+        "sha256": "cf1b89360b8894f406b753d60ffbb4db442c862da7e38db2ab1f89e31afab009"
+      },
+      "chr6.rm.json.gz": {
+        "bytes": 970636,
+        "sha256": "5a237fc7d147bd97004a3c79655691347c38c7f2da59400efcb92359bb5272dc"
+      },
+      "chr7.rm.json.gz": {
+        "bytes": 901523,
+        "sha256": "75f094d2e3a3a1e69ea7ec958231719ad0458b8b3cb9005debbbbc2f574aad21"
+      },
+      "chr8.rm.json.gz": {
+        "bytes": 802691,
+        "sha256": "ee2cbe5576893c62927d527e37f7f384c663b8780ce539b8492ba0dfacd72c50"
+      },
+      "chr9.rm.json.gz": {
+        "bytes": 780116,
+        "sha256": "e8679e4b4e9fc6319de72cf12189aed9b1fc4c4b111c4615ab80e81699a01dc0"
+      },
+      "chrX.rm.json.gz": {
+        "bytes": 596840,
+        "sha256": "5091ee3522539a47d0de4b0b7507527751615d3e038f2e99ff9bb0b213d5a18a"
+      },
+      "chrY.rm.json.gz": {
+        "bytes": 70573,
+        "sha256": "679a6ec0e78a8433c77543abb9631f504cc68620f7f4751dc0bc00b92b02d8e8"
+      },
+      "vocab.json": {
+        "bytes": 199893,
+        "sha256": "b88bed32d035438a7fdfb4ada1e46d69cbb7a75a51e32ca0ec1d0e0467b5f0ad"
+      }
+    },
+    "exon_arch_and_coding_role_fix_20261218": {
+      "dual_length_ltr_names_count": 45,
+      "dual_length_ltr_rule": "Dfam 4.0 / RM 4.2.4 ProcessRepeats reuses LTR subfamily names for joined internal segments (clen >= 1200 bp vs LTR clen <= 750 bp) across LTR/ERVL-MaLR and LTR81AB (LTR/Gypsy); MER52A/C/D and LTR12C/E retained as true long LTRs.",
+      "ltr_struct_reclassified_herv_shards": {
+        "ltr_fragment->internal_only": 712,
+        "ltr_fragment->ltr_bearing_remnant": 168,
+        "ltr_fragment->provirus_1ltr": 10,
+        "solo_ltr->internal_only": 647,
+        "solo_ltr->ltr_bearing_remnant": 3885,
+        "solo_ltr->provirus_1ltr": 5301,
+        "solo_ltr->provirus_2ltr": 7498
+      },
+      "ltr_struct_reclassified_features_ltr": {
+        "ltr_fragment->internal_only": 271,
+        "ltr_fragment->ltr_bearing_remnant": 72,
+        "ltr_fragment->provirus_1ltr": 2,
+        "solo_ltr->internal_only": 285,
+        "solo_ltr->ltr_bearing_remnant": 1762,
+        "solo_ltr->provirus_1ltr": 2143,
+        "solo_ltr->provirus_2ltr": 3116
+      },
+      "coding_role_rule": "Direct (TE BED12 block \u2229 exon) vs ONLY that row's own GENCODE v50 transcript CDS/UTR5/UTR3 intervals (replaces genome-wide merged CDS mask).",
+      "coding_role_transitions": {
+        "CDS->FIVE_PRIME_UTR": 441,
+        "CDS->NONCODING": 582,
+        "CDS->PC_GENE_OTHER_EXON": 3442,
+        "CDS->THREE_PRIME_UTR": 6960,
+        "FIVE_PRIME_UTR->NONCODING": 5242,
+        "FIVE_PRIME_UTR->PC_GENE_OTHER_EXON": 6064,
+        "FIVE_PRIME_UTR->THREE_PRIME_UTR": 9359,
+        "THREE_PRIME_UTR->NONCODING": 5493,
+        "THREE_PRIME_UTR->PC_GENE_OTHER_EXON": 20722
+      },
+      "coding_role_final_counts": {
+        "CDS": 23418,
+        "FIVE_PRIME_UTR": 26314,
+        "NONCODING": 213228,
+        "PC_GENE_OTHER_EXON": 42432,
+        "THREE_PRIME_UTR": 112422
+      },
+      "features_cds_flag_added": 0,
+      "features_cds_flag_removed": 0,
+      "features_cds_true_totals_by_class": {
+        "LINE": 4969,
+        "LTR": 2479,
+        "PLE": 17,
+        "Retroposon": 49,
+        "SINE": 9826
+      },
+      "tx_models_dir": "docs/data/expr/tx_models/",
+      "rm_arch_dir": "docs/data/expr/rm_arch/"
     }
   },
   "audit_pass2_20261218": {
@@ -1289,7 +1545,7 @@
   "assets": {
     "index.html": {
       "bytes": 72604,
-      "sha256": "dbcb4a8865a7f6979053f8b4a94c7805ef756d0246316c86f995d8f95dd15be4"
+      "sha256": "4bdfb5cf8199863d41f07688a206e3bff2af33ac007df0c3b12444d1983eb756"
     },
     "css/style.css": {
       "bytes": 48307,
@@ -1297,11 +1553,11 @@
     },
     "js/app.js": {
       "bytes": 657320,
-      "sha256": "7a33917377ff52f3eb967eb208b024690988ea304f6eac23a4a4c3c36257a0ff"
+      "sha256": "534cb27a9dff8d44c5de7ba793c65227c705f83746ca1e9fb315da78c425c47d"
     },
     "js/expr.js": {
-      "bytes": 185308,
-      "sha256": "b8caa26c75355d2e48daa9addcd74b96d50c1009e6d23fbc1dc3e0a723416407"
+      "bytes": 237327,
+      "sha256": "bcd714bc7bcb264df6c9c99aa484b9d20792ec8c449f4242094f7184ebc37418"
     }
   },
   "files": {
@@ -1520,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "f63377a30d50214b2c1073218c607e05ecf106ecfe483ecdf9586f81e187a5b3"
+      "sha256": "cd19e3dc01df82f4b8951d5408b961dccf63693115577c9297ec228bf3991182"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",

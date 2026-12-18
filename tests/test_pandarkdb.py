@@ -771,8 +771,10 @@ vm.runInNewContext(body, ctx);
         self.assertEqual(em["clade_classifier_version"], "v2_strict_boundary_repclass_gated")
         self.assertEqual(em["n_groups"], 111)
         self.assertEqual(em["n_samples_ok"], 28858)
-        self.assertEqual(em["file_count"], 138)
+        self.assertEqual(em["file_count"], 188)
         self.assertEqual(len(em["group_shards"]), 111)
+        self.assertEqual(len(em.get("tx_models") or {}), 25)
+        self.assertEqual(len(em.get("rm_arch") or {}), 25)
         self.assertLess(em["max_file_bytes"], 10 * 1024 * 1024)
         self.assertTrue(em["laml_excluded_from_default_cs_tier"])
         # Exact parity between full and indexed counts for every non-LOW tier
@@ -962,6 +964,37 @@ vm.runInNewContext(body, ctx);
         self.assertIn("function ensureFullCatalog(", app_js)
         self.assertIn("function runWhenFullCatalogReady(", app_js)
         self.assertIn("function applyBrowseBootstrap(", app_js)
+        self.assertIn("function renderRmArchAndExonSvg(", expr_js)
+        self.assertIn("function renderHostTranscriptContextSvg(", expr_js)
+        self.assertIn("function formatStructLabel(", expr_js)
+        self.assertIn("__TRUE_HERV__", expr_js)
+        self.assertIn("LTR_HERV", expr_js)
+        # Verify THE1A__1p36.21__chr1_15305545_15308092_p (Dfam 4.0 dual-length MaLR) & FHAD1 per-tx CDS accuracy
+        with gzip.open(os.path.join(DATA, "expr", "rm_arch", "chr1.rm.json.gz"), "rt", encoding="utf-8") as fh:
+            rm1 = json.load(fh)
+        with open(os.path.join(DATA, "expr", "rm_arch", "vocab.json"), "r", encoding="utf-8") as fh:
+            rmv = json.load(fh)
+        the1a_id = "THE1A__1p36.21__chr1_15305545_15308092_p"
+        self.assertIn(the1a_id, rm1)
+        the1a_segs, the1a_links = rm1[the1a_id]
+        self.assertEqual(len(the1a_segs), 8)
+        self.assertTrue(any(rmv["rep"][s[3]] == "THE1A" and s[9] == 1 and s[8] == 1580 for s in the1a_segs))
+        self.assertTrue(any(rmv["rep"][s[3]] == "AluY" and s[9] == 3 and s[2] == 0 for s in the1a_segs))
+        link_cr_by_tx = {lk[10][0]: lk[4] for lk in the1a_links}
+        self.assertEqual(link_cr_by_tx.get("375996.6"), 3)  # FHAD1-204 retained_intron -> PC_GENE_OTHER_EXON (not CDS)
+        self.assertEqual(link_cr_by_tx.get("375997.8"), 2)  # FHAD1-205 protein_coding -> CDS
+        self.assertEqual(link_cr_by_tx.get("524761.5"), 2)  # FHAD1-220 protein_coding -> CDS
+        self.assertEqual(link_cr_by_tx.get("375995.3"), 2)  # FHAD1-203 protein_coding -> CDS
+        with gzip.open(os.path.join(DATA, "expr", "tx_models", "chr1.tx.json.gz"), "rt", encoding="utf-8") as fh:
+            tx1 = json.load(fh)
+        self.assertIn("ENSG00000142621.23", tx1["gc"])
+        self.assertEqual(tx1["gc"]["ENSG00000142621.23"][0], "688493.1")
+        with gzip.open(os.path.join(DATA, "shards", "herv", "chr1.herv.json.gz"), "rt", encoding="utf-8") as fh:
+            h1 = {r[0]: r for r in json.load(fh)}
+        self.assertEqual(h1[the1a_id][7], "provirus_2ltr")
+        fix_rec = self.manifest["expr"].get("exon_arch_and_coding_role_fix_20261218") or {}
+        self.assertEqual(fix_rec.get("coding_role_final_counts", {}).get("CDS"), 23418)
+        self.assertEqual(sum((fix_rec.get("coding_role_final_counts") or {}).values()), 417814)
         self.assertIn("if (!summaryViewsBuilt && DB.unified.length) buildSummaryViews();", app_js)
         self.assertIn("|| a.name.localeCompare(b.name);", app_js)
         boot_path = os.path.join(DATA, "browse_bootstrap.json.gz")

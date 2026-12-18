@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=b53fca06';
+  const EXPR_REL_STAMP = '?r=21ae029e';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -47,6 +47,38 @@
     UNANNOTATED_NONEXONIC: { label: 'Non-exonic', cls: 'ex-tag-muted', note: 'Does not overlap an annotated GENCODE v50 exon.' },
   };
 
+  const NON_HERV_LTR_CLADES = new Set(['ERVL-MaLR', 'Gypsy', 'DIRS', 'LTR']);
+
+  function isNonHervLtr(fam, clade) {
+    return NON_HERV_LTR_CLADES.has(clade) || fam === 'LTR/ERVL-MaLR' || fam === 'LTR/Gypsy' || fam === 'LTR/DIRS';
+  }
+
+  function formatStructLabel(struct, fam = '', clade = '') {
+    const s = String(struct || '');
+    const isMalr = fam === 'LTR/ERVL-MaLR' || clade === 'ERVL-MaLR';
+    const isNonHerv = isNonHervLtr(fam, clade);
+    if (s === 'provirus_2ltr') return isMalr ? '2-LTR + internal (MaLR)' : (isNonHerv ? '2-LTR + internal' : 'Provirus (2 LTRs)');
+    if (s === 'provirus_1ltr') return isMalr ? '1-LTR + internal (MaLR)' : (isNonHerv ? '1-LTR + internal' : 'Provirus (1 LTR)');
+    if (s === 'ltr_bearing_remnant') return 'LTR-bearing remnant';
+    if (s === 'internal_only') return 'Internal only';
+    if (s === 'solo_ltr') return 'Solo-LTR';
+    if (s === 'ltr_fragment') return 'LTR fragment';
+    if (s === 'te_elem') return 'TE copy';
+    return s;
+  }
+
+  const CODING_ROLE_LABELS = {
+    CDS: 'CDS (coding)',
+    FIVE_PRIME_UTR: "5' UTR",
+    THREE_PRIME_UTR: "3' UTR",
+    PC_GENE_OTHER_EXON: 'Noncoding tx in coding gene',
+    NONCODING: 'Noncoding',
+  };
+
+  function formatCodingRole(cr) {
+    return CODING_ROLE_LABELS[cr] || cr || '';
+  }
+
   const CACHE = {
     groupsMeta: null,
     vocab: null,
@@ -61,6 +93,10 @@
     exonLinks: null,
     exonByTeFid: null,
     exonTeMeta: null,         // Map(f_id -> [f_id, id, cls_i, clade_i, sub_i, chrom_i, start, end, strand_b, tier_i])
+    txVocab: null,
+    txShards: new Map(),      // chrom -> { tx, gc }
+    rmArchVocab: null,
+    rmArchShards: new Map(),  // chrom -> { te_id: [arch[], links[]] }
     splicing: new Map(),      // 'retro'|'nonte'|'cassette' -> { cols, rows }
     kidney: null,
     kidneyById: null,
@@ -673,6 +709,34 @@
     });
   }
 
+  async function loadTxModelShard(chrom) {
+    if (!chrom || !/^chr(\d{1,2}|X|Y)$/.test(chrom)) return null;
+    if (CACHE.txShards.has(chrom) && CACHE.txVocab) return { vocab: CACHE.txVocab, data: CACHE.txShards.get(chrom) };
+    return dedupLoad(`tx_mod_${chrom}`, async () => {
+      const [vocab, data] = await Promise.all([
+        CACHE.txVocab ? Promise.resolve(CACHE.txVocab) : fetchJsonMaybeGz(exprUrl('data/expr/tx_models/vocab.json')),
+        fetchJsonMaybeGz(exprUrl(`data/expr/tx_models/${chrom}.tx.json.gz`)),
+      ]);
+      CACHE.txVocab = vocab;
+      CACHE.txShards.set(chrom, data);
+      return { vocab, data };
+    });
+  }
+
+  async function loadRmArchShard(chrom) {
+    if (!chrom || !/^chr(\d{1,2}|X|Y)$/.test(chrom)) return null;
+    if (CACHE.rmArchShards.has(chrom) && CACHE.rmArchVocab) return { vocab: CACHE.rmArchVocab, data: CACHE.rmArchShards.get(chrom) };
+    return dedupLoad(`rm_arch_${chrom}`, async () => {
+      const [vocab, data] = await Promise.all([
+        CACHE.rmArchVocab ? Promise.resolve(CACHE.rmArchVocab) : fetchJsonMaybeGz(exprUrl('data/expr/rm_arch/vocab.json')),
+        fetchJsonMaybeGz(exprUrl(`data/expr/rm_arch/${chrom}.rm.json.gz`)),
+      ]);
+      CACHE.rmArchVocab = vocab;
+      CACHE.rmArchShards.set(chrom, data);
+      return { vocab, data };
+    });
+  }
+
   async function loadNonref473() {
     if (CACHE.nonref473) return CACHE.nonref473;
     return dedupLoad('nonref_473', async () => {
@@ -861,8 +925,741 @@
       const m = findCatalogMatch(chrom, start, end, locusId, ensg, 'GRCh38', strand);
       const rec = (m && (m.kind === 'exact_id' || m.kind === 'same_locus')) ? m.rec : null;
       if (btnEl) btnEl.innerHTML = renderCatalogLinkBtn(m);
-      if (schEl) schEl.innerHTML = rec ? renderCatSchematicForExpr(rec) : '';
+      if (schEl) {
+        const sHtml = rec ? renderCatSchematicForExpr(rec) : '';
+        schEl.innerHTML = sHtml;
+        const rmEl = document.querySelector(`[data-ex-rm="${tok}"]`);
+        if (rmEl && sHtml) rmEl.style.display = 'none';
+      }
     }).catch(() => {});
+  }
+
+  // --- RepeatMasker 4.2.4 Element Architecture & GENCODE v50 Transcript/CDS Schematics ---
+  function decodeTxEntry(enstKey, raw, btVocab) {
+    if (!raw || !Array.isArray(raw)) return null;
+    const [tname, btI, fl, gid, s0, csRel, ceRel, aaLen, exArr] = raw;
+    const exons = [];
+    let prev = s0;
+    for (let i = 0; i < exArr.length; i += 2) {
+      const a0 = prev + exArr[i];
+      const b0 = a0 + exArr[i + 1];
+      exons.push([a0 + 1, b0]); // 1-based inclusive
+      prev = b0;
+    }
+    const dot = String(enstKey).indexOf('.');
+    const num = dot >= 0 ? String(enstKey).slice(0, dot) : String(enstKey);
+    const ver = dot >= 0 ? String(enstKey).slice(dot) : '';
+    const fullId = /^\d+$/.test(num) ? `ENST${num.padStart(11, '0')}${ver}` : String(enstKey);
+    return {
+      key: String(enstKey), id: fullId, name: tname,
+      biotype: (btVocab && btVocab[btI]) || 'unknown',
+      isMane: Boolean(fl & 1), isCanon: Boolean(fl & 2),
+      cdsStartNf: Boolean(fl & 4), cdsEndNf: Boolean(fl & 8),
+      strand: (fl & 16) ? '+' : '-',
+      gid, exons,
+      cdsStart: csRel >= 0 ? (s0 + csRel + 1) : -1,
+      cdsEnd: ceRel >= 0 ? (s0 + ceRel) : -1,
+      aaLen: aaLen || 0,
+    };
+  }
+
+  function ivOverlapBp(blocks, s1, e1) {
+    if (e1 < s1) return 0;
+    let tot = 0;
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (b[1] >= s1 && b[0] <= e1) tot += Math.min(b[1], e1) - Math.max(b[0], s1) + 1;
+    }
+    return tot;
+  }
+
+  function labelLtrSide(seg, intMin, intMax, teStrand) {
+    if (seg.role === 1) return 'Internal';
+    if (seg.role === 2) return seg.rep || 'TE';
+    if (seg.role === 3) return 'Nested';
+    if (seg.role === 4) return 'Flank';
+    if (intMin != null && intMax != null) {
+      const mid = (seg.s + seg.e) / 2;
+      if (mid < intMin) return teStrand === '-' ? "3' LTR" : "5' LTR";
+      if (mid > intMax) return teStrand === '-' ? "5' LTR" : "3' LTR";
+    }
+    return 'LTR';
+  }
+
+  function computeTxTeImpact(tx, selfSegs, teStrand, intMin, intMax) {
+    const isMinus = tx.strand === '-';
+    const nEx = tx.exons.length;
+    const hasCds = tx.cdsStart > 0 && tx.cdsEnd >= tx.cdsStart;
+    // Traverse in 5' -> 3' transcriptional order to accumulate CDS bp before each exon
+    let cdsBefore = 0;
+    const hits = [];
+    const selfBlocks = selfSegs.map(sg => [sg.s, sg.e]);
+    for (let k = 0; k < nEx; k++) {
+      const ei = isMinus ? (nEx - 1 - k) : k;
+      const [es, ee] = tx.exons[ei];
+      const exBp = ee - es + 1;
+      const exCdsS = hasCds ? Math.max(es, tx.cdsStart) : 0;
+      const exCdsE = hasCds ? Math.min(ee, tx.cdsEnd) : -1;
+      const exCdsBp = exCdsE >= exCdsS ? (exCdsE - exCdsS + 1) : 0;
+      const teBp = ivOverlapBp(selfBlocks, es, ee);
+      if (teBp > 0) {
+        let teCdsBp = 0, teUtr5Bp = 0, teUtr3Bp = 0, teNonCdsBp = 0;
+        let firstCdsOff = null, lastCdsOff = null;
+        if (hasCds) {
+          teCdsBp = exCdsBp > 0 ? ivOverlapBp(selfBlocks, exCdsS, exCdsE) : 0;
+          const leftS = es, leftE = Math.min(ee, tx.cdsStart - 1);
+          const rightS = Math.max(es, tx.cdsEnd + 1), rightE = ee;
+          const leftBp = leftE >= leftS ? ivOverlapBp(selfBlocks, leftS, leftE) : 0;
+          const rightBp = rightE >= rightS ? ivOverlapBp(selfBlocks, rightS, rightE) : 0;
+          if (isMinus) { teUtr3Bp = leftBp; teUtr5Bp = rightBp; }
+          else { teUtr5Bp = leftBp; teUtr3Bp = rightBp; }
+          if (teCdsBp > 0) {
+            for (let i = 0; i < selfBlocks.length; i++) {
+              const a = Math.max(selfBlocks[i][0], exCdsS);
+              const b = Math.min(selfBlocks[i][1], exCdsE);
+              if (b >= a) {
+                const offA = isMinus ? (cdsBefore + (exCdsE - b)) : (cdsBefore + (a - exCdsS));
+                const offB = isMinus ? (cdsBefore + (exCdsE - a)) : (cdsBefore + (b - exCdsS));
+                if (firstCdsOff === null || offA < firstCdsOff) firstCdsOff = offA;
+                if (lastCdsOff === null || offB > lastCdsOff) lastCdsOff = offB;
+              }
+            }
+          }
+        } else {
+          teNonCdsBp = teBp;
+        }
+        const atgPos = hasCds && !tx.cdsStartNf ? (isMinus ? tx.cdsEnd : tx.cdsStart) : -1;
+        const stopPos = hasCds && !tx.cdsEndNf ? (isMinus ? tx.cdsStart : tx.cdsEnd) : -1;
+        const hasAtgInTe = atgPos > 0 && atgPos >= es && atgPos <= ee && ivOverlapBp(selfBlocks, atgPos, atgPos) > 0;
+        const hasStopInTe = stopPos > 0 && stopPos >= es && stopPos <= ee && ivOverlapBp(selfBlocks, stopPos, stopPos) > 0;
+        const partSet = new Set();
+        for (let i = 0; i < selfSegs.length; i++) {
+          const sg = selfSegs[i];
+          if (sg.e >= es && sg.s <= ee) partSet.add(labelLtrSide(sg, intMin, intMax, teStrand));
+        }
+        const aaStart = firstCdsOff !== null ? Math.floor(firstCdsOff / 3) + 1 : 0;
+        const aaEnd = lastCdsOff !== null ? Math.ceil((lastCdsOff + 1) / 3) : 0;
+        const tssPos = isMinus ? ee : es;
+        const isTss = k === 0 && ivOverlapBp(selfBlocks, tssPos, tssPos) > 0;
+        const nextEi = isMinus ? ei - 1 : ei + 1;
+        const prevEi = isMinus ? ei + 1 : ei - 1;
+        const nextEx = (nextEi >= 0 && nextEi < nEx) ? tx.exons[nextEi] : null;
+        const prevEx = (prevEi >= 0 && prevEi < nEx) ? tx.exons[prevEi] : null;
+        hits.push({
+          exonIdx: ei, exonNum: k + 1, totalExons: nEx, es, ee, exBp, teBp,
+          teCdsBp, teUtr5Bp, teUtr3Bp, teNonCdsBp,
+          aaStart, aaEnd, hasAtgInTe, hasStopInTe, isTss,
+          parts: [...partSet], nextEx, prevEx,
+        });
+      }
+      cdsBefore += exCdsBp;
+    }
+    const totTeCds = hits.reduce((a, h) => a + h.teCdsBp, 0);
+    const totTeBp = hits.reduce((a, h) => a + h.teBp, 0);
+    return { tx, hits, totTeCds, totTeBp };
+  }
+
+  function niceBpDist(bp) {
+    const a = Math.abs(bp);
+    if (a >= 1e6) return `${(a / 1e6).toFixed(2)} Mb`;
+    if (a >= 1e3) return `${(a / 1e3).toFixed(a >= 10000 ? 0 : 1)} kb`;
+    return `${a} bp`;
+  }
+
+  function renderInstantFeatureBarSvg(feat) {
+    const span = Math.max(1, feat.end - feat.start + 1);
+    const gap = Math.max(0, span - (feat.bp || span));
+    const stLbl = formatStructLabel(feat.struct, feat.fam, feat.clade);
+    const isLtr = feat.cls === 'LTR';
+    const col = isLtr ? (feat.struct === 'solo_ltr' || feat.struct === 'ltr_fragment' ? '#0b57a4' : '#0f766e') : '#1e3a5f';
+    return `<div class="svg-flat"><svg viewBox="0 0 640 58" width="100%" style="display:block;">
+      <text x="16" y="13" font-size="9.5" font-weight="600" fill="#1e293b">${esc(feat.sub || feat.id)} (${esc(feat.clade || feat.cls)}) · ${esc(stLbl)} · ${esc(feat.chrom)}:${feat.start.toLocaleString()}–${feat.end.toLocaleString()} (${esc(feat.strand)})</text>
+      <text x="624" y="13" text-anchor="end" font-size="8.5" fill="#64748b">${(feat.bp || span).toLocaleString()} bp element${gap > 20 ? ` · ${gap.toLocaleString()} bp internal gap/nested` : ''}</text>
+      <line x1="16" y1="31" x2="624" y2="31" stroke="#cbd5e1" stroke-width="1.5"/>
+      <rect x="48" y="21" width="544" height="20" rx="2" fill="${col}" opacity="0.9"/>
+      <text x="320" y="34" text-anchor="middle" font-size="8.8" font-weight="600" fill="#ffffff">${esc(feat.sub || feat.cls)} (${esc(feat.strand)}) · ${fmtBp(feat.bp || span)}</text>
+      <text x="48" y="52" font-size="7.5" font-family="Menlo,Consolas,monospace" fill="#64748b">${feat.start.toLocaleString()}</text>
+      <text x="592" y="52" text-anchor="end" font-size="7.5" font-family="Menlo,Consolas,monospace" fill="#64748b">${feat.end.toLocaleString()}</text>
+    </svg></div>`;
+  }
+
+  function renderRmArchAndExonSvg(feat, segs, txImpacts, selfSegs, intMin, intMax) {
+    const L = 16, R = 624, W = R - L;
+    const span = Math.max(1, feat.end - feat.start + 1);
+    const pad = Math.max(200, Math.min(450, Math.round(span * 0.16)));
+    let w0 = Math.max(1, feat.start - pad);
+    let w1 = feat.end + pad;
+    const xOf = pos => L + ((Math.max(w0, Math.min(w1, pos)) - w0) / Math.max(1, w1 - w0)) * W;
+    const gap = Math.max(0, span - (feat.bp || span));
+    const stLbl = formatStructLabel(feat.struct, feat.fam, feat.clade);
+    const isMalr = feat.fam === 'LTR/ERVL-MaLR' || feat.clade === 'ERVL-MaLR';
+
+    const rolesSeen = new Set();
+    const parts = [];
+    // Header
+    parts.push(`<text x="${L}" y="13" font-size="9.5" font-weight="700" fill="#0f172a">${esc(feat.sub || feat.id)} (${esc(feat.clade || feat.cls)}${isMalr ? ', non-autonomous' : ''}) · ${esc(stLbl)}</text>`);
+    parts.push(`<text x="${R}" y="13" text-anchor="end" font-size="8.3" fill="#475569">${esc(feat.chrom)}:${feat.start.toLocaleString()}–${feat.end.toLocaleString()} (${esc(feat.strand)}) · ${(feat.bp || span).toLocaleString()} bp${gap > 20 ? ` (+${gap.toLocaleString()} bp nested/gap)` : ''}</text>`);
+
+    // Exonized vertical tint behind TE track
+    const exSpans = [];
+    const dispImpacts = (txImpacts || []).filter(ti => ti.hits.length).slice(0, 6);
+    dispImpacts.forEach(ti => ti.hits.forEach(h => exSpans.push([Math.max(w0, h.es), Math.min(w1, h.ee), h.teCdsBp > 0])));
+    const exTrackTop = 62;
+    const exRowH = 17;
+    const exTrackBottom = dispImpacts.length ? (exTrackTop + dispImpacts.length * exRowH + 6) : 58;
+    if (exSpans.length) {
+      let minEx = Infinity, maxEx = -Infinity, anyCds = false;
+      exSpans.forEach(([a, b, c]) => { if (a < minEx) minEx = a; if (b > maxEx) maxEx = b; if (c) anyCds = true; });
+      const bx1 = xOf(minEx), bx2 = Math.max(bx1 + 3, xOf(maxEx));
+      parts.push(`<rect x="${bx1.toFixed(1)}" y="24" width="${(bx2 - bx1).toFixed(1)}" height="${(exTrackBottom - 24).toFixed(1)}" fill="${anyCds ? '#fee2e2' : '#fef3c7'}" opacity="0.65"/>`);
+    }
+
+    // Baseline & TE span bracket
+    const teY = 38;
+    parts.push(`<line x1="${L}" y1="${teY}" x2="${R}" y2="${teY}" stroke="#cbd5e1" stroke-width="1.2"/>`);
+    const tsX = xOf(feat.start), teX = xOf(feat.end);
+    parts.push(`<line x1="${tsX.toFixed(1)}" y1="${teY}" x2="${teX.toFixed(1)}" y2="${teY}" stroke="#334155" stroke-width="2.2" stroke-dasharray="3,2"/>`);
+
+    // Render RM segments: flanks first, then self, then nested on top
+    const ordered = [...segs].sort((a, b) => (a.role === 4 ? 0 : a.role <= 2 ? 1 : 2) - (b.role === 4 ? 0 : b.role <= 2 ? 1 : 2) || a.s - b.s);
+    ordered.forEach(sg => {
+      if (sg.e < w0 || sg.s > w1) return;
+      rolesSeen.add(sg.role);
+      const x1 = xOf(sg.s), x2 = xOf(sg.e), bw = Math.max(2, x2 - x1);
+      const sideLbl = labelLtrSide(sg, intMin, intMax, feat.strand);
+      const consTxt = sg.clen > 0 ? ` · cons ${sg.cs.toLocaleString()}–${sg.ce.toLocaleString()}/${sg.clen.toLocaleString()} bp (${Math.round((Math.abs(sg.ce - sg.cs) + 1) / sg.clen * 100)}%)` : '';
+      const tip = `${sg.rep} (${sideLbl}, ${sg.st})||${sg.fam} · ${feat.chrom}:${sg.s.toLocaleString()}–${sg.e.toLocaleString()} (${sg.len.toLocaleString()} bp)${consTxt} · div ${sg.div.toFixed(1)}%`;
+      let fill = '#1e3a5f', stroke = 'none', sd = '', y = 28, h = 20, txtCol = '#ffffff', lbl = sg.rep;
+      if (sg.role === 0) { fill = '#0b57a4'; lbl = sideLbl; }
+      else if (sg.role === 1) { fill = '#0f766e'; lbl = bw > 140 ? `${sg.rep} internal · ${sg.len.toLocaleString()} bp` : (bw > 70 ? 'Internal' : 'Int'); }
+      else if (sg.role === 2) { fill = '#1e3a5f'; lbl = bw > 130 ? `${sg.rep} (${sg.st}) · ${sg.len.toLocaleString()} bp` : sg.rep; }
+      else if (sg.role === 3) { fill = '#f59e0b'; stroke = '#78350f'; sd = ' stroke-dasharray="2.5,1.5" stroke-width="1"'; y = 26; h = 24; txtCol = '#0f172a'; lbl = bw >= 42 ? `${sg.rep} (${sg.st})` : sg.rep; }
+      else { fill = '#e2e8f0'; stroke = '#94a3b8'; sd = ' stroke-width="0.7"'; y = 31; h = 14; txtCol = '#475569'; lbl = sg.rep; }
+      parts.push(`<g data-tip="${esc(tip)}"><title>${esc(tip.replace(/\|\|/g, ' · '))}</title><rect x="${x1.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${h}" rx="1.5" fill="${fill}" stroke="${stroke}"${sd}/>`);
+      if (bw >= 24) {
+        const fs = sg.role === 4 ? 6.8 : (bw >= 44 ? 7.8 : 6.7);
+        const maxCh = Math.max(3, Math.floor((bw - 4) / (fs * 0.56)));
+        parts.push(`<text x="${(x1 + bw / 2).toFixed(1)}" y="${(y + h / 2 + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="${sg.role <= 3 ? '600' : '400'}" fill="${txtCol}">${esc(trimText(lbl, maxCh))}</text>`);
+      } else if (sg.role === 3) {
+        parts.push(`<text x="${(x1 + bw / 2).toFixed(1)}" y="23" text-anchor="middle" font-size="6.4" font-weight="600" fill="#92400e">${esc(sg.rep)}</text>`);
+      }
+      parts.push('</g>');
+    });
+
+    // Coordinate ticks along the axis
+    let yCur = 58;
+    const nTicks = 4;
+    for (let i = 0; i <= nTicks; i++) {
+      const pos = Math.round(w0 + ((w1 - w0) * i) / nTicks);
+      const tx = xOf(pos);
+      const anch = i === 0 ? 'start' : (i === nTicks ? 'end' : 'middle');
+      parts.push(`<text x="${tx.toFixed(1)}" y="57" text-anchor="${anch}" font-size="7" font-family="Menlo,Consolas,monospace" fill="#64748b">${pos.toLocaleString()}</text>`);
+    }
+
+    // Track 2: Aligned overlapping exons/CDS on same coordinate scale
+    if (dispImpacts.length) {
+      yCur = 72;
+      parts.push(`<text x="${L}" y="${yCur}" font-size="7.8" font-weight="700" fill="#334155">Overlapping GENCODE v50 exon(s) &amp; CDS (aligned to TE above)</text>`);
+      yCur += 6;
+      dispImpacts.forEach(ti => {
+        const tx = ti.tx;
+        const cy = yCur + 7;
+        parts.push(`<line x1="${L}" y1="${cy}" x2="${R}" y2="${cy}" stroke="#f1f5f9" stroke-width="1"/>`);
+        let labelX = R;
+        ti.hits.forEach(h => {
+          const x1 = xOf(h.es), x2 = xOf(h.ee), bw = Math.max(3, x2 - x1);
+          if (x1 < labelX) labelX = x1;
+          const isC = tx.cdsStart > 0 && tx.cdsEnd >= tx.cdsStart;
+          const tip = `${tx.name} (${tx.biotype}) · Exon ${h.exonNum}/${h.totalExons}||${feat.chrom}:${h.es.toLocaleString()}–${h.ee.toLocaleString()} (${h.exBp} bp) · TE ${h.teBp} bp${h.teCdsBp ? ` (CDS ${h.teCdsBp} bp, aa ${h.aaStart}–${h.aaEnd})` : ''}${h.teUtr5Bp ? ` · 5' UTR ${h.teUtr5Bp} bp` : ''}${h.teUtr3Bp ? ` · 3' UTR ${h.teUtr3Bp} bp` : ''}`;
+          parts.push(`<g data-tip="${esc(tip)}"><title>${esc(tip.replace(/\|\|/g, ' · '))}</title>`);
+          parts.push(`<rect x="${x1.toFixed(1)}" y="${cy - 3}" width="${bw.toFixed(1)}" height="6" rx="1" fill="${isC ? '#d97706' : '#64748b'}"/>`);
+          if (isC) {
+            const cs = Math.max(h.es, tx.cdsStart), ce = Math.min(h.ee, tx.cdsEnd);
+            if (ce >= cs) {
+              const cx1 = xOf(cs), cx2 = xOf(ce), cw = Math.max(2.5, cx2 - cx1);
+              parts.push(`<rect x="${cx1.toFixed(1)}" y="${cy - 5.5}" width="${cw.toFixed(1)}" height="11" rx="1" fill="#b91c1c"/>`);
+            }
+          }
+          // Splice indicator leaving TE
+          if (h.nextEx && h.nextEx[0] > w1) {
+            parts.push(`<line x1="${x2.toFixed(1)}" y1="${cy}" x2="${Math.min(R, x2 + 26).toFixed(1)}" y2="${cy}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2,2"/>`);
+          } else if (h.nextEx && h.nextEx[1] < w0) {
+            parts.push(`<line x1="${x1.toFixed(1)}" y1="${cy}" x2="${Math.max(L, x1 - 26).toFixed(1)}" y2="${cy}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2,2"/>`);
+          }
+          parts.push('</g>');
+        });
+        const tag = ti.totTeCds > 0 ? `${tx.name} (CDS ${ti.totTeCds} bp)` : `${tx.name} (${tx.biotype === 'protein_coding' ? 'UTR' : tx.biotype})`;
+        const placeRight = labelX < R - 185;
+        const maxRightX = Math.max(...ti.hits.map(h => xOf(h.ee)));
+        const lx = placeRight ? Math.min(R - 4, maxRightX + 30) : Math.max(L, labelX - 6);
+        parts.push(`<text x="${lx.toFixed(1)}" y="${cy + 3}" text-anchor="${placeRight ? 'start' : 'end'}" font-size="7.4" fill="${ti.totTeCds > 0 ? '#991b1b' : '#475569'}" font-weight="${ti.totTeCds > 0 ? '600' : '400'}">${esc(tag)}</text>`);
+        yCur += exRowH;
+      });
+      if ((txImpacts || []).filter(ti => ti.hits.length).length > dispImpacts.length) {
+        parts.push(`<text x="${L}" y="${yCur + 3}" font-size="7" fill="#64748b">+${txImpacts.length - dispImpacts.length} more overlapping transcript(s) listed below</text>`);
+        yCur += 10;
+      }
+
+      // Automatic zoomed inset when exonized cluster is narrow (<120 px) in the full-TE view
+      const allHits = dispImpacts.flatMap(ti => ti.hits);
+      const minE = Math.min(...allHits.map(h => h.es));
+      const maxE = Math.max(...allHits.map(h => h.ee));
+      const exPx = xOf(maxE) - xOf(minE);
+      if (exPx < 120 && maxE - minE < (w1 - w0) * 0.45) {
+        const zPad = Math.max(25, Math.min(180, Math.round((maxE - minE + 1) * 0.75)));
+        const z0 = Math.max(1, minE - zPad), z1 = maxE + zPad;
+        const zL = 132, zR = 620, zW = zR - zL;
+        const zx = pos => zL + ((Math.max(z0, Math.min(z1, pos)) - z0) / Math.max(1, z1 - z0)) * zW;
+        yCur += 10;
+        const zTop = yCur;
+        const zBoxH = 40 + dispImpacts.length * 18;
+        parts.push(`<rect x="${L}" y="${zTop}" width="${W}" height="${zBoxH}" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.9"/>`);
+        parts.push(`<text x="${L + 8}" y="${zTop + 12}" font-size="7.8" font-weight="700" fill="#0f172a">Zoom: exonized region (${feat.chrom}:${z0.toLocaleString()}–${z1.toLocaleString()}, ${(z1 - z0 + 1).toLocaleString()} bp)</text>`);
+        // TE background band inside zoom
+        selfSegs.forEach(sg => {
+          if (sg.e < z0 || sg.s > z1) return;
+          const sx1 = zx(sg.s), sx2 = zx(sg.e);
+          const sw = Math.max(2, sx2 - sx1);
+          parts.push(`<rect x="${sx1.toFixed(1)}" y="${zTop + 18}" width="${sw.toFixed(1)}" height="${zBoxH - 22}" fill="${sg.role === 0 ? '#dbeafe' : '#ccfbf1'}" opacity="0.55"/>`);
+          if (sw >= 52) {
+            parts.push(`<text x="${(sx1 + sw / 2).toFixed(1)}" y="${zTop + zBoxH - 6}" text-anchor="middle" font-size="6.4" fill="#1e40af">${esc(labelLtrSide(sg, intMin, intMax, feat.strand))} (${sg.rep})</text>`);
+          }
+        });
+        // Deduplicated vertical guide lines for shared ATG / STOP positions (prevents stacked text collisions)
+        const atgDrawn = new Set();
+        const stopDrawn = new Set();
+        dispImpacts.forEach(ti => {
+          const tx = ti.tx;
+          const isM = tx.strand === '-';
+          ti.hits.forEach(h => {
+            if (h.ee < z0 || h.es > z1) return;
+            if (h.hasAtgInTe) {
+              const ap = isM ? tx.cdsEnd : tx.cdsStart;
+              const ax = zx(ap);
+              const ak = Math.round(ax / 2);
+              if (!atgDrawn.has(ak)) {
+                atgDrawn.add(ak);
+                parts.push(`<line x1="${ax.toFixed(1)}" y1="${zTop + 23}" x2="${ax.toFixed(1)}" y2="${zTop + zBoxH - 12}" stroke="#15803d" stroke-width="0.9" stroke-dasharray="2,1.5" opacity="0.75"/>`);
+                parts.push(`<text x="${ax.toFixed(1)}" y="${zTop + 21}" text-anchor="middle" font-size="6.3" font-weight="700" fill="#15803d">ATG${atgDrawn.size === 1 ? ' (' + ap.toLocaleString() + ')' : ''}</text>`);
+              }
+            }
+            if (h.hasStopInTe) {
+              const sp = isM ? tx.cdsStart : tx.cdsEnd;
+              const sx = zx(sp);
+              const sk = Math.round(sx / 2);
+              if (!stopDrawn.has(sk)) {
+                stopDrawn.add(sk);
+                parts.push(`<line x1="${sx.toFixed(1)}" y1="${zTop + 23}" x2="${sx.toFixed(1)}" y2="${zTop + zBoxH - 12}" stroke="#0f172a" stroke-width="0.9" stroke-dasharray="2,1.5" opacity="0.7"/>`);
+                parts.push(`<text x="${sx.toFixed(1)}" y="${zTop + 21}" text-anchor="middle" font-size="6.1" font-weight="700" fill="#0f172a">STOP</text>`);
+              }
+            }
+          });
+        });
+        let zy = zTop + 34;
+        dispImpacts.forEach(ti => {
+          const tx = ti.tx;
+          const isC = tx.cdsStart > 0 && tx.cdsEnd >= tx.cdsStart;
+          const isM = tx.strand === '-';
+          parts.push(`<text x="${zL - 6}" y="${zy + 3}" text-anchor="end" font-size="7.4" font-weight="${ti.totTeCds > 0 ? '600' : '400'}" fill="${ti.totTeCds > 0 ? '#991b1b' : '#475569'}">${esc(tx.name)}</text>`);
+          ti.hits.forEach(h => {
+            if (h.ee < z0 || h.es > z1) return;
+            const x1 = zx(h.es), x2 = zx(h.ee), bw = Math.max(2, x2 - x1);
+            parts.push(`<rect x="${x1.toFixed(1)}" y="${zy - 3}" width="${bw.toFixed(1)}" height="6" rx="1" fill="${isC ? '#d97706' : '#64748b'}"/>`);
+            // TSS arrow
+            if (h.isTss) {
+              const tssX = zx(isM ? h.ee : h.es);
+              const dir = isM ? -1 : 1;
+              parts.push(`<path d="M${tssX.toFixed(1)},${zy} L${tssX.toFixed(1)},${zy - 7} L${(tssX + dir * 7).toFixed(1)},${zy - 7}" fill="none" stroke="#0f172a" stroke-width="1"/>`);
+            }
+            if (isC) {
+              const cs = Math.max(h.es, tx.cdsStart), ce = Math.min(h.ee, tx.cdsEnd);
+              if (ce >= cs) {
+                const cx1 = zx(cs), cx2 = zx(ce), cw = Math.max(2, cx2 - cx1);
+                parts.push(`<rect x="${cx1.toFixed(1)}" y="${zy - 5.5}" width="${cw.toFixed(1)}" height="11" rx="1" fill="#b91c1c"/>`);
+                if (cw >= 32) {
+                  parts.push(`<text x="${(cx1 + cw / 2).toFixed(1)}" y="${zy + 2.5}" text-anchor="middle" font-size="6.4" font-weight="600" fill="#ffffff">CDS ${h.teCdsBp} bp</text>`);
+                }
+              }
+              if (h.hasAtgInTe) {
+                const ax = zx(isM ? tx.cdsEnd : tx.cdsStart);
+                parts.push(`<rect x="${(ax - 1.1).toFixed(1)}" y="${zy - 6.2}" width="2.2" height="12.4" fill="#15803d"/>`);
+              }
+              if (h.hasStopInTe) {
+                const sx = zx(isM ? tx.cdsStart : tx.cdsEnd);
+                parts.push(`<rect x="${(sx - 1.1).toFixed(1)}" y="${zy - 6.2}" width="2.2" height="12.4" fill="#0f172a"/>`);
+              }
+            }
+            if (h.nextEx && ((isM && h.nextEx[1] < z0) || (!isM && h.nextEx[0] > z1))) {
+              const exEdge = isM ? x1 : x2;
+              const dir = isM ? -1 : 1;
+              const dist = isM ? (h.es - h.nextEx[1]) : (h.nextEx[0] - h.ee);
+              parts.push(`<line x1="${exEdge.toFixed(1)}" y1="${zy}" x2="${(exEdge + dir * 20).toFixed(1)}" y2="${zy}" stroke="#64748b" stroke-width="1" stroke-dasharray="2,1.5"/>`);
+              parts.push(`<text x="${(exEdge + dir * 23).toFixed(1)}" y="${zy + 2.5}" text-anchor="${isM ? 'end' : 'start'}" font-size="6.2" fill="#475569">ex ${h.exonNum + 1} (${niceBpDist(dist)})</text>`);
+            }
+          });
+          zy += 18;
+        });
+        yCur = zTop + zBoxH + 2;
+      }
+    }
+
+    // Compact legend
+    yCur += 10;
+    const legItems = [];
+    if (rolesSeen.has(0)) legItems.push(['#0b57a4', 'LTR (5\'/3\')']);
+    if (rolesSeen.has(1)) legItems.push(['#0f766e', 'Internal region']);
+    if (rolesSeen.has(2)) legItems.push(['#1e3a5f', feat.cls || 'TE']);
+    if (rolesSeen.has(3)) legItems.push(['#f59e0b', 'Nested TE insertion']);
+    if (rolesSeen.has(4)) legItems.push(['#cbd5e1', 'Flanking TE']);
+    if (dispImpacts.length) {
+      legItems.push(['#b91c1c', 'CDS (thick)']);
+      legItems.push(['#d97706', 'UTR (thin)']);
+      legItems.push(['#64748b', 'Noncoding exon']);
+    }
+    let lx = L;
+    legItems.forEach(([col, lbl]) => {
+      parts.push(`<rect x="${lx}" y="${yCur - 6}" width="8" height="7" rx="1" fill="${col}"/>`);
+      parts.push(`<text x="${lx + 11}" y="${yCur}" font-size="7" fill="#475569">${esc(lbl)}</text>`);
+      lx += 11 + lbl.length * 4.3 + 10;
+      if (lx > R - 60) { lx = L; yCur += 11; }
+    });
+    const H = yCur + 8;
+    return `<div class="svg-flat"><svg viewBox="0 0 640 ${H}" width="100%" style="display:block;">${parts.join('')}</svg></div>`;
+  }
+
+  function findCanonIntronNote(canonTx, teStart, teEnd) {
+    if (!canonTx || !canonTx.exons.length) return '';
+    const ex = canonTx.exons;
+    const isM = canonTx.strand === '-';
+    const n = ex.length;
+    for (let i = 0; i < n; i++) {
+      if (teEnd >= ex[i][0] && teStart <= ex[i][1]) {
+        const num = isM ? (n - i) : (i + 1);
+        return `Overlaps exon ${num} of ${n} of canonical ${canonTx.name}.`;
+      }
+      if (i < n - 1 && teStart > ex[i][1] && teEnd < ex[i + 1][0]) {
+        const intrNum = isM ? (n - 1 - i) : (i + 1);
+        return `Sits in intron ${intrNum} of ${n - 1} of canonical ${canonTx.name} (${canonTx.aaLen ? canonTx.aaLen.toLocaleString() + ' aa, ' : ''}${canonTx.isMane ? 'MANE Select' : 'Ensembl canonical'}).`;
+      }
+    }
+    const mid = (teStart + teEnd) / 2;
+    if (mid < ex[0][0]) return `${isM ? 'Downstream' : 'Upstream'} of canonical ${canonTx.name} (${niceBpDist(ex[0][0] - teEnd)}).`;
+    return `${isM ? 'Upstream' : 'Downstream'} of canonical ${canonTx.name} (${niceBpDist(teStart - ex[n - 1][1])}).`;
+  }
+
+  function renderHostTranscriptContextSvg(feat, canonTx, txImpacts, selfBlocks, mode = 'compressed') {
+    const L = 134, R = 624, W = R - L;
+    const rows = [];
+    const seenKeys = new Set();
+    const showImpacts = txImpacts.slice(0, 8);
+    if (canonTx) {
+      const matchImp = showImpacts.find(ti => ti.tx.key === canonTx.key);
+      if (!matchImp) {
+        rows.push({ tx: canonTx, imp: null, isRef: true });
+        seenKeys.add(canonTx.key);
+      }
+    }
+    showImpacts.forEach(ti => {
+      if (!seenKeys.has(ti.tx.key)) {
+        rows.push({ tx: ti.tx, imp: ti, isRef: false });
+        seenKeys.add(ti.tx.key);
+      }
+    });
+    if (!rows.length) return '';
+
+    const gMin = Math.min(feat.start, ...rows.map(r => r.tx.exons[0][0]));
+    const gMax = Math.max(feat.end, ...rows.map(r => r.tx.exons[r.tx.exons.length - 1][1]));
+
+    let mapX;
+    if (mode === 'genomic') {
+      mapX = pos => L + ((Math.max(gMin, Math.min(gMax, pos)) - gMin) / Math.max(1, gMax - gMin)) * W;
+    } else {
+      // Exon-focused: merge all exons + TE span into clusters and compress introns proportionally
+      const allIv = [[feat.start, feat.end, true]];
+      rows.forEach(r => r.tx.exons.forEach(([a, b]) => allIv.push([a, b, false])));
+      allIv.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const clusters = [];
+      allIv.forEach(([a, b, isTe]) => {
+        if (!clusters.length || a > clusters[clusters.length - 1].e + 20) {
+          clusters.push({ s: a, e: b, isTe });
+        } else {
+          if (b > clusters[clusters.length - 1].e) clusters[clusters.length - 1].e = b;
+          if (isTe) clusters[clusters.length - 1].isTe = true;
+        }
+      });
+      const segs = [];
+      let rawTot = 0;
+      clusters.forEach((cl, idx) => {
+        if (idx > 0) {
+          const gap = Math.max(1, cl.s - clusters[idx - 1].e);
+          const gw = Math.max(3, Math.min(16, Math.log10(gap + 10) * 3.2));
+          segs.push({ s: clusters[idx - 1].e, e: cl.s, x0: rawTot, x1: rawTot + gw });
+          rawTot += gw;
+        }
+        const len = Math.max(1, cl.e - cl.s + 1);
+        const cw = cl.isTe
+          ? Math.max(14, Math.min(34, Math.log2(len + 16) * 2.6))
+          : Math.max(3.5, Math.min(20, Math.log2(len + 16) * 1.6));
+        segs.push({ s: cl.s, e: cl.e, x0: rawTot, x1: rawTot + cw });
+        rawTot += cw;
+      });
+      const scale = W / Math.max(1, rawTot);
+      mapX = pos => {
+        if (pos <= segs[0].s) return L;
+        const last = segs[segs.length - 1];
+        if (pos >= last.e) return R;
+        for (let i = 0; i < segs.length; i++) {
+          const sg = segs[i];
+          if (pos <= sg.e) {
+            const frac = (pos - sg.s) / Math.max(1, sg.e - sg.s);
+            return L + (sg.x0 + frac * (sg.x1 - sg.x0)) * scale;
+          }
+        }
+        return R;
+      };
+    }
+
+    const rowH = 22;
+    const topY = 18;
+    const H = topY + rows.length * rowH + 22;
+    const parts = [];
+    // Vertical TE locus marker band
+    const teX1 = mapX(feat.start), teX2 = Math.max(teX1 + 3, mapX(feat.end));
+    parts.push(`<rect x="${teX1.toFixed(1)}" y="${topY - 4}" width="${(teX2 - teX1).toFixed(1)}" height="${(rows.length * rowH + 4).toFixed(1)}" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" stroke-dasharray="2,2"/>`);
+    parts.push(`<text x="${((teX1 + teX2) / 2).toFixed(1)}" y="${topY - 7}" text-anchor="middle" font-size="6.8" font-weight="700" fill="#92400e">${esc(feat.sub || 'TE')}</text>`);
+
+    rows.forEach(({ tx, imp, isRef }, idx) => {
+      const cy = topY + idx * rowH + 11;
+      const isM = tx.strand === '-';
+      const hasCds = tx.cdsStart > 0 && tx.cdsEnd >= tx.cdsStart;
+      const nEx = tx.exons.length;
+      const txX1 = mapX(tx.exons[0][0]), txX2 = mapX(tx.exons[nEx - 1][1]);
+      // Label
+      const tag = isRef
+        ? `${tx.isMane ? 'MANE' : 'canon'} · ${tx.aaLen ? tx.aaLen.toLocaleString() + ' aa' : tx.biotype}`
+        : (imp && imp.totTeCds > 0 ? `CDS · ${tx.aaLen} aa` : (tx.biotype === 'protein_coding' ? `UTR · ${tx.aaLen} aa` : tx.biotype));
+      parts.push(`<text x="${L - 6}" y="${cy - 0.5}" text-anchor="end" font-size="7.7" font-weight="${isRef || (imp && imp.totTeCds > 0) ? '700' : '500'}" fill="${isRef ? '#475569' : (imp && imp.totTeCds > 0 ? '#991b1b' : '#1e293b')}">${esc(tx.name)}</text>`);
+      parts.push(`<text x="${L - 6}" y="${cy + 7.5}" text-anchor="end" font-size="6.3" fill="#64748b">${esc(trimText(tag, 26))}</text>`);
+      // Intron backbone
+      parts.push(`<line x1="${txX1.toFixed(1)}" y1="${cy}" x2="${txX2.toFixed(1)}" y2="${cy}" stroke="${isRef ? '#94a3b8' : '#64748b'}" stroke-width="1"/>`);
+      // Exons
+      for (let i = 0; i < nEx; i++) {
+        const [es, ee] = tx.exons[i];
+        const exNum = isM ? (nEx - i) : (i + 1);
+        const teOvl = ivOverlapBp(selfBlocks, es, ee) > 0;
+        const x1 = mapX(es), x2 = mapX(ee), bw = Math.max(teOvl ? 2.6 : 1.8, x2 - x1);
+        const tip = `${tx.name} exon ${exNum}/${nEx} (${tx.strand})||${feat.chrom}:${es.toLocaleString()}–${ee.toLocaleString()} (${(ee - es + 1).toLocaleString()} bp)${teOvl ? ' · overlaps TE' : ''}`;
+        const utrFill = teOvl ? '#d97706' : (isRef ? '#94a3b8' : '#64748b');
+        const cdsFill = teOvl ? '#dc2626' : (isRef ? '#475569' : '#1e293b');
+        parts.push(`<g data-tip="${esc(tip)}"><title>${esc(tip.replace(/\|\|/g, ' · '))}</title>`);
+        parts.push(`<rect x="${x1.toFixed(1)}" y="${cy - 2.5}" width="${bw.toFixed(1)}" height="5" fill="${utrFill}"/>`);
+        if (hasCds) {
+          const cs = Math.max(es, tx.cdsStart), ce = Math.min(ee, tx.cdsEnd);
+          if (ce >= cs) {
+            const cx1 = mapX(cs), cx2 = mapX(ce), cw = Math.max(teOvl ? 2.6 : 1.8, cx2 - cx1);
+            parts.push(`<rect x="${cx1.toFixed(1)}" y="${cy - 5.5}" width="${cw.toFixed(1)}" height="11" fill="${cdsFill}"/>`);
+          }
+        }
+        parts.push('</g>');
+      }
+      // Subtle separator below canonical reference row
+      if (isRef && rows.length > 1) {
+        parts.push(`<line x1="${L}" y1="${cy + 11}" x2="${R}" y2="${cy + 11}" stroke="#e2e8f0" stroke-width="0.8"/>`);
+      }
+    });
+
+    // Bottom axis
+    const ay = topY + rows.length * rowH + 11;
+    parts.push(`<text x="${L}" y="${ay}" font-size="6.8" font-family="Menlo,Consolas,monospace" fill="#64748b">${esc(feat.chrom)}:${gMin.toLocaleString()} (${rows[0].tx.strand === '-' ? '3\' ← 5\'' : '5\' → 3\''})</text>`);
+    parts.push(`<text x="${R}" y="${ay}" text-anchor="end" font-size="6.8" font-family="Menlo,Consolas,monospace" fill="#64748b">${gMax.toLocaleString()} (${niceBpDist(gMax - gMin + 1)} span${mode === 'compressed' ? ', introns compressed' : ''})</text>`);
+    return `<svg viewBox="0 0 640 ${H}" width="100%" style="display:block;">${parts.join('')}</svg>`;
+  }
+
+  async function hydrateFeatureArchAndExons(opts) {
+    const { tok, feat, hasExon, isHml2, showRmInTop } = opts;
+    const rmHost = document.querySelector(`[data-ex-rm="${tok}"]`);
+    const exHost = document.getElementById('ex-dr-exons');
+    const exDiagHost = document.getElementById('ex-dr-ex-diag');
+    const chrom = feat.chrom;
+    const isPrimary = /^chr(\d{1,2}|X|Y)$/.test(chrom || '');
+
+    if (!isPrimary) return;
+    try {
+      if (hasExon) {
+        if (exHost) exHost.innerHTML = '<span class="note-line">Loading GENCODE v50 transcript &amp; CDS models and RepeatMasker 4.2.4 segments...</span>';
+        const [rmRes, txRes] = await Promise.all([loadRmArchShard(chrom), loadTxModelShard(chrom)]);
+        // Verify drawer is still open on this feature
+        if (!document.querySelector(`[data-ex-rm="${tok}"]`)) return;
+        const entry = rmRes?.data?.[feat.id];
+        if (!entry) {
+          if (exHost) exHost.innerHTML = '<button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button>';
+          const b = document.getElementById('ex-dr-exons-btn');
+          if (b && feat.fId != null) b.onclick = () => populateExonLinksBox('ex-dr-exons', feat.fId);
+          return;
+        }
+        const [archRaw, links] = entry;
+        const rv = rmRes.vocab;
+        const segs = archRaw.map(a => ({
+          s: feat.start + a[0], e: feat.start + a[0] + a[1] - 1, len: a[1],
+          st: a[2] ? '+' : '-', rep: rv.rep[a[3]] || '', fam: rv.fam[a[4]] || '',
+          div: (a[5] || 0) / 10, cs: a[6] || 0, ce: a[7] || 0, clen: a[8] || 0, role: a[9],
+        }));
+        const selfSegs = segs.filter(s => s.role <= 2);
+        const effSelf = selfSegs.length ? selfSegs : [{ s: feat.start, e: feat.end, role: 2, rep: feat.sub || '' }];
+        const selfBlocks = effSelf.map(s => [s.s, s.e]);
+        const intSegs = effSelf.filter(s => s.role === 1);
+        const intMin = intSegs.length ? Math.min(...intSegs.map(s => s.s)) : null;
+        const intMax = intSegs.length ? Math.max(...intSegs.map(s => s.e)) : null;
+
+        // Group links by gene & decode transcripts
+        const btVocab = txRes?.vocab?.biotype || [];
+        const txMap = txRes?.data?.tx || {};
+        const gcMap = txRes?.data?.gc || {};
+        const byGene = new Map();
+        const allTxImpacts = [];
+        const seenTx = new Set();
+        (links || []).forEach(lk => {
+          const [gn, gid, es, ee, crI, erI, orient, frac10, tssB, nTxTot, enstKeys] = lk;
+          if (!byGene.has(gid)) byGene.set(gid, { gn, gid, links: [], impacts: [], nTxTot: 0 });
+          const gObj = byGene.get(gid);
+          gObj.links.push(lk);
+          gObj.nTxTot = Math.max(gObj.nTxTot, nTxTot || 0);
+          (enstKeys || []).forEach(ek => {
+            if (seenTx.has(ek)) return;
+            const rawTx = txMap[ek];
+            if (!rawTx) return;
+            seenTx.add(ek);
+            const tx = decodeTxEntry(ek, rawTx, btVocab);
+            if (!tx) return;
+            const imp = computeTxTeImpact(tx, effSelf, feat.strand, intMin, intMax);
+            if (imp.hits.length) {
+              imp.orient = orient ? 'sense' : 'antisense';
+              gObj.impacts.push(imp);
+              allTxImpacts.push(imp);
+            }
+          });
+        });
+        const impSort = (a, b) => (b.totTeCds - a.totTeCds)
+          || ((b.tx.biotype === 'protein_coding' ? 1 : 0) - (a.tx.biotype === 'protein_coding' ? 1 : 0))
+          || ((b.tx.isMane ? 1 : 0) - (a.tx.isMane ? 1 : 0))
+          || (b.tx.aaLen - a.tx.aaLen)
+          || a.tx.name.localeCompare(b.tx.name);
+        allTxImpacts.sort(impSort);
+        byGene.forEach(g => g.impacts.sort(impSort));
+
+        // Panel 1: Element architecture + aligned exon/CDS overlay
+        if (showRmInTop && rmHost && rmHost.style.display !== 'none') {
+          rmHost.innerHTML = renderRmArchAndExonSvg(feat, segs, allTxImpacts, effSelf, intMin, intMax);
+        } else if (exDiagHost) {
+          exDiagHost.innerHTML = renderRmArchAndExonSvg(feat, segs, allTxImpacts, effSelf, intMin, intMax);
+        }
+
+        // Panel 2: Full host transcript & CDS context per gene + exact per-transcript breakdown table
+        if (exHost) {
+          if (!byGene.size) {
+            exHost.innerHTML = '<span class="note-line">No annotated GENCODE v50 exon overlaps recorded for this feature.</span>';
+            return;
+          }
+          const genesSorted = [...byGene.values()].sort((a, b) => (b.impacts.reduce((s, x) => s + x.totTeCds, 0) - a.impacts.reduce((s, x) => s + x.totTeCds, 0)) || b.impacts.length - a.impacts.length);
+          const blocksHtml = genesSorted.slice(0, 3).map((gObj, gi) => {
+            const gc = gcMap[gObj.gid];
+            const canonTx = gc && txMap[gc[0]] ? decodeTxEntry(gc[0], txMap[gc[0]], btVocab) : null;
+            const intrNote = findCanonIntronNote(canonTx, feat.start, feat.end);
+            const nCdsTx = gObj.impacts.filter(i => i.totTeCds > 0).length;
+            const svgId = `ex-tx-svg-${tok}-${gi}`;
+            const rowsHtml = gObj.impacts.map(imp => {
+              const tx = imp.tx;
+              return imp.hits.map(h => {
+                const pct = ((h.teBp / Math.max(1, h.exBp)) * 100).toFixed(1);
+                const subBits = [];
+                if (h.teUtr5Bp) subBits.push(`5' UTR ${h.teUtr5Bp} bp`);
+                if (h.teCdsBp) subBits.push(`<strong>CDS ${h.teCdsBp} bp</strong>`);
+                if (h.teUtr3Bp) subBits.push(`3' UTR ${h.teUtr3Bp} bp`);
+                if (h.teNonCdsBp) subBits.push(`noncoding ${h.teNonCdsBp} bp`);
+                let impactTxt = '';
+                if (h.teCdsBp > 0) {
+                  impactTxt = `<strong style="color:#991b1b;">aa ${h.aaStart}–${h.aaEnd} of ${tx.aaLen || '?'}</strong>`;
+                  if (h.hasAtgInTe) impactTxt += ' <span class="ex-tag ex-tag-ok">ATG in TE</span>';
+                  if (h.hasStopInTe) impactTxt += ' <span class="ex-tag ex-tag-danger">STOP in TE</span>';
+                  if (tx.cdsStartNf || tx.cdsEndNf) impactTxt += ` <span class="note-line">(${[tx.cdsStartNf ? "5' NF" : '', tx.cdsEndNf ? "3' NF" : ''].filter(Boolean).join(', ')})</span>`;
+                } else if (tx.cdsStart > 0) {
+                  impactTxt = `<span class="note-line">UTR only (no CDS overlap)</span>`;
+                } else {
+                  impactTxt = `<span class="note-line">No CDS in this transcript</span>`;
+                }
+                const btCls = tx.biotype === 'protein_coding' ? 'ex-tag-info' : (tx.biotype === 'nonsense_mediated_decay' ? 'ex-tag-warn' : 'ex-tag-muted');
+                return `<tr>
+                  <td><strong>${esc(tx.name)}</strong>${tx.isMane ? ' <span class="ex-tag ex-tag-ok">MANE</span>' : ''}<span class="sub mono">${esc(tx.id)}</span></td>
+                  <td><span class="ex-tag ${btCls}">${esc(tx.biotype)}</span></td>
+                  <td class="mono">${h.exonNum}/${h.totalExons}${h.isTss ? ' <span class="ex-tag ex-tag-warn">TSS</span>' : ''}<span class="sub">${h.es.toLocaleString()}–${h.ee.toLocaleString()}</span></td>
+                  <td>${h.teBp}/${h.exBp} bp (${pct}%)<span class="sub">${h.parts.length ? esc(h.parts.join(' + ')) + ' · ' : ''}${subBits.join(' + ')}</span></td>
+                  <td>${impactTxt}</td>
+                  <td>${imp.orient === 'sense' ? '<span class="ex-tag ex-tag-ok">sense</span>' : '<span class="ex-tag ex-tag-muted">antisense</span>'}</td>
+                </tr>`;
+              }).join('');
+            }).join('');
+            return `<div style="margin-bottom:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <div style="font-size:12.5px;"><strong>${esc(gObj.gn)}</strong> <span class="note-line mono">${esc(gObj.gid)}</span> · ${gObj.impacts.length} shown isoform${gObj.impacts.length === 1 ? '' : 's'}${nCdsTx ? ` (<strong style="color:#991b1b;">${nCdsTx} CDS-overlapping</strong>)` : ''}${gc ? ` <span class="note-line">of ${gc[1]} total</span>` : ''}</div>
+                <div class="fire-sub-toggles" style="display:flex;gap:4px;">
+                  <button type="button" class="fst-btn is-active" data-txm="${tok}:${gi}:compressed">Exon-focused</button>
+                  <button type="button" class="fst-btn" data-txm="${tok}:${gi}:genomic">Genomic scale</button>
+                </div>
+              </div>
+              ${intrNote ? `<p class="note-line" style="font-size:11.5px;margin:0 0 4px;">${esc(intrNote)}</p>` : ''}
+              <div class="svg-flat" id="${svgId}">${renderHostTranscriptContextSvg(feat, canonTx, gObj.impacts, selfBlocks, 'compressed')}</div>
+              ${rowsHtml ? `<div class="table-surface"><table>
+                <thead><tr><th>Transcript</th><th>Biotype</th><th>Exon</th><th>TE overlap (% of exon)</th><th>Coding impact</th><th>Orient</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table></div>` : ''}
+            </div>`;
+          }).join('');
+          const extraGenes = genesSorted.length > 3 ? `<p class="note-line" style="font-size:11px;">+${genesSorted.length - 3} additional overlapping gene(s) in this locus.</p>` : '';
+          exHost.innerHTML = blocksHtml + extraGenes + `<p class="note-line" style="font-size:11px;margin-top:4px;">Each transcript is evaluated strictly against its own GENCODE v50 CDS coordinates (not a merged gene mask) and the TE's own RepeatMasker 4.2.4 segments (excluding nested insertions). <span style="display:inline-block;width:8px;height:8px;background:#dc2626;vertical-align:-1px;"></span> TE-derived CDS · <span style="display:inline-block;width:8px;height:5px;background:#d97706;vertical-align:0;"></span> TE-derived UTR/noncoding · <span style="display:inline-block;width:8px;height:8px;background:#1e293b;vertical-align:-1px;"></span> host CDS.</p>`;
+          // Bind Exon-focused / Genomic scale toggles
+          exHost.querySelectorAll(`[data-txm^="${tok}:"]`).forEach(btn => {
+            btn.onclick = () => {
+              const [, giStr, mode] = btn.dataset.txm.split(':');
+              const gi = parseInt(giStr, 10);
+              const gObj = genesSorted[gi];
+              if (!gObj) return;
+              const gc = gcMap[gObj.gid];
+              const canonTx = gc && txMap[gc[0]] ? decodeTxEntry(gc[0], txMap[gc[0]], btVocab) : null;
+              const hostSvg = document.getElementById(`ex-tx-svg-${tok}-${gi}`);
+              if (hostSvg) hostSvg.innerHTML = renderHostTranscriptContextSvg(feat, canonTx, gObj.impacts, selfBlocks, mode);
+              exHost.querySelectorAll(`[data-txm^="${tok}:${gi}:"]`).forEach(b => b.classList.toggle('is-active', b === btn));
+            };
+          });
+        }
+        return;
+      }
+
+      // Non-exonized feature: upgrade instant bar if the chromosome's RM 4.2.4 TE shard is already cached
+      if (showRmInTop && rmHost && rmHost.style.display !== 'none' && CACHE.teShards.has(chrom)) {
+        const teRows = CACHE.teShards.get(chrom);
+        const tv = CACHE.teVocab;
+        const pad = 400, w0 = Math.max(1, feat.start - pad), w1 = feat.end + pad;
+        const segs = [];
+        for (let i = 0; i < teRows.length; i++) {
+          const r = teRows[i];
+          if (r[1] < w0 || r[0] > w1) continue;
+          const rep = tv.repeats[r[4]] || '', fam = tv.classes[r[3]] || '', st = r[2] ? '+' : '-';
+          const isSelf = st === feat.strand && r[0] >= feat.start - 5 && r[1] <= feat.end + 5 && fam === feat.fam;
+          const isNested = !isSelf && r[0] >= feat.start && r[1] <= feat.end;
+          const isInt = isSelf && fam.startsWith('LTR') && (/-INT|_INT|_I$|-I$/i.test(rep) || (fam === 'LTR/ERVL-MaLR' && (r[1] - r[0] + 1) >= 850));
+          segs.push({ s: r[0], e: r[1], len: r[1] - r[0] + 1, st, rep, fam, div: (r[5] || 0) / 10, cs: 0, ce: 0, clen: 0, role: isSelf ? (fam.startsWith('LTR') ? (isInt ? 1 : 0) : 2) : (isNested ? 3 : 4) });
+        }
+        if (segs.length) {
+          const selfSegs = segs.filter(s => s.role <= 2);
+          const intSegs = selfSegs.filter(s => s.role === 1);
+          rmHost.innerHTML = renderRmArchAndExonSvg(feat, segs, [], selfSegs, intSegs.length ? Math.min(...intSegs.map(s => s.s)) : null, intSegs.length ? Math.max(...intSegs.map(s => s.e)) : null);
+        }
+      }
+    } catch (err) {
+      if (exHost && hasExon) {
+        exHost.innerHTML = `<span class="note-line" style="color:var(--danger);">Could not load transcript diagram: ${esc(err.message)}</span>`;
+      }
+    }
   }
 
   // --- Feature Drawer (from Expression & Exons tab) ---
@@ -875,11 +1672,11 @@
     const catSchem = renderCatSchematicForExpr(catRec);
     const drawerState = { scale: 'log', sort: 'val', expandAll: true };
     const topG = entry.topTumG >= 0 ? gm.groups[entry.topTumG] : null;
-    const renderBody = () => `<div data-ex-cs="${catTok}">${catSchem}</div><div class="sheet-sec"><h4>Locus summary</h4>
+    const renderBody = () => `<div data-ex-cs="${catTok}">${catSchem}</div><div data-ex-rm="${catTok}" style="${catSchem ? 'display:none;' : ''}">${!catSchem ? renderInstantFeatureBarSvg({ id: loc.id, chrom: loc.chrom, start: loc.start, end: loc.end, strand: loc.strand, bp: loc.bp, cls: 'LTR', fam: 'LTR/ERVK', clade: 'HML-2', sub: loc.sub, struct: loc.struct }) : ''}</div><div class="sheet-sec"><h4>Locus summary</h4>
       <dl class="kv">
         <dt>Locus ID</dt><dd class="mono">${esc(loc.id)}</dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(loc.chrom)}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()} (${esc(loc.strand)}) &middot; ${fmtBp(loc.bp)}</dd>
-        <dt>Subfamily / struct</dt><dd>${esc(loc.sub)} &middot; ${esc(loc.struct)} ${loc.exonic ? '<span class="ex-tag ex-tag-info">GENCODE v50 exon</span>' : ''}</dd>
+        <dt>Subfamily / struct</dt><dd>${esc(loc.sub)} &middot; ${esc(formatStructLabel(loc.struct, 'LTR/ERVK', 'HML-2'))} ${loc.exonic ? '<span class="ex-tag ex-tag-info">GENCODE v50 exon</span>' : ''}</dd>
         <dt>Heuristic tier</dt><dd>${tierTagHtml(entry.tier)}</dd>
         <dt>Top TCGA tumor</dt><dd>${topG ? `<strong>${esc(topG.project)}</strong>: ${fmtTpm(entry.maxTum)} TPM (${Number(entry.topPct1).toFixed(1)}% &gt;1 TPM; excl. LAML)` : '—'}</dd>
         <dt>Max GTEx somatic</dt><dd>${fmtTpm(entry.maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(entry.maxNorm)} TPM</dd>
@@ -894,7 +1691,8 @@
       <div id="ex-dr-prof">${render111ProfileHtml({ gm, medArr: loc.med, pctArr: loc.pct1, p90Arr: loc.p90, ...drawerState, prefix: 'dr' })}</div>
     </div>
     <div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts</h4>
-      <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button></div>
+      <div id="ex-dr-ex-diag"></div>
+      <div id="ex-dr-exons">${loc.exonic ? '<span class="note-line">Loading transcript &amp; CDS diagram...</span>' : '<span class="note-line">No annotated GENCODE v50 exon overlaps recorded for this locus.</span>'}</div>
     </div>
     <details class="sheet-sec" style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">Secondary: 12-sample public kidney dual-EM comparison</summary>
       <div id="ex-dr-kid" style="margin-top:6px;"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Load dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
@@ -917,14 +1715,28 @@
           };
         });
       }
-      const exBtn = document.getElementById('ex-dr-exons-btn');
-      if (exBtn) exBtn.onclick = () => populateExonLinksBox('ex-dr-exons', loc.f_id);
-      if (CACHE.exonLinks) populateExonLinksBox('ex-dr-exons', loc.f_id);
       const kidBtn = document.getElementById('ex-dr-kid-btn');
       if (kidBtn) kidBtn.onclick = () => populateKidneyMatchBox('ex-dr-kid', loc.id, loc.chrom, loc.start, loc.end);
       if (CACHE.kidney) populateKidneyMatchBox('ex-dr-kid', loc.id, loc.chrom, loc.start, loc.end);
     };
     bind();
+    if (loc.exonic) {
+      hydrateFeatureArchAndExons({
+        tok: catTok,
+        feat: { fId: loc.f_id, id: loc.id, chrom: loc.chrom, start: loc.start, end: loc.end, strand: loc.strand, bp: loc.bp, cls: 'LTR', fam: 'LTR/ERVK', clade: 'HML-2', sub: loc.sub, struct: loc.struct },
+        hasExon: true,
+        isHml2: true,
+        showRmInTop: !catSchem,
+      });
+    } else if (!catSchem) {
+      hydrateFeatureArchAndExons({
+        tok: catTok,
+        feat: { fId: loc.f_id, id: loc.id, chrom: loc.chrom, start: loc.start, end: loc.end, strand: loc.strand, bp: loc.bp, cls: 'LTR', fam: 'LTR/ERVK', clade: 'HML-2', sub: loc.sub, struct: loc.struct },
+        hasExon: false,
+        isHml2: true,
+        showRmInTop: true,
+      });
+    }
   }
 
   function openIndexedFeatureDrawer(row, navOpts = null) {
@@ -953,11 +1765,36 @@
     if (flags & 16) flagLabels.push('CS cassette');
 
     const drawerState = { scale: 'log', sort: 'val', expandAll: true };
-    const html = `<div data-ex-cs="${catTok}">${catSchem}</div><div class="sheet-sec"><h4>Feature summary</h4>
+    const featObj = { fId, id, chrom, start, end, strand, bp, cls, fam, clade, sub, struct };
+    const hasExon = cls !== 'GENE' && Boolean(flags & 1);
+    const showRmTop = cls !== 'GENE' && !catSchem;
+    const isMalr = fam === 'LTR/ERVL-MaLR' || clade === 'ERVL-MaLR';
+    const isNonHerv = cls === 'LTR' && isNonHervLtr(fam, clade);
+    const spanBp = Math.max(1, end - start + 1);
+    const gapBp = Math.max(0, spanBp - bp);
+    const rmFallbackHtml = showRmTop ? renderInstantFeatureBarSvg(featObj) : '';
+    const rmLoadBtnHtml = (showRmTop && !hasExon && /^chr(\d{1,2}|X|Y)$/.test(chrom) && !CACHE.teShards.has(chrom))
+      ? `<div style="margin:-4px 0 8px;"><button type="button" class="act-link" id="ex-load-rm-seg" style="font-size:11.5px;">Load exact RepeatMasker 4.2.4 segments &amp; nested TEs (${esc(chrom)} shard)</button></div>`
+      : '';
+    const exonSecHtml = cls !== 'GENE' ? `<div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts &amp; CDS context</h4>
+      <div id="ex-dr-ex-diag"></div>
+      <div id="ex-dr-exons">${hasExon ? '<span class="note-line">Loading GENCODE v50 transcript &amp; CDS diagram...</span>' : '<span class="note-line">No annotated GENCODE v50 exon overlaps recorded for this feature.</span>'}</div>
+    </div>` : '';
+    const profSecHtml = `<div class="sheet-sec"><h4>Per-group GTEx v8 + TCGA profile</h4>
+      <div id="ex-dr-idx-prof">
+        <p class="note-line" style="margin:0 0 8px;">Load per-group binary shards on demand (~1.1 MB each; cached per feature).</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-primary" id="ex-load-33">Load all 33 TCGA tumors (~35 MB)</button>
+          <button type="button" class="btn btn-sm" id="ex-load-111">Load all 111 GTEx + TCGA groups (~118 MB)</button>
+        </div>
+        <div id="ex-load-prog" class="note-line" style="margin-top:6px;"></div>
+      </div>
+    </div>`;
+    const html = `<div data-ex-cs="${catTok}">${catSchem}</div><div data-ex-rm="${catTok}" style="${showRmTop ? '' : 'display:none;'}">${rmFallbackHtml}</div>${rmLoadBtnHtml}<div class="sheet-sec"><h4>Feature summary</h4>
       <dl class="kv">
         <dt>Feature ID</dt><dd class="mono">${esc(id)} <span class="note-line">(f_id ${fId})</span></dd>
-        <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}</dd>
-        <dt>Class / Family</dt><dd>${esc(cls)} &middot; ${esc(fam)}${clade && clade !== 'GENE' ? ` &middot; <strong>${esc(clade)}</strong>` : ''} &middot; ${esc(sub)} &middot; ${esc(struct)}</dd>
+        <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}${gapBp > 20 ? ` <span class="note-line">(${fmtBp(spanBp)} genomic span; ${fmtBp(gapBp)} nested/gap)</span>` : ''}</dd>
+        <dt>Class / Family</dt><dd>${esc(cls)} &middot; ${esc(fam)}${clade && clade !== 'GENE' ? ` &middot; <strong>${esc(clade)}</strong>` : ''}${isMalr ? ' <span class="ex-tag ex-tag-muted" title="Mammalian apparent LTR retrotransposon: non-autonomous LTR element lacking canonical retroviral gag/pol/env ORFs">non-autonomous MaLR</span>' : (isNonHerv ? ' <span class="ex-tag ex-tag-muted">non-HERV LTR</span>' : '')} &middot; ${esc(sub)} &middot; ${esc(formatStructLabel(struct, fam, clade))}</dd>
         <dt>Tier</dt><dd>${tierTagHtml(tier)}${flagLabels.length ? ' ' + flagLabels.map(fl => `<span class="ex-tag ex-tag-info">${esc(fl)}</span>`).join(' ') : ''}</dd>
         <dt>Top TCGA tumor</dt><dd>${topTumG ? `<strong>${esc(topTumG.project)}</strong>: ${fmtTpm(maxTum)} TPM (${topPct1.toFixed(1)}% &gt;1 TPM; excl. LAML)` : '—'}</dd>
         <dt>Max GTEx somatic</dt><dd>${fmtTpm(maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(maxNorm)} TPM</dd>
@@ -968,19 +1805,7 @@
         <a class="act-link" href="${ucscLink(chrom, start, end)}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a>
       </div>
     </div>
-    <div class="sheet-sec"><h4>Per-group GTEx v8 + TCGA profile</h4>
-      <div id="ex-dr-idx-prof">
-        <p class="note-line" style="margin:0 0 8px;">Load per-group binary shards on demand (~1.1 MB each; cached per feature).</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-primary" id="ex-load-33">Load all 33 TCGA tumors (~35 MB)</button>
-          <button type="button" class="btn btn-sm" id="ex-load-111">Load all 111 GTEx + TCGA groups (~118 MB)</button>
-        </div>
-        <div id="ex-load-prog" class="note-line" style="margin-top:6px;"></div>
-      </div>
-    </div>
-    ${cls !== 'GENE' ? `<div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts</h4>
-      <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button></div>
-    </div>` : ''}
+    ${hasExon ? exonSecHtml + profSecHtml : profSecHtml + exonSecHtml}
     ${cls === 'LTR' ? `<details class="sheet-sec" style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">Secondary: 12-sample public kidney dual-EM comparison</summary>
       <div id="ex-dr-kid" style="margin-top:6px;"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Load dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
     </details>` : ''}`;
@@ -1043,9 +1868,24 @@
       if (b33) b33.onclick = () => fetchGids(gm.groups.filter(g => g.source === 'tcga_tumor').map(g => g.id));
       if (b111) b111.onclick = () => fetchGids(gm.groups.map(g => g.id));
     }
-    const exBtn = document.getElementById('ex-dr-exons-btn');
-    if (exBtn) exBtn.onclick = () => populateExonLinksBox('ex-dr-exons', fId);
-    if (cls !== 'GENE' && CACHE.exonLinks) populateExonLinksBox('ex-dr-exons', fId);
+    if (cls !== 'GENE') {
+      hydrateFeatureArchAndExons({ tok: catTok, feat: featObj, hasExon, isHml2: false, showRmInTop: showRmTop });
+    }
+    const rmBtn = document.getElementById('ex-load-rm-seg');
+    if (rmBtn) {
+      rmBtn.onclick = async () => {
+        rmBtn.disabled = true;
+        rmBtn.textContent = `Loading ${chrom} RepeatMasker 4.2.4 shard...`;
+        try {
+          await loadTeShard(chrom);
+          rmBtn.parentElement?.remove();
+          hydrateFeatureArchAndExons({ tok: catTok, feat: featObj, hasExon: false, isHml2: false, showRmInTop: true });
+        } catch (err) {
+          rmBtn.disabled = false;
+          rmBtn.textContent = `Failed (${err.message}); retry`;
+        }
+      };
+    }
     const kidBtn = document.getElementById('ex-dr-kid-btn');
     if (kidBtn) kidBtn.onclick = () => populateKidneyMatchBox('ex-dr-kid', id, chrom, start, end);
     if (cls === 'LTR' && CACHE.kidney) populateKidneyMatchBox('ex-dr-kid', id, chrom, start, end);
@@ -1321,7 +2161,10 @@
     if (sub === 'features') {
       const cls = STATE.feat.cls || 'hml2';
       add('cls', cls);
-      if (cls === 'ltr') add('clade', document.getElementById('ef-clade')?.value);
+      if (cls === 'ltr') {
+        const cv = document.getElementById('ef-clade')?.value;
+        add('clade', cv === '__TRUE_HERV__' ? 'true_herv_only' : (cv === '__MALR__' ? 'ervl_malr_only' : cv));
+      }
       add('tier', document.getElementById('ef-tier')?.value);
       const grpVal = document.getElementById('ef-grp')?.value;
       add('grp', grpVal);
@@ -1339,7 +2182,8 @@
       add('q', (document.getElementById('ef-q')?.value || '').trim());
     } else if (sub === 'exonized') {
       add('q', (document.getElementById('ex-q')?.value || '').trim());
-      add('tecls', document.getElementById('ex-tecls')?.value);
+      const tc = document.getElementById('ex-tecls')?.value;
+      add('tecls', tc === 'LTR_HERV' ? 'true_herv_only' : (tc === 'LTR_MALR' ? 'ervl_malr_only' : tc));
       add('code', document.getElementById('ex-code')?.value);
       add('role', document.getElementById('ex-role')?.value);
       add('orient', document.getElementById('ex-orient')?.value);
@@ -1639,8 +2483,10 @@
     const tumOpts = '<option value="">Any TCGA cancer</option>' +
       gm.groups.filter(g => g.source === 'tcga_tumor').map(g => `<option value="${g.id}">${esc(g.project)}${g.exclude_from_default_cs_tier ? ' (excl. tier)' : ''}</option>`).join('');
 
-    const cladeOpts = '<option value="">All clades</option>' +
-      HERV_CLADES_ORDER.filter(c => vocab.clade.includes(c)).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    const cladeOpts = '<option value="">All LTR / HERV clades</option>' +
+      '<option value="__TRUE_HERV__">True HERVs only (ERV1 / ERVK / ERVL)</option>' +
+      '<option value="__MALR__">ERVL-MaLR only (non-autonomous)</option>' +
+      HERV_CLADES_ORDER.filter(c => vocab.clade.includes(c)).map(c => `<option value="${esc(c)}">${esc(c === 'ERVL-MaLR' ? 'ERVL-MaLR (non-autonomous)' : c)}</option>`).join('');
 
     const tierOpts = '<option value="">All tiers</option>' +
       vocab.tier.map(t => `<option value="${esc(t)}">${esc(t.replace(/_/g, ' '))}</option>`).join('');
@@ -1693,7 +2539,7 @@
               <option value="genes">GENCODE v50 Genes (72,018)</option>
             </select>
           </label>
-          <label id="ef-clade-wrap" style="display:none;">HERV clade <select id="ef-clade">${cladeOpts}</select></label>
+          <label id="ef-clade-wrap" style="display:none;">LTR / HERV clade <select id="ef-clade">${cladeOpts}</select></label>
           <label>Tier <select id="ef-tier">${tierOpts}</select></label>
           <label>Specific group (111) <select id="ef-grp">${grpOpts}</select></label>
           <label>Top TCGA cancer <select id="ef-top">${tumOpts}</select></label>
@@ -1741,7 +2587,9 @@
           <label>TE class
             <select id="ex-tecls">
               <option value="">Any TE</option>
-              <option value="LTR">LTR / HERV</option>
+              <option value="LTR">All LTR / HERV</option>
+              <option value="LTR_HERV">True HERV only (ERV1/ERVK/ERVL)</option>
+              <option value="LTR_MALR">ERVL-MaLR (non-autonomous)</option>
               <option value="LINE">LINE</option>
               <option value="SINE">SINE</option>
               <option value="Retroposon">Retroposon (SVA)</option>
@@ -2140,13 +2988,19 @@
       hits.sort(cmp);
     } else {
       const src = CACHE.featureShards.get(cls) || [];
-      const cladeIdx = cladeF ? v.clade.indexOf(cladeF) : -1;
+      const wantTrueHerv = cladeF === '__TRUE_HERV__';
+      const wantMalr = cladeF === '__MALR__';
+      const exclNonHervIdx = wantTrueHerv ? new Set([...NON_HERV_LTR_CLADES].map(c => v.clade.indexOf(c)).filter(i => i >= 0)) : null;
+      const malrIdx = wantMalr ? v.clade.indexOf('ERVL-MaLR') : -1;
+      const cladeIdx = (cladeF && !wantTrueHerv && !wantMalr) ? v.clade.indexOf(cladeF) : -1;
       const tierIdx = tierF ? v.tier.indexOf(tierF) : -1;
       const chromIdx = coord ? v.chrom.indexOf(coord.chrom) : -1;
       const dv = (gid != null && bin) ? new DataView(bin.buffer, bin.byteOffset, bin.byteLength) : null;
       const reqMask = (fExon ? 1 : 0) | (fCds ? 2 : 0) | (fTss ? 4 : 0) | (fJunc ? 8 : 0) | (fCass ? 16 : 0);
       for (let i = 0; i < src.length; i++) {
         const r = src[i];
+        if (wantTrueHerv && exclNonHervIdx.has(r[10])) continue;
+        if (wantMalr && r[10] !== malrIdx) continue;
         if (cladeIdx >= 0 && r[10] !== cladeIdx) continue;
         if (tierIdx >= 0 && r[16] !== tierIdx) continue;
         if (topGid >= 0 && r[17] !== topGid) continue;
@@ -2237,7 +3091,7 @@
           (fl & 1) ? 'exon' : '', (fl & 4) ? 'TSS' : '', (fl & 2) ? 'CDS' : '', (fl & 8) ? 'SJ' : '', (fl & 16) ? 'cass' : '',
         ].filter(Boolean).map(t => `<span class="ex-tag ex-tag-info">${t}</span>`).join(' ');
         return `<tr class="row-click" tabindex="0" role="button" data-efi="${(page - 1) * EXPR_PAGE_SIZE + i}">
-          <td><strong>${esc(isGene && sub ? sub : r[2])}</strong><span class="sub mono">${esc(isGene ? r[2] : `${clade} · ${sub} · ${v.structure[r[12]]}`)}</span></td>
+          <td><strong>${esc(isGene && sub ? sub : r[2])}</strong><span class="sub mono">${esc(isGene ? r[2] : `${clade} · ${sub} · ${formatStructLabel(v.structure[r[12]], v.family[r[9]], clade)}`)}</span></td>
           <td class="mono">${esc(v.chrom[r[3]])}:${r[4].toLocaleString()}–${r[5].toLocaleString()}<span class="sub">${r[6] ? '+' : '-'} &middot; ${r[7].toLocaleString()} bp</span></td>
           <td>${tierTagHtml(v.tier[r[16]])}${miniFlags ? '<div style="margin-top:2px;">' + miniFlags + '</div>' : ''}</td>
           ${gCell}
@@ -2295,7 +3149,12 @@
     const teMeta = CACHE.exonTeMeta;
     const q = (document.getElementById('ex-q').value || '').trim().toLowerCase();
     const teClsF = document.getElementById('ex-tecls')?.value || '';
-    const teClsIdx = teClsF ? v.top_class.indexOf(teClsF) : -1;
+    const wantExHerv = teClsF === 'LTR_HERV';
+    const wantExMalr = teClsF === 'LTR_MALR';
+    const ltrTopIdx = v.top_class.indexOf('LTR');
+    const exclExNonHerv = wantExHerv ? new Set([...NON_HERV_LTR_CLADES].map(c => v.clade.indexOf(c)).filter(i => i >= 0)) : null;
+    const malrExIdx = wantExMalr ? v.clade.indexOf('ERVL-MaLR') : -1;
+    const teClsIdx = (teClsF && !wantExHerv && !wantExMalr) ? v.top_class.indexOf(teClsF) : -1;
     const codeF = document.getElementById('ex-code').value;
     const roleF = document.getElementById('ex-role').value;
     const orientF = document.getElementById('ex-orient').value;
@@ -2313,6 +3172,8 @@
       if (r[10] < minFrac) continue;
       if (tssOnly && !r[11]) continue;
       const tm = teMeta ? teMeta.get(r[0]) : null;
+      if (wantExHerv && (!tm || tm[2] !== ltrTopIdx || exclExNonHerv.has(tm[3]))) continue;
+      if (wantExMalr && (!tm || tm[2] !== ltrTopIdx || tm[3] !== malrExIdx)) continue;
       if (teClsIdx >= 0 && (!tm || tm[2] !== teClsIdx)) continue;
       if (q) {
         const hitGene = r[2].toLowerCase().includes(q) || r[3].toLowerCase().includes(q) || r[13].toLowerCase().includes(q) || r[12].toLowerCase().includes(q);
@@ -2368,7 +3229,7 @@
           <td><strong>${esc(r[2])}</strong><span class="sub mono">${esc(r[3])} &middot; ${esc(gt)}</span></td>
           <td class="mono">${exonCoordStr}</td>
           <td class="mono num">${(r[10] / 10).toFixed(1)}%</td>
-          <td>${esc(v.exon_role[r[7]] || '')}<span class="sub">${esc(v.coding_role[r[8]] || '')}</span></td>
+          <td>${esc(v.exon_role[r[7]] || '')}<span class="sub">${esc(formatCodingRole(v.coding_role[r[8]]))}</span></td>
           <td>${r[9] ? '<span class="ex-tag ex-tag-ok">sense</span>' : '<span class="ex-tag ex-tag-muted">antisense</span>'}${tssBadge}</td>
           <td class="mono" style="font-size:11px;max-width:300px;word-break:break-word;" title="${esc(r[12])}">${esc(trimText(r[13], 95))}</td>
           <td>${fidCell}</td>

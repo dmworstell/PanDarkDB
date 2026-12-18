@@ -289,7 +289,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-b53fca06';
+const PAN_RELEASE_ID = '2026-12-18-21ae029e';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -2542,7 +2542,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=b53fca06', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=21ae029e', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -2557,13 +2557,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=b53fca06'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=b53fca06'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=b53fca06'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=b53fca06').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=b53fca06').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=b53fca06').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=b53fca06').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=21ae029e'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=21ae029e'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=21ae029e'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=21ae029e').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=21ae029e').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=21ae029e').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=21ae029e').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -2623,22 +2623,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=b53fca06', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=b53fca06', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=b53fca06', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=21ae029e', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=21ae029e', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=21ae029e', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -2789,7 +2789,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=b53fca06', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=21ae029e', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
