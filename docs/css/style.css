@@ -690,7 +690,27 @@ table.hide-col-reg th.col-reg, table.hide-col-reg td.col-reg { display: none; }
   display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
 }
 .sheet-head > * { min-width: 0; }
+.sheet-head-left { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sheet-back-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 0; margin: 0 0 6px; border: 0; background: transparent;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent, #0b57a4);
+  cursor: pointer; line-height: 1.2; max-width: 100%;
+}
+.sheet-back-btn:hover { text-decoration: underline; }
+.sheet-back-btn:focus-visible { outline: 2px solid var(--accent, #0b57a4); outline-offset: 2px; border-radius: 2px; }
+.sheet-back-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); word-break: break-word; }
+.tx-fusion-box {
+  background: #f8fafc; border: 1px solid var(--line); border-left: 3px solid var(--accent, #0b57a4);
+  padding: 9px 11px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.5; color: var(--ink);
+}
+.tandem-ver-badge {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
+  padding: 2px 7px; border-radius: 2px; margin-bottom: 8px;
+}
+.tandem-ver-badge.is-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.tandem-ver-badge.is-pending { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
 .sheet-head h3:focus { outline: none; }
 .sheet-jump {
   padding: 7px 22px; border-bottom: 1px solid var(--line-soft); background: #ffffff;

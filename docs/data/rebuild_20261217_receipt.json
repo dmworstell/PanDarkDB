@@ -31,13 +31,13 @@
   "after_counts": {
     "hml2_records": 315,
     "te_loci": 9358,
-    "te_orfs": 14778,
+    "te_orfs": 13904,
     "te_orfs_hml2": 0,
     "te_orfs_withheld_denom": 0,
     "te_orfs_by_tier": {
-      "DOMAIN_FRAGMENT": 8183,
-      "PARTIAL_ORF": 3022,
-      "INTACT_FULL": 3573
+      "DOMAIN_FRAGMENT": 7510,
+      "INTACT_FULL": 3516,
+      "PARTIAL_ORF": 2878
     },
     "rm424_all_hml2_primary": 1259,
     "nonref_herv_clusters": 473,
@@ -140,9 +140,17 @@
       "burn2022_median_tissue_spearman": 0.756
     },
     "public_kidney_medulla_dual": {
-      "job_ids": ["8420776", "8420973", "8425487", "8426432"],
+      "job_ids": [
+        "8420776",
+        "8420973",
+        "8425487",
+        "8426432"
+      ],
       "metric": "STAR_2.7.11b_plus_telescope_fast_dual_EM_TPM_eff",
-      "cohorts": ["PRJNA638927 (3 medulla + 3 cortex)", "PRJNA878298 (3 medulla + 3 cortex)"],
+      "cohorts": [
+        "PRJNA638927 (3 medulla + 3 cortex)",
+        "PRJNA878298 (3 medulla + 3 cortex)"
+      ],
       "n_samples": 12,
       "inferred_strand_all": "None",
       "n_nonzero_herv_and_nonref": 221240,
@@ -166,7 +174,13 @@
       }
     },
     "tandem_herv_arrays_754hap": {
-      "job_ids": ["8412864", "8414179", "8425455", "8425456", "8427340"],
+      "job_ids": [
+        "8412864",
+        "8414179",
+        "8425455",
+        "8425456",
+        "8427340"
+      ],
       "n_loci": 228,
       "n_haplotypes_scanned": 756,
       "n_ok_calls": 155062,
@@ -187,6 +201,30 @@
     },
     "spotcheck_total_passed": 300,
     "spotcheck_total_checked": 300,
-    "spotcheck_seeds": [20261217, 202612172]
+    "spotcheck_seeds": [
+      20261217,
+      202612172
+    ],
+    "te_loci_and_orf_cleanup": {
+      "disp_added_geve_discov": 4223,
+      "rm424_matched_herv_loci": 1158,
+      "rs_provirus_reclassified": {
+        "internal_fragment": 49,
+        "ltr_fragment": 2,
+        "solo_ltr": 7
+      },
+      "rm424_nested_opp_flagged": 26,
+      "te_orfs_before_cleanup": 14778,
+      "te_orfs_after_cleanup": 13904,
+      "te_orfs_archived_flank_bleed": 874,
+      "ref_aa_restored_from_pad": 1513,
+      "n_res_cleared_pad_present": 216,
+      "n_res_cleared_discov_unscanned": 12,
+      "brk_oob_removed": 64,
+      "archive_file": "data_sources/rebuild_20261217/archived_flank_bleed_te_orfs.tsv.gz"
+    },
+    "tx_fusion_annotated": [
+      "GEVE_HML-2_chr1_155627590 <-> ENSG00000246203 (RP11-29H23.5 / GON4L pseudogene -> HML-2 1q22; ENSG00000287839.3; Murimi-Worstell et al. 2025)"
+    ]
   }
 }

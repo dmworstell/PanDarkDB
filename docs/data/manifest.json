@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-17",
-  "release_id": "2026-12-17-497dee9b",
-  "release_short_id": "497dee9b",
+  "release_id": "2026-12-17-bf3a5b7a",
+  "release_short_id": "bf3a5b7a",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -76,15 +76,15 @@
     "te_loci": 9358,
     "te_loci_overlapping_hml2_deduped": 185,
     "te_loci_unique_in_browser": 9173,
-    "pfam_te_orfs_optional": 14778,
+    "pfam_te_orfs_optional": 13904,
     "pfam_te_orfs_withheld_denom": 0,
     "pfam_te_orfs_denom_sources": {
-      "singleframe_754_sexgated": 14778
+      "singleframe_754_sexgated": 13904
     },
     "te_orfs_by_tier": {
-      "DOMAIN_FRAGMENT": 8183,
-      "INTACT_FULL": 3573,
-      "PARTIAL_ORF": 3022
+      "DOMAIN_FRAGMENT": 7510,
+      "INTACT_FULL": 3516,
+      "PARTIAL_ORF": 2878
     },
     "rm424_all_hml2_primary": 1259,
     "nonref_herv_clusters": 473,
@@ -130,7 +130,7 @@
     "tandem_herv_754hap_loci": 228,
     "public_kidney_herv_rows": 35789
   },
-  "deduplication_note": "Default browser catalog displays 65,668 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 315 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,358 total minus 185 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 17,277 lncRNAs + 14,699 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 29 other ncRNAs (1,992 total minus 1,963 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 14,778 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
+  "deduplication_note": "Default browser catalog displays 65,668 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 315 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,358 total minus 185 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 17,277 lncRNAs + 14,699 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 29 other ncRNAs (1,992 total minus 1,963 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 13,904 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
   "orf_calling_rules": {
     "hml2_rebuild_754": "Sole authoritative HML-2 coding/structure caller across all 754 HPRC Release 2-3 haplotypes (377 donors; A=754, X=561, Y=190): orf_analysis_rec8467.py (corrected Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *; Type 1 pol 874 aa / env 581 aa; Intact and Intact_FS_End counted intact matching v3r1) paired with DNA-verified structure classification against type2_KCON.fa (full-length prv >= 6,000 bp internal; delp 2,000..5,999 bp with >= 2 LTR blocks; rem 2,000..5,999 bp with <= 1 LTR block; frag 250..1,999 bp; sltr >= 400 bp LTR; mc >= 2 copies). Separate routes_sc (single-copy full-length provirus), routes_mc, routes_delp_rem, and routes_copy counts are retained.",
     "domain_survey_377": "Non-HML-2 strict-ATG (met_to_stop) ORFs >= 100 aa matching a Pfam-A domain (HMMER) in each phased haplotype, re-aggregated in one strictly sex-gated 754-haplotype frame (singleframe_754_sexgated; A=754, X=561, Y=190; split hg002v1#mat and hg002v1#pat normalized to HG002). All 261 legacy automated HML-2 Pfam rows and 13 pure cross-sex artifact rows were removed (archived in rebuild_20261217_audit_removed_orfs.json.gz; 0 withheld denom_mismatch_hg002_split; n_int <= nh guaranteed). Each row carries canonical-length/domain tiers (INTACT_FULL, PARTIAL_ORF, DOMAIN_FRAGMENT) in addition to n_int and n_res (eff_ref == 0 or >= 1.15x eff_ref and +30 aa).",
@@ -1043,12 +1043,12 @@
   },
   "sqlite": {
     "path": "api/pandarkdb.sqlite",
-    "bytes": 12865536,
-    "sha256": "e65fd7b0644a71ee6f483e0bc24fd46ed39c5132ee53619124ef49bd74d20177",
+    "bytes": 12525568,
+    "sha256": "ef06172bbce823354e0a40ef1933178da5e6c45f4abafcb3af9be0c0c8438ea2",
     "table_counts": {
       "ncorfs": 7391,
       "te_loci": 9358,
-      "te_orfs": 14778,
+      "te_orfs": 13904,
       "poly_traits": 2432,
       "noncoding_genes": 1992,
       "epigenome": 76,
@@ -1073,16 +1073,16 @@
   },
   "assets": {
     "index.html": {
-      "bytes": 68723,
-      "sha256": "f2702884c526db7cc28ef1684bcd5366a57ad847631abaa1da2715f08bc15546"
+      "bytes": 71299,
+      "sha256": "dbab5ad7242d9213b7d9d80627b15c5824131633442227214bda44da3d788324"
     },
     "css/style.css": {
-      "bytes": 42880,
-      "sha256": "5e182b18b6cfd4bcdb75f0ed82d4d8490f796300a5d979b946617febef00e87e"
+      "bytes": 44106,
+      "sha256": "280f110697e0234202a60d65b2a587c40d670a9d1e56d2c1de1a26b78416b4e0"
     },
     "js/app.js": {
-      "bytes": 526748,
-      "sha256": "4f00e4497947a4da13efff015c2e9470f782dde085fc233b93cd092a731543fb"
+      "bytes": 547831,
+      "sha256": "f4cd0aaafb35a912a00f40d01eb35a14e8dcdd62c73bc652f86cc39f130d85d0"
     }
   },
   "files": {
@@ -1139,8 +1139,8 @@
       "record_unit": "HML-2 catalog record",
       "count": 315,
       "source_and_release": "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)",
-      "bytes": 281352,
-      "sha256": "f7920e3491406b14013631c40b0620b32a39b90833825ec76f9b01b13dc167a0"
+      "bytes": 282840,
+      "sha256": "bdb34ef99845c9ff73a0bec74c66180ccc5f2b149cf1fb64af088ea8822a8a32"
     },
     "hml2_depth_cnv.json": {
       "record_unit": "HML-2 depth-CNV locus",
@@ -1230,8 +1230,8 @@
       "record_unit": "pseudogene",
       "count": 14699,
       "source_and_release": "GENCODE v46 + v26 GRCh38 with TE-exon overlap & ENCODE v3",
-      "bytes": 680518,
-      "sha256": "20dff276f07f464983ae4837233002ed13659d0cc8e905e49870e26d168941f0"
+      "bytes": 681468,
+      "sha256": "9d7df4756ebd6b227c0fa8bcfa0121943712c2873b78d77ea5bd1d1d2ecddf58"
     },
     "public_kidney_medulla_herv_tpm.json.gz": {
       "record_unit": "public kidney medulla vs cortex HERV TPM profile",
@@ -1251,8 +1251,8 @@
       "record_unit": "HPC rebuild verification receipt",
       "count": 1,
       "source_and_release": "Tufts Pax 2026-12-17 rebuild before/after counts, upstream versions, and applied fixes",
-      "bytes": 6334,
-      "sha256": "6d821cc6813c7a78c8bf36dbf808b0d44319a8f12a8bec2d16de16d87375bb60"
+      "bytes": 7295,
+      "sha256": "81e50c24c3d13bf0770b513a63c3fb8691987bb47e25d29c061d3dbd643afed5"
     },
     "rescued_orfs.json.gz": {
       "record_unit": "GRCh38-disrupted rescued TE ORF",
@@ -1287,7 +1287,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-17 (generated from live docs/data/)",
       "bytes": 11692,
-      "sha256": "f91e0cc2f715a75da30c17dc9dc992ef5b4f44bb899a33778cda1927f57e421e"
+      "sha256": "bf99e2b3a901657bf1962bfd51a019c756f5cb904c32ec0e80b7d0b6cbd157f2"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
@@ -1300,22 +1300,22 @@
       "record_unit": "754-haplotype tandem/expansion HERV locus summary",
       "count": 228,
       "source_and_release": "HPRC Release 2-3 (754 phased haplotypes + GRCh38 + T2T-CHM13v2.0) structural resolution via minimap2 + RepeatMasker 4.2.4 -s + recount3 TPM cross-link",
-      "bytes": 33938,
-      "sha256": "d4be14fab45aa7f4664d0eada6911fdee7ceaa93bf521773376c9c3247dd1ca7"
+      "bytes": 34903,
+      "sha256": "ec0cd9c66b080b3d8e92f69d617e85f287d3830cebb73c2b4eeb5afee0b166c2"
     },
     "te_loci.json.gz": {
       "record_unit": "TE structural locus (pre-dedup)",
       "count": 9358,
       "source_and_release": "RepeatMasker + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; 185 IDs overlap hml2_322.json; ghost CHM13-coord 8q24.3c removed)",
-      "bytes": 501154,
-      "sha256": "27db5514a0d29e8c69908d0c87488bbf765ffb805658604b1da59d466bd2b903"
+      "bytes": 569531,
+      "sha256": "189887a04b8eeb158900b075b298add1f594b30d9eaa3ffc43ab22895358c818"
     },
     "te_orfs_16013.json.gz": {
       "record_unit": "Pfam-verified non-HML-2 TE ATG-ORF (optional layer)",
-      "count": 14778,
+      "count": 13904,
       "source_and_release": "Pan-HERV HPRC Rel. 2-3 (377 donors / sex-gated 754 haps: A=754, X=561, Y=190; min 100 aa strict-ATG + Pfam with canonical-length tiers; HML-2 & cross-sex artifacts removed; filename retains legacy 16013)",
-      "bytes": 895708,
-      "sha256": "342945f93ce3150f5156365a3ca2afedf1eeb7fba9c83f6b4107629b30271d7e"
+      "bytes": 852457,
+      "sha256": "09349b441b20f1c182e3ef76f5ed08b4ef0b16515fa215f8f5ca1dcb5f67aab4"
     }
   }
 }

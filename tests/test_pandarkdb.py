@@ -57,7 +57,7 @@ class TestPanDarkDB(unittest.TestCase):
         self.assertNotIn("version", self.summary)
         self.assertEqual(self.manifest["counts"]["browser_catalog_records"], 65668)
         self.assertEqual(self.manifest["counts"]["te_loci_overlapping_hml2_deduped"], 185)
-        self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 14778)
+        self.assertEqual(self.manifest["counts"]["pfam_te_orfs_optional"], 13904)
         for fname, info in self.manifest["files"].items():
             fp = os.path.join(DATA, fname)
             self.assertTrue(os.path.isfile(fp), fname)
@@ -77,7 +77,7 @@ class TestPanDarkDB(unittest.TestCase):
             {
                 "ncorfs": 7391,
                 "te_loci": 9358,
-                "te_orfs": 14778,
+                "te_orfs": 13904,
                 "poly_traits": 2432,
                 "noncoding_genes": 1992,
                 "epigenome": 76,
@@ -318,6 +318,9 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
         self.assertIn("(~4bp)", svgs["k3q"])
         self.assertNotIn("((~4bp))", svgs["k3q"])
         self.assertIn("Start lost (96%)", svgs["k1p"])
+        # Zero artificial whitespace gap at -1 frameshifts (staggered overlapping reading frames)
+        self.assertIn("overlapping reading frames (no physical DNA/RNA gap)", svgs["k102"])
+        self.assertIn("−1 nt ribosomal frameshift (no DNA/RNA gap)", svgs["k102"])
 
     def test_audit2_interactive_table_s5_and_routes_parity(self):
         hd = load_json("hap_diversity.json.gz")["hml2"]
@@ -369,11 +372,11 @@ console.log(JSON.stringify({ k102: run(p.k102), k107: run(p.k107), k3q: run(p.k3
             self.assertGreater(x["np"], 0, x["id"])
 
     def test_audit2_te_orfs_uids_denominators_and_exports(self):
-        self.assertEqual(len(self.te_orfs), 14778)
+        self.assertEqual(len(self.te_orfs), 13904)
         uids = [o["uid"] for o in self.te_orfs]
         self.assertEqual(len(uids), len(set(uids)))
         leg = Counter(f"teorf:{o['lid']}:{o['ft']}" for o in self.te_orfs)
-        self.assertEqual(sum(1 for c in leg.values() if c > 1), 13)
+        self.assertEqual(sum(1 for c in leg.values() if c > 1), 8)
         fh = [o for o in self.te_orfs if o["lid"] == "HERVFH21_1p36.31" and o["ft"] == "gag"]
         self.assertEqual(len(fh), 2)
         self.assertNotEqual(fh[0]["uid"], fh[1]["uid"])

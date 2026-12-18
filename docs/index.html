@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?r=497dee9b" />
+  <link rel="stylesheet" href="css/style.css?r=bf3a5b7a" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="bi-arrow-left" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8"/></symbol>
   <symbol id="bi-arrow-counterclockwise" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2z"/>
   <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466"/></symbol>
   <symbol id="bi-box-arrow-up-right" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5"/>
@@ -147,7 +148,7 @@
             </summary>
             <label class="facet-row" data-tip="Fully intact viral / TE locus||All canonical full-length reading frames (including Rec / Np9 on HML-2) are intact in ≥95% of callable haplotypes."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="full" checked onchange="onFacetChange()" /> Fully intact (&ge;95%)</span><span class="facet-cnt" id="cnt-code-full"></span></label>
             <label class="facet-row" data-tip="Partially intact viral / TE locus||Carries ≥1 canonical full-length intact reading frame (Gag ≥350 aa, Pro ≥110 aa, Pol ≥500 aa, Env ≥380 aa, Rec ≥80 aa, Np9 ≥60 aa, or L1 ORF1p/ORF2p)."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="partial" checked onchange="onFacetChange()" /> Partially intact (full-length)</span><span class="facet-cnt" id="cnt-code-partial"></span></label>
-            <label class="facet-row" data-tip="Domain fragment only (<full-length canonical ORF)||Short gEVE Pfam domain slices (e.g. 110 aa Gag_p30 stub inside a disrupted provirus). Uncheck to exclude partial stubs and keep only full-length viral ORFs."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="fragment" checked onchange="onFacetChange()" /> Domain fragment only</span><span class="facet-cnt" id="cnt-code-fragment"></span></label>
+            <label class="facet-row" data-tip="Domain fragment only (<full-length canonical ORF)||Short Pfam domain slices (e.g. 110–172 aa Gag_p30 stub inside a disrupted provirus, genotyped across 754 HPRC haplotypes). Uncheck to exclude partial stubs and keep only full-length viral ORFs."><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="fragment" checked onchange="onFacetChange()" /> Domain fragment only</span><span class="facet-cnt" id="cnt-code-fragment"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="disrupted" checked onchange="onFacetChange()" /> Disrupted (0% ORF)</span><span class="facet-cnt" id="cnt-code-disrupted"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-code-box" value="noncoding" checked onchange="onFacetChange()" /> Non-coding / RNA</span><span class="facet-cnt" id="cnt-code-noncoding"></span></label>
           </details>
@@ -180,7 +181,9 @@
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tfbs" onchange="onFacetChange()" /> TF binding site</span><span class="facet-cnt" id="cnt-feat-tfbs"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="te_exon" onchange="onFacetChange()" /> Overlaps TE exon</span><span class="facet-cnt" id="cnt-feat-te_exon"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="poly_te" onchange="onFacetChange()" /> Polymorphic TE overlap</span><span class="facet-cnt" id="cnt-feat-poly_te"></span></label>
-            <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="cnv" onchange="onFacetChange()" /> Tandem array / CNV</span><span class="facet-cnt" id="cnt-feat-cnv"></span></label>
+            <label class="facet-row" data-tip="Polymorphic tandem HERV arrays (754 HPRC haps)||All-clade HERV loci resolved as copy-number polymorphic direct tandem or segdup arrays across 754 HPRC Rel. 2–3 haplotypes (incl. 47 single-to-tandem, 13 true direct tandem, and 45 segdup arrays; e.g. TH_097 n=1..12, TH_046 n=2..8, 7p22.1 n=0..6)."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tandem_poly" onchange="onFacetChange()" /> Polymorphic tandem HERVs</span><span class="facet-cnt" id="cnt-feat-tandem_poly"></span></label>
+            <label class="facet-row" data-tip="All tandem & segdup HERV arrays (754 HPRC haps)||Includes both polymorphic (105) and fixed (63) direct tandem and segdup HERV arrays resolved across 754 HPRC Rel. 2–3 haplotypes."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="tandem_all" onchange="onFacetChange()" /> All tandem HERV arrays</span><span class="facet-cnt" id="cnt-feat-tandem_all"></span></label>
+            <label class="facet-row" data-tip="Tandem array / CNV||Includes HML-2 multi-copy loci and all 754-haplotype resolved pan-HERV tandem/segdup arrays."><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="cnv" onchange="onFacetChange()" /> Tandem array / CNV</span><span class="facet-cnt" id="cnt-feat-cnv"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hml2_t1" onchange="onFacetChange()" /> HML-2 Type 1</span><span class="facet-cnt" id="cnt-feat-hml2_t1"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="hml2_t2" onchange="onFacetChange()" /> HML-2 Type 2</span><span class="facet-cnt" id="cnt-feat-hml2_t2"></span></label>
             <label class="facet-row"><span class="facet-row-left"><input type="checkbox" class="b-feat-box" value="l1_active" onchange="onFacetChange()" /> Active LINE-1</span><span class="facet-cnt" id="cnt-feat-l1_active"></span></label>
@@ -209,12 +212,13 @@
                 <div class="ctx-meta">
                   <span id="load-note">Pre-alpha research build (2026-12-17) &middot; <a href="data/manifest.json" target="_blank" rel="noopener">manifest.json</a> &middot; 65,668 catalog records &middot; GRCh38 / T2T-CHM13 &middot; HPRC Rel. 2&ndash;3 (377 / 292 / 231 donors) &middot; Fiber-seq FIRE &middot; HGSVC3</span>
                   <span class="sep-dot">&middot;</span>
-                  <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button></span>
+                  <span>Try: <button type="button" class="act-link" onclick="loadExampleSet('hml2_1q22')">HML-2 1q22</button><span class="sep-dot">&middot;</span><button type="button" class="act-link" onclick="loadExampleSet('tandem_herv')">Tandem HERVs</button></span>
                   <details class="inline-menu" id="examples-menu">
                     <summary>More examples &#9662;</summary>
                     <div class="inline-menu-pop">
                       <button type="button" onclick="loadExampleSet('hml2_1q22');closeInlineMenus()">HML-2 1q22 (single locus)</button>
                       <button type="button" onclick="loadExampleSet('fiberseq_open');closeInlineMenus()">HPRC Fiber-seq FIRE open HERVs</button>
+                      <button type="button" onclick="loadExampleSet('tandem_herv');closeInlineMenus()">Polymorphic tandem HERVs (all clades, 754 haps)</button>
                       <button type="button" onclick="loadExampleSet('arrays');closeInlineMenus()">HML-2 tandem arrays (CNV)</button>
                       <button type="button" onclick="loadExampleSet('alu_sva_reg');closeInlineMenus()">Alu / SVA enhancers</button>
                       <button type="button" onclick="loadExampleSet('rna_te');closeInlineMenus()">TE-exon lncRNAs &amp; miRNAs</button>
@@ -240,6 +244,8 @@
                   <span>Sort:</span>
                   <select id="browse-sort-preset" onchange="applySortPreset(this.value)">
                     <option value="var:1">Default / variability</option>
+                    <option value="tandem_max:-1">Largest tandem array (max copies)</option>
+                    <option value="tandem_af:-1">Most polymorphic tandem array</option>
                     <option value="partial:-1">Partially intact proviruses first</option>
                     <option value="intact:-1">Most intact ORFs first</option>
                     <option value="fire:-1">Highest Fiber-seq FIRE chromatin</option>
@@ -611,7 +617,8 @@
                   <tr><td>All GRCh38 primary HML-2 (1,259, RM 4.2.4/Dfam 4.0) &amp; non-ref clusters (473)</td><td><a href="data/rm424_all_hml2_1259.json.gz" download>rm424_all_hml2_1259.json.gz</a> &middot; <a href="data/nonref_herv_473.json.gz" download>nonref_herv_473.json.gz</a></td></tr>
                   <tr><td>Sequencing-depth CNV (40 HML-2 &amp; 874 segdup loci)</td><td><a href="data/hml2_depth_cnv.json" download>hml2_depth_cnv.json</a> &middot; <a href="data/segdup_depth_cnv.json.gz" download>segdup_depth_cnv.json.gz</a></td></tr>
                   <tr><td>Non-canonical &amp; Ribo-seq ORFs (7,391 rows; 7,380 distinct IDs across tracks)</td><td><a href="data/ncorfs.json.gz" download>ncorfs.json.gz</a></td></tr>
-                  <tr><td>Optional non-HML-2 Pfam-verified TE ORFs (14,778; sex-gated, tiered; legacy filename)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
+                  <tr><td>Optional non-HML-2 Pfam-verified TE ORFs (13,904; sex-gated, tiered, flank-bleed filtered; legacy filename)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
+                  <tr><td>754-hap tandem HERV arrays (228 loci; 850 structural alleles) &amp; dual-mode kidney TPM</td><td><a href="data/tandem_754hap_locus_summary.json.gz" download>tandem_754hap_locus_summary.json.gz</a> &middot; <a href="data/public_kidney_medulla_herv_tpm.json.gz" download>public_kidney_medulla_herv_tpm.json.gz</a></td></tr>
                   <tr><td>TE structural loci (9,358 pre-dedup; 185 overlap HML-2; 185 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
                   <tr><td>LINE-1 catalog (4,913; 1,341 dual-intact RC)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
                   <tr><td>Other ncRNAs (1,992; 1,963 deduped vs lncRNA/pseudogene) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
@@ -633,7 +640,7 @@
               </table>
             </div>
             <p class="note-line" style="margin:0 0 10px;line-height:1.5;">
-              <strong>Distinct measures:</strong> Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures and are kept in separate export columns. Default browser total is <strong>65,668 catalog records</strong> (identifier-deduplicated across files: <code>185</code> HML-2 IDs also in <code>te_loci.json.gz</code> are counted once; a transcript, overlapping TE, ORF, and regulatory annotation can share a physical interval, so this is not a count of distinct genomic loci or rows in a single SQLite table; <code>14,778</code> optional non-HML-2 ORF rows are separate). Full RM 4.2.4 / patched CONS-Dfam_4.0 genome-wide shards (<code>523,082</code> primary stitched HERV/LTRs; <code>5,777,551</code> TE rows) live under <code>data/shards/</code> (every file &lt; 7 MB; indexed in <code>manifest.json</code>).
+              <strong>Distinct measures:</strong> Reference annotation, insertion presence, proviral structure, and intact coding sequence are distinct measures and are kept in separate export columns. Default browser total is <strong>65,668 catalog records</strong> (identifier-deduplicated across files: <code>185</code> HML-2 IDs also in <code>te_loci.json.gz</code> are counted once; a transcript, overlapping TE, ORF, and regulatory annotation can share a physical interval, so this is not a count of distinct genomic loci or rows in a single SQLite table; <code>13,904</code> optional non-HML-2 ORF rows are separate). Full RM 4.2.4 / patched CONS-Dfam_4.0 genome-wide shards (<code>523,082</code> primary stitched HERV/LTRs; <code>5,777,551</code> TE rows) live under <code>data/shards/</code> (every file &lt; 7 MB; indexed in <code>manifest.json</code>).
             </p>
             <div class="code-block" style="margin-bottom:14px;">python3 api/server.py --port 8010
 curl "http://127.0.0.1:8010/api/health"   # live SQLite COUNT(*) vs manifest.json
@@ -654,7 +661,8 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   <div id="backdrop" class="backdrop" onclick="closeSheet()"></div>
   <aside id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true" inert>
     <div class="sheet-head">
-      <div>
+      <div class="sheet-head-left">
+        <button type="button" class="sheet-back-btn" id="sheet-back-btn" onclick="goSheetBack()" aria-label="Back to catalog"><svg class="bi" width="13" height="13" aria-hidden="true"><use href="#bi-arrow-left"></use></svg><span id="sheet-back-label">Back to catalog</span></button>
         <h3 id="sheet-title" tabindex="-1">Element</h3>
         <div id="sheet-sub" class="note-line" style="margin-top:3px;"></div>
       </div>
@@ -676,6 +684,6 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?r=497dee9b"></script>
+  <script src="js/app.js?r=bf3a5b7a"></script>
 </body>
 </html>

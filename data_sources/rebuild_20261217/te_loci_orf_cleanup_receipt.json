@@ -1,0 +1,29 @@
+{
+  "loci_total": 9358,
+  "loci_stats": {
+    "disp_added": 4223,
+    "rm424_matched": 1158,
+    "rs_prov_confirmed_rm424": 113,
+    "rm424_nested_opp_flagged": 26,
+    "rs_prov_to_sololtr": 7,
+    "rs_prov_to_internal_frag": 49,
+    "rs_prov_to_ltr_frag": 2,
+    "loci_nf_reset_to_0": 265
+  },
+  "orfs_before": 14778,
+  "orfs_after": 13904,
+  "orfs_dropped": 874,
+  "orf_stats": {
+    "ref_aa_restored_from_pad": 1513,
+    "dropped_total": 874,
+    "drop_ref0_flank_bloat": 681,
+    "drop_ref_pad_flank_bloat": 142,
+    "brk_oob_removed": 64,
+    "n_res_cleared_pad_present": 216,
+    "drop_sololtr_flank_bloat": 36,
+    "n_res_cleared_discov_unscanned": 12,
+    "drop_cross_clade_class1_dutpase": 6,
+    "drop_cross_clade_hervk_domain": 9
+  },
+  "archive_file": "data_sources/rebuild_20261217/archived_flank_bleed_te_orfs.tsv.gz"
+}
