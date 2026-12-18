@@ -288,7 +288,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-17';
-const PAN_RELEASE_ID = '2026-12-18-458769b5';
+const PAN_RELEASE_ID = '2026-12-18-91f097b2';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 let activeLookupMode = false;
 let lastFocusedEl = null;
@@ -647,7 +647,11 @@ function applyUrlState() {
       if (['elements', 'subfam', 'tf', 'shards'].includes(vParam)) setBrowseView(vParam, true, false);
     }
     if (uidParam) {
-      const direct = DB.byUid[uidParam];
+      const direct = DB.byUid[uidParam] || (
+        /^(lnc|pg|ncg):ENSG\d+/.test(uidParam)
+          ? (['lnc', 'pg', 'ncg'].map(p => DB.byUid[`${p}:${uidParam.slice(uidParam.indexOf(':') + 1)}`]).find(Boolean) || null)
+          : null
+      );
       const legacyHits = direct ? null : (DB.legacyTeorfByUid[uidParam] || null);
       if (direct) openRecordSheet(direct, false, { fromBack: true });
       else if (legacyHits && legacyHits.length === 1) openRecordSheet(legacyHits[0], false, { fromBack: true });
@@ -2188,29 +2192,29 @@ async function init() {
 
   try {
     const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv, tandemDoc, consProfiles] = await Promise.all([
-      fetchJsonMaybeGz('data/cytobands_hg38.json?r=458769b5'),
-      fetchJsonMaybeGz('data/ncorfs.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/epigenome_76.json?r=458769b5'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=458769b5'),
-      fetchJsonMaybeGz('data/hml2_322.json?r=458769b5'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/donors_377.json?r=458769b5'),
-      fetchJsonMaybeGz('data/fasta_catalog.json?r=458769b5'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=458769b5'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=458769b5').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=458769b5').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=458769b5').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=458769b5').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=458769b5').catch(() => ({ loci: [] })),
-      fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=458769b5').catch(() => ({ cons: {}, loci: {} })),
+      fetchJsonMaybeGz('data/cytobands_hg38.json?r=91f097b2'),
+      fetchJsonMaybeGz('data/ncorfs.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/epigenome_76.json?r=91f097b2'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=91f097b2'),
+      fetchJsonMaybeGz('data/hml2_322.json?r=91f097b2'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/donors_377.json?r=91f097b2'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?r=91f097b2'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=91f097b2'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=91f097b2').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=91f097b2').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=91f097b2').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=91f097b2').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=91f097b2').catch(() => ({ loci: [] })),
+      fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=91f097b2').catch(() => ({ cons: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;

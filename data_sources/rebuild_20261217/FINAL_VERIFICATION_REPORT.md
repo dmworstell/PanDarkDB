@@ -319,3 +319,81 @@ In place of controlled-access downloads, all five free (`$0`) expansion tracks b
   - Renamed legacy `x.nf` fixed-locus browse summary wording from `intact Pfam ORF` to `Pfam domain hit`.
 - **DarkEpi (uncommitted, unpushed):** Updated `ERVK-7` (`1q22`) strand note from `antisense/pseudogene` to `sense-strand pseudogene` in `scripts/rebuild_expr_tpm_and_herv.py` and `docs/data/expr_profiles.json.gz`, synced `docs/data/manifest.json` SHA-256 (`12/12` DarkEpi unit tests PASS).
 - **Verification:** `node --check docs/js/app.js docs/js/expr.js` PASS; `12/12` PanDarkDB unit tests PASS; Node systematic audit (`13,904` ORFs, `9,173` `te_loci`, `168` tandem arrays) PASS; live browser verification on `http://127.0.0.1:8765/` PASS (`0` console errors, `0` localhost HTTP >=400 errors; temporary server stopped afterward).
+
+
+---
+
+## Addendum (2026-12-18, Wave 2): GENCODE v50 Rebuild, Two-Layer Consensus Schematics, TSDs & Non-HERV Repeats
+
+- **Pushed Wave 1 baseline:** `origin/main` at `0596d10` (`release_id=2026-12-17-c1db9fce`).
+- **Branch:** `feat-20261218-v50-schematics` (`release_id=2026-12-18-91f097b2`, unmerged and unpushed pending review).
+- **Primary input versions (tracked in `pipeline/versions.json`):**
+  - `GENCODE v50` (June 9, 2026; GRCh38.p14 / Ensembl 116; `78,941` genes, `646,577` transcripts; `78,696` primary genes in the `recount3` master BED12; `73` added, `31` removed vs. v49).
+  - `RepeatMasker 4.2.4` / `CONS-Dfam_4.0` (`5,777,551` total TE rows; `3,826,266` retrotransposons in the `recount3` master BED12; `0` DNA repeats).
+  - `L1.3` (`L19088.1`) consensus reference for LINE-1 coordinate projection (3'-anchored shift for older subfamilies such as `L1PA3`).
+  - `HPRC` Release 2–3 phased assemblies (`754` haplotypes, `377` donors; `690` R3 + `64` R2; sex-gated) and `HPRC` Release 2 `hprc-v2.0-mc-grch38.wave.vcf.gz`.
+
+### Before vs. After Counts (`0596d10` -> `2026-12-18-91f097b2`)
+
+| Metric | Wave 1 (`0596d10`) | Wave 2 (`91f097b2`) |
+| --- | ---: | ---: |
+| `browser_catalog_records` (deduplicated) | `65,668` | `76,933` |
+| `lncrnas` (`lncrna_te_exons.json.gz`, strict `lncRNA` biotype) | `17,277` | `28,668` |
+| `pseudogenes` (`pseudogenes_te.json.gz`) | `14,699` | `14,466` |
+| `noncoding_unique_in_browser` (`noncoding_1992.json.gz` remainder) | `29` | `136` |
+| `expr_rc3_features_full_pax` (v49 -> v50 + retro) | `3,904,920` | `3,904,962` |
+| `expr_rc3_features_indexed` (111 groups, `28,858` samples) | `1,127,227` | `1,177,387` |
+| `expr_rc3_exon_tx_links` (`exonized_tx_links_0..4.json.gz`) | `367,028` | `417,814` |
+| `LTR::CANCER_SPECIFIC_STRICT` | `1,278` | `1,442` |
+| `GENE::CANCER_SPECIFIC_STRICT` | `116` | `124` |
+| `cancer_junctions_nonte_ge5.json.gz` | `51,584` | `50,564` |
+| `public_kidney_herv_rows` (ref HERV/LTRs >=100 bp) | `35,789` | `35,847` |
+| Two-LTR HERVs in `te_cons_profiles.json.gz` (`7,899` total) | `1,105` (v1) | `1,838` (v2) |
+| Conservative flanking TSDs resolved (`herv=946, solo_ltr=290, l1=1,070`) | — | `2,306` |
+| Non-HERV TE repeat & SVA VNTR loci (`nonherv_te_repeats.json.gz`) | — | `22,928` (`11,715` polymorphic) |
+
+- **Consensus schematics, TSDs & ORF break coordinates (`docs/data/te_cons_profiles.json.gz`, `docs/js/app.js`, `docs/js/expr.js`):**
+  - Replaced `rm_id`-fragmented profiles with stitched RM `4.2.4` / Dfam `4.0` alignments (`--stitched-tsv`), strict cognate `paired_ltr_matches`, monotonic L1 adjacent stitching, and `hg38.p14.fa` extraction (`7,899` profiles: `3,031` HERVs, `1,838` two-LTR, `6,099/6,859` aligned with exact stop/frameshift/start-loss coordinates, `2,306` conservative flanking TSDs).
+  - Two-layer schematics show retained non-coding/broken genomic DNA in solid slate (`#cbd5e1` / `#64748b`) distinct from hollow red-dashed deleted DNA (`#fff5f5` / `#b91c1c`), exact LTR subfamily and truncation, nested TE triangles, merged `Pro-Pol` where Dfam `4.0` shares identical ORF coordinates (e.g., `HERV17-int` / `CURATED_ERVW-1`), and collapsible 1-based GRCh38 break tables (removing vague `"ORF2p disrupted by premature stop / frameshift"` text).
+  - Fixed `gamma_class1` and `sololtr_locus` dispatch so `HERVH_1q31.1b`, `CURATED_ERVW-1`, and solo-LTRs render the two-layer consensus schematic.
+  - Updated tandem HERV schematics (`renderTandemArrayTracksSvg`) to plain-English Panel A (single copy) + Panel B (multi-copy allele tracks), identical homologous copy coloring, and dashed intervening-DNA linkers between every copy on `SEGDUP_ARRAY_*` chains (e.g., `TH_002_ERVL_chr16_34607k`, which adds `3,392 bp` per copy including `~1.7–1.8 kb` intervening DNA rather than a shared-LTR tandem provirus).
+  - Embedded catalog schematics (`renderCatSchematicForExpr` with exact `rm424_id` matching) at the top of `Expression & Exons`, indexed feature, and `Kidney Medulla vs. Cortex` drawers, plus clickable `Open` links in `herv`/`hml2` shard tables and `_new` suffix stripping in UI titles.
+- **Autosomal `POLYLTR_*` frequency fix (`scripts/integrate_rebuild_20261217.py`, `docs/data/te_loci.json.gz`, `docs/data/hml2_322.json`):**
+  - Removed the `chrX`/`chrY`-only guard that updated `nh=754` without updating autosomal `np`/`pf` (fixed `4,676` direct + `30` merged-leg + `37` zero-to-`None` rows in `te_loci`, including `245` autosomal `0/754` rows such as `POLYLTR_LTR16D2_chr12_10961538`, plus `4` `POLYLTR_LTR5_Hs` solo-LTRs in `hml2_322.json`).
+  - Attached HPRC Rel. 2 wave VCF summaries (`polyltr_sv`) to `563` loci and cleared `66` `<100 bp` reference seeds (below the 100-bp unique-flank extractor minimum) to `nh=0, pf=None` with `nh_note`. Only `1` GRCh38-present locus remains at `0%` (`POLYLTR_PRIMA4_LTR_chr19_54679941`, `223 bp`, absent `463/463` in HPRC Rel. 2).
+- **Non-HERV TE repeats & SVA VNTRs (`docs/data/nonherv_te_repeats.json.gz`, `docs/js/expr.js`):**
+  - `22,928` loci (`11,715` locus-contained polymorphic, separated from encompassing regional SVs): `SVA_VNTR_POLYMORPHIC` (`2,148`), `SVA_TANDEM_CLUSTER` (`26`), `L1_SEGDUP_CLUSTER` (`940`), `L1_TANDEM_CLUSTER` (`15,282`), `ALU_TANDEM_CLUSTER` (`4,532`). Exposed as a lazy-loaded dataset in the `Genome-wide` browse view.
+- **GENCODE v50 expression atlas, lncRNAs & pseudogenes:**
+  - Rebuilt `lncrna_te_exons.json.gz` (`28,668 / 34,866` lncRNAs, `27,873` with retrotransposon exons) and `pseudogenes_te.json.gz` (`14,466` pseudogenes, including `ENSG00000287839.3` bidirectional link with `hml2:GEVE_HML-2_chr1_155627590`, alias `ENSG00000246203`) via `scripts/rebuild_lncrna_pseudogenes_gencode.py`.
+  - Re-quantified all `111 / 111` `recount3` groups (`28,858` QC-passed samples) against GENCODE v50 (`137` files, `186 MB` on disk, max expr file `features_sine_2.json.gz` `3.99 MB`). Indexed counts by class: `72,018` GENE, `246,344` LTR, `359,051` LINE, `496,085` SINE, `3,717` Retroposon, `172` PLE (`0` DNA repeats).
+  - Updated `docs/js/expr.js` to load all `5` exonized-link shards (`exonized_tx_links_0..4.json.gz`, `417,814` links) and added an Ensembl-prefix fallback (`lnc:`/`pg:`/`ncg:`) in `docs/js/app.js` so existing bookmarks and `DarkEpi` URLs continue to resolve across biotype changes.
+  - Re-aggregated `public_kidney_medulla_herv_tpm.json.gz` (`35,847` ref HERVs + `51` non-ref; v50 `overlap_class` and v50 `recount3` comparisons) and refreshed `expr_rc3` on `228/228` `tandem_754hap_locus_summary.json.gz` loci (`224/228` linked; 4 CHM13-only; all 4 ONT R10 verification badges preserved).
+  - **Final `docs/` footprint:** `299 MB` total (`186 MB` `docs/data/expr/`, `98 MB` `docs/data/shards/`), largest single file `docs/data/shards/te_json/chr1.te.json.gz` (`6.80 MB` / `6.49 MiB`), well under GitHub's `100 MB` per-file and `1 GB` GitHub Pages limits.
+
+### Wave 2 Slurm Job Outcomes (Pax)
+
+| Job ID | Name | Tasks / State | Exit | Elapsed | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `8428672` | `gc_update` | `1` `COMPLETED` | `0:0` | `00:05:28` | GENCODE v50 download, master BED12, exonized TSV, unified GTF |
+| `8428699` | `rc3_jm50` | `1` `COMPLETED` | `0:0` | `00:10:51` | Cancer splicing junctions & cassettes re-annotated to GENCODE v50 |
+| `8428698` | `rc3_tpm50` | `81` `COMPLETED`, `1` `FAILED`, `29` `OOM` | — | — | Task `0` was header row; `29` largest tasks exceeded `24G` (rerun below) |
+| `8428889_111` | `rc3_tpm50` | `1` `COMPLETED` | `0:0` | `00:00:26` | Missing group 111 (off-by-one header fix) |
+| `8456514` | `rc3_tpm50b` | `5` `COMPLETED` (`1-5`) | `0:0` | `00:30:28..00:54:01` | Largest 5 groups rerun at `96G` (`BRCA` peaked `42.9 GB`) |
+| `8456515` | `rc3_tpm50m` | `24` `COMPLETED` (`6-26,29-31`) | `0:0` | `00:28:10..00:40:15` | Remaining 24 OOM groups rerun at `64G` (`111/111` total OK) |
+| `8456517` | `rc3_sh50` | `1` `COMPLETED` | `0:0` | `00:13:30` | Merged `111/111` groups, patched `56,952` + `9,495` v2 clades, built `137` web shards |
+| `8428984` | `te_cons_prof` | `1` `COMPLETED` | `0:0` | `00:00:49` | `te_cons_profiles.json.gz` v2 (`7,899` profiles, `2,306` TSDs) |
+| `8428985` | `nonherv_rep` | `1` `COMPLETED` | `0:0` | `00:03:53` | `nonherv_te_repeats.json.gz` v2 (`22,928` loci) |
+| `8462308` | `v50_down` | `1` `COMPLETED` | `0:0` | `00:01:05` | Kidney dual-EM v50 re-aggregation + tandem `expr_rc3` refresh |
+
+### DarkEpi Cross-Check & Link Update (Uncommitted, Unpushed)
+
+- Running `DarkEpi` `tests/test_darkepi.py` against the GENCODE v50 `PanDarkDB` bundle caught `7` UIDs (`20` rows) pointing to `lnc:ENSG*` that moved to `ncg:ENSG*` because `6` are `TEC` biotype in GENCODE v50 (`ENSG00000278862`, `279315`, `279860`, `279869`, `279972`, `280228`) and `1` was retired/merged in v50 (`ENSG00000248461` / `LINC02119`, overlapping `GDNF-AS1` `ENSG00000248587`). Applied a byte-exact `lnc:` -> `ncg:` update to those `20` rows in `DarkEpi/docs/data/epitopes.json` and updated its SHA-256 in `DarkEpi/docs/data/manifest.json` (`350/350` direct links now resolve).
+- Extracted GENCODE v50 `recount3_coverage_TPM` values for `75/77` `DarkEpi` ENSGs (`ENSG00000238266` and `ENSG00000248461` absent in v50) and saved them to conversation scratch rather than overwriting `DarkEpi/docs/data/expr_profiles.json.gz` directly. Across `71` matched `both` ENSGs, TCGA correlated closely (Spearman `0.900`, `pct>1` `0.932`), while GTEx shifted on `8` genes by `>5x` (`>1 TPM`; Spearman `0.621`) because `recount3` bigWigs are unstranded and do not exclude overlapping exons (most notably `PCAT7` / `ENSG00000231806.5`, which overlaps antisense `FBP1` and `FBP2` on `chr9q22.32` and jumps `4.77 -> 60.84 TPM` in Liver, plus `7` antisense/overlapping loci moving from `~0` in GTEx portal RNA-SeQC to `1–7.5 TPM`). Two post-v26 genes (`ENSG00000286230`, `ENSG00000298500`) are also newly quantified in v50. Replacing `DarkEpi` expression profiles therefore belongs in a dedicated safety-tier and `expr_status` review rather than a silent swap.
+
+### Caveats & Verification
+
+- **Kidney secondary unified EM:** Primary `total_tpm` comes from the HERV-only + `75` non-reference EM (GENCODE-independent); secondary `non_gencode_tpm` and the shared `D_eff` denominator still come from the unified `602,056`-feature GENCODE v49 + HERV EM. Overlap classes and `recount3` comparisons use GENCODE v50. Disclosed in `public_kidney_medulla_herv_tpm.json.gz` and the `Methods & QC` dropdown.
+- **Hardcoded metadata string on Pax:** `recount3_bw_retro_tpm_group.py` still writes `denom_definition: "sum(mean0_GENCODE_v49) + ..."` inside individual Pax `track4_recount3_bw_tpm_v50/per_group/*.json` receipts even though the actual `--bed` and `--denom-npy` inputs were GENCODE v50 (`3,904,962` loci, `78,696` primary genes).
+- **Retained v49 backup on Pax:** `track4_recount3_bw_tpm` (`3.4 GB`) was kept alongside `track4_recount3_bw_tpm_v50` (`3.5 GB`) untouched pending approval to delete.
+- **Track 3b (controlled-access dbGaP):** Remains paused because Tufts Pax Tier 1 HPC cannot host raw dbGaP GTEx/TCGA BAMs/FASTQs and strict `$0` policy rules out paid cloud egress. Unsent email drafts in Tufts Outlook Web and Gmail remain untouched.
+- **Verification:** `node --check docs/js/app.js docs/js/expr.js` PASS; `PanDarkDB` `13/13` `unittest` PASS (`5.338s`, `0` warnings, `release_id=2026-12-18-91f097b2`); `DarkEpi` `12/12` `unittest` PASS (`1.338s`) plus byte-exact UID/manifest re-check (`2/2` PASS, `0.386s`); Node SVG audit (`7,899` consensus + `228` tandem SVGs, `0` failures); live browser spot-check on `http://127.0.0.1:8765/` PASS (`0` console errors, `0` localhost HTTP `>=400`, all `5` exonized-link shards loaded, embedded Kidney drawer schematic verified; subsequent 3-count label fix in `expr.js` and Ensembl-prefix fallback in `app.js` verified via `node --check` and full `13/13` unit tests; temporary preview server stopped).

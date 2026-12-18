@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=458769b5';
+  const EXPR_REL_STAMP = '?r=91f097b2';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const MAX_EXPORT_ROWS = 25000;
   const GROUP_BIN_LRU_MAX = 24;
@@ -24,6 +24,7 @@
     'exonized_tx_links_1.json.gz',
     'exonized_tx_links_2.json.gz',
     'exonized_tx_links_3.json.gz',
+    'exonized_tx_links_4.json.gz',
   ];
 
   const SHARD_CHROMS = [
@@ -44,7 +45,7 @@
     TE_TSS_INITIATED: { label: 'TE TSS-initiated', cls: 'ex-tag-warn', note: 'TE provides an annotated sense-strand transcript start site. Use primary HERV-only EM total TPM; do not treat the gene as driving the TE.' },
     EXONIZED_5P_NON_TSS: { label: 'Exonized (5\')', cls: 'ex-tag-info', note: 'TE lies within a 5\' exon downstream of a non-TE TSS.' },
     EXONIZED_INTERNAL_OR_3P: { label: 'Exonized (int/3\')', cls: 'ex-tag-info', note: 'TE is exonized inside an internal or 3\' exon of an overlapping transcript. Primary total TPM preserves full transcription; secondary residual reports non-GENCODE-attributed reads.' },
-    UNANNOTATED_NONEXONIC: { label: 'Non-exonic', cls: 'ex-tag-muted', note: 'Does not overlap an annotated GENCODE v49 exon.' },
+    UNANNOTATED_NONEXONIC: { label: 'Non-exonic', cls: 'ex-tag-muted', note: 'Does not overlap an annotated GENCODE v50 exon.' },
   };
 
   const CACHE = {
@@ -645,7 +646,7 @@
       <dl class="kv">
         <dt>Locus ID</dt><dd class="mono">${esc(loc.id)}</dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(loc.chrom)}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()} (${esc(loc.strand)}) &middot; ${fmtBp(loc.bp)}</dd>
-        <dt>Subfamily / struct</dt><dd>${esc(loc.sub)} &middot; ${esc(loc.struct)} ${loc.exonic ? '<span class="ex-tag ex-tag-info">GENCODE v49 exon</span>' : ''}</dd>
+        <dt>Subfamily / struct</dt><dd>${esc(loc.sub)} &middot; ${esc(loc.struct)} ${loc.exonic ? '<span class="ex-tag ex-tag-info">GENCODE v50 exon</span>' : ''}</dd>
         <dt>Heuristic tier</dt><dd>${tierTagHtml(entry.tier)}</dd>
         <dt>Top TCGA tumor</dt><dd>${topG ? `<strong>${esc(topG.project)}</strong>: ${fmtTpm(entry.maxTum)} TPM (${Number(entry.topPct1).toFixed(1)}% &ge;1 TPM; excl. LAML)` : '—'}</dd>
         <dt>Max GTEx somatic</dt><dd>${fmtTpm(entry.maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(entry.maxNorm)} TPM</dd>
@@ -659,8 +660,8 @@
     <div class="sheet-sec"><h4>GTEx v8 + TCGA 111-group profile</h4>
       <div id="ex-dr-prof">${render111ProfileHtml({ gm, medArr: loc.med, pctArr: loc.pct1, p90Arr: loc.p90, ...drawerState, prefix: 'dr' })}</div>
     </div>
-    <div class="sheet-sec"><h4>Exonized GENCODE v49 transcripts</h4>
-      <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~7.8 MB once, cached)</button></div>
+    <div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts</h4>
+      <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button></div>
     </div>
     <div class="sheet-sec"><h4>12-sample public kidney dual-EM</h4>
       <div id="ex-dr-kid"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Compare dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
@@ -710,7 +711,7 @@
     const title = cls === 'GENE' && sub ? `${sub} (${id})` : (catRec && catRec.kind === 'hml2' ? `${catRec.name} · ${id}` : id);
 
     const flagLabels = [];
-    if (flags & 1) flagLabels.push('Exonized GCv49');
+    if (flags & 1) flagLabels.push('Exonized GCv50');
     if (flags & 2) flagLabels.push('CDS overlap');
     if (flags & 4) flagLabels.push('Exact TSS');
     if (flags & 8) flagLabels.push('CS junction');
@@ -743,8 +744,8 @@
         <div id="ex-load-prog" class="note-line" style="margin-top:6px;"></div>
       </div>
     </div>
-    ${cls !== 'GENE' ? `<div class="sheet-sec"><h4>Exonized GENCODE v49 transcripts</h4>
-      <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~7.8 MB once, cached)</button></div>
+    ${cls !== 'GENE' ? `<div class="sheet-sec"><h4>Exonized GENCODE v50 transcripts</h4>
+      <div id="ex-dr-exons"><button type="button" class="btn btn-sm" id="ex-dr-exons-btn">Load exonized ENST links (~9.0 MB once, cached)</button></div>
     </div>` : ''}
     ${cls === 'LTR' ? `<div class="sheet-sec"><h4>12-sample public kidney dual-EM</h4>
       <div id="ex-dr-kid"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Compare dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
@@ -818,11 +819,11 @@
   async function populateExonLinksBox(elId, teFid) {
     const el = document.getElementById(elId);
     if (!el) return;
-    el.innerHTML = '<span class="note-line">Loading exonized GENCODE v49 links...</span>';
+    el.innerHTML = '<span class="note-line">Loading exonized GENCODE v50 links...</span>';
     try {
       await loadExonLinks((d, n) => { el.innerHTML = `<span class="note-line">Loading exonized links shard ${d}/${n}...</span>`; });
       const hits = CACHE.exonByTeFid.get(teFid) || [];
-      if (!hits.length) { el.innerHTML = '<span class="note-line">No annotated GENCODE v49 exon overlaps recorded for this feature.</span>'; return; }
+      if (!hits.length) { el.innerHTML = '<span class="note-line">No annotated GENCODE v50 exon overlaps recorded for this feature.</span>'; return; }
       const v = CACHE.vocab;
       el.innerHTML = `<div class="table-surface"><table>
         <thead><tr><th>Gene</th><th>Exon coords</th><th>% TE</th><th>Role / Coding</th><th>Orient</th><th>Transcripts (ENST)</th></tr></thead>
@@ -858,7 +859,7 @@
           if (ovl > bestOvl) { bestOvl = ovl; hit = r; }
         }
       }
-      if (!hit) { el.innerHTML = '<span class="note-line">Not present in the 35,789-row compact kidney HERV/LTR table (either zero expression, below 100 bp, or below compact cutoff).</span>'; return; }
+      if (!hit) { el.innerHTML = '<span class="note-line">Not present in the 35,847-row compact kidney HERV/LTR table (either zero expression, below 100 bp, or below compact cutoff).</span>'; return; }
       const hsv = hit[ci.host_sub_valid] === 1;
       el.innerHTML = `<div class="table-surface"><table>
         <thead><tr><th>Locus</th><th>Primary total TPM (Med / Cor)</th><th>Secondary non-GC (Med / Cor)</th><th>log2FC</th><th>Overlap class</th><th>Identifiability</th></tr></thead>
@@ -1096,20 +1097,20 @@
 
     root.innerHTML = `<div class="page-full">
       <h1>Expression, exonization &amp; cancer splicing</h1>
-      <p class="lead"><strong>${nTum} TCGA tumors</strong>, <strong>${nNorm} TCGA matched normals</strong>, and <strong>${nGtex} GTEx v8 tissues</strong> (${gm.n_samples_total_ok.toLocaleString()} samples; ${gm.n_features_indexed.toLocaleString()} indexed retrotransposons and GENCODE v49 genes) from <code>recount3</code>, plus dual-mode EM kidney profiling (12 public runs).</p>
+      <p class="lead"><strong>${nTum} TCGA tumors</strong>, <strong>${nNorm} TCGA matched normals</strong>, and <strong>${nGtex} GTEx v8 tissues</strong> (${gm.n_samples_total_ok.toLocaleString()} samples; ${gm.n_features_indexed.toLocaleString()} indexed retrotransposons and GENCODE v50 genes) from <code>recount3</code>, plus dual-mode EM kidney profiling (12 public runs).</p>
 
       <div class="view-tabs" id="expr-sub-tabs" style="margin-bottom:10px;">
         <button type="button" class="view-tab active" data-esub="features">GTEx + TCGA (recount3)</button>
-        <button type="button" class="view-tab" data-esub="exonized">Exonized TEs (367,028)</button>
+        <button type="button" class="view-tab" data-esub="exonized">Exonized TEs (417,814)</button>
         <button type="button" class="view-tab" data-esub="splicing">Cancer Splicing</button>
         <button type="button" class="view-tab" data-esub="kidney">Kidney Medulla vs. Cortex (Dual EM)</button>
         <div class="view-tab-right">
           <details class="inline-menu">
             <summary>Methods &amp; QC &#9662;</summary>
             <div class="inline-menu-pop right" style="width:360px;padding:10px 12px;font-size:11.8px;line-height:1.48;color:var(--ink);white-space:normal;">
-              <p style="margin:0 0 6px;"><strong>recount3:</strong> STAR coverage depth normalized to TPM over GENCODE v49 primary genes + non-exonic stitched HERV/LTRs (<code>recount3_coverage_TPM</code>, not Telescope EM). No DNA repeats.</p>
+              <p style="margin:0 0 6px;"><strong>recount3:</strong> STAR coverage depth normalized to TPM over GENCODE v50 primary genes + non-exonic stitched HERV/LTRs (<code>recount3_coverage_TPM</code>, not Telescope EM). No DNA repeats.</p>
               <p style="margin:0 0 6px;"><strong>Cohort QC:</strong> <code>TCGA_TUM::LAML</code> (2.83&times; non-exonic retro/gene ratio; no bone-marrow normal in GTEx v8) is excluded from default cancer-specificity tiers but remains selectable directly. <code>ESCA</code>/<code>OV</code>/<code>STAD</code> are higher-depth 75-bp libraries.</p>
-              <p style="margin:0 0 6px;"><strong>Kidney dual-EM:</strong> STAR 2.7.11b + <code>telescope_fast 1.0.3-patched1</code> across 12 public runs (<code>p1</code> = PRJNA638927 3+3; <code>p2</code> = PRJNA878298 3+3, cortex more mRNA-enriched). Primary = HERV-only + 75 non-ref EM; secondary = unified 602,056-feature GENCODE+HERV EM (use primary when <code>host_sub_valid=0</code>).</p>
+              <p style="margin:0 0 6px;"><strong>Kidney dual-EM:</strong> STAR 2.7.11b + <code>telescope_fast 1.0.3-patched1</code> across 12 public runs (<code>p1</code> = PRJNA638927 3+3; <code>p2</code> = PRJNA878298 3+3, cortex more mRNA-enriched). Primary = HERV-only + 75 non-ref EM (GENCODE-independent); secondary = unified 602,056-feature GENCODE v49+HERV EM (use primary when <code>host_sub_valid=0</code>); overlap classes and recount3 comparisons use GENCODE v50.</p>
               <p style="margin:0;color:var(--muted);">Raw dbGaP GTEx/TCGA BAMs (for repeat-aware EM on non-reference insertions) are not included under Pax Tier 1 HPC policy.</p>
             </div>
           </details>
@@ -1122,11 +1123,11 @@
           <label>Class
             <select id="ef-cls">
               <option value="hml2">HML-2 (1,259, instant)</option>
-              <option value="ltr">LTR / HERVs (238,363)</option>
-              <option value="line">LINE (341,455)</option>
-              <option value="sine">SINE (471,832)</option>
-              <option value="sva_ple">Retroposon / SVA &amp; PLE (3,767)</option>
-              <option value="genes">GENCODE v49 Genes (71,810)</option>
+              <option value="ltr">LTR / HERVs (246,344)</option>
+              <option value="line">LINE (359,051)</option>
+              <option value="sine">SINE (496,085)</option>
+              <option value="sva_ple">Retroposon / SVA &amp; PLE (3,889)</option>
+              <option value="genes">GENCODE v50 Genes (72,018)</option>
             </select>
           </label>
           <label id="ef-clade-wrap" style="display:none;">HERV clade <select id="ef-clade">${cladeOpts}</select></label>
@@ -1151,7 +1152,7 @@
           </label>
           <label>Search <input id="ef-q" type="text" placeholder="ID, gene, subfamily, chr:start-end" style="width:210px;" /></label>
           <div class="ex-checks">
-            <label><input type="checkbox" id="ef-f-exon" /> Exonized GCv49</label>
+            <label><input type="checkbox" id="ef-f-exon" /> Exonized GCv50</label>
             <label class="ef-idx-only"><input type="checkbox" id="ef-f-tss" /> Exact TSS</label>
             <label class="ef-idx-only"><input type="checkbox" id="ef-f-cds" /> CDS</label>
             <label class="ef-idx-only"><input type="checkbox" id="ef-f-junc" /> CS junction</label>
@@ -1204,7 +1205,7 @@
         <div class="cond-bar ex-filters">
           <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:4px;">
             <button type="button" class="btn btn-sm btn-primary" data-spl-ds="retro">Retrotransposon junctions (65,221)</button>
-            <button type="button" class="btn btn-sm" data-spl-ds="nonte">Non-TE novel junctions (51,584)</button>
+            <button type="button" class="btn btn-sm" data-spl-ds="nonte">Non-TE novel junctions (50,564)</button>
             <button type="button" class="btn btn-sm" data-spl-ds="cassette">Retro cassette exons (14,669)</button>
           </div>
           <label>Tier
@@ -1228,7 +1229,7 @@
             </select>
           </label>
           <label class="sp-te-only">HERV clade <select id="sp-clade">${cladeOpts}</select></label>
-          <label>GCv49
+          <label>GCv50
             <select id="sp-ann">
               <option value="">All</option>
               <option value="0">Novel only</option>
@@ -1256,7 +1257,7 @@
       <div id="esub-kidney" style="display:none;">
         <div class="cond-bar ex-filters">
           <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-bottom:4px;">
-            <button type="button" class="btn btn-sm btn-primary" data-kid-mode="herv">Reference HERV/LTRs &ge;100 bp (35,789)</button>
+            <button type="button" class="btn btn-sm btn-primary" data-kid-mode="herv">Reference HERV/LTRs &ge;100 bp (35,847)</button>
             <button type="button" class="btn btn-sm" data-kid-mode="nonref">Non-reference HERVs (51)</button>
             <span id="kd-summary-note" class="note-line" style="margin-left:auto;"></span>
           </div>
@@ -1640,7 +1641,7 @@
   // --- Sub-view 2: Exonized TEs ---
   async function runExonized(page = 1) {
     if (!CACHE.exonLinks) {
-      setStatus('ex-status', 'Loading 367,028 exonized TE → GENCODE v49 transcript links (~7.8 MB once)...');
+      setStatus('ex-status', 'Loading 417,814 exonized TE → GENCODE v50 transcript links (~9.0 MB once)...');
       try {
         await loadExonLinks((d, n) => setStatus('ex-status', `Loading exonized links shard ${d} / ${n}...`));
         STATE.exon.loaded = true;
@@ -1800,7 +1801,7 @@
     const slice = hits.slice((page - 1) * EXPR_PAGE_SIZE, page * EXPR_PAGE_SIZE);
     const th = document.getElementById('sp-thead'), tb = document.getElementById('sp-tbody');
     if (ds === 'retro') {
-      th.innerHTML = '<tr><th>Intron (GRCh38)</th><th>Event / Tier</th><th>TE &amp; Genes (L &rarr; R)</th><th>Top Cancer</th><th class="num">Tumors &ge;3</th><th class="num">Norm / Som &ge;3</th><th>GCv49</th></tr>';
+      th.innerHTML = '<tr><th>Intron (GRCh38)</th><th>Event / Tier</th><th>TE &amp; Genes (L &rarr; R)</th><th>Top Cancer</th><th class="num">Tumors &ge;3</th><th class="num">Norm / Som &ge;3</th><th>GCv50</th></tr>';
       tb.innerHTML = slice.length ? slice.map((r, i) => `<tr class="row-click" data-spi="${(page - 1) * EXPR_PAGE_SIZE + i}">
         <td class="mono">${esc(r[0])}:${r[1].toLocaleString()}–${r[2].toLocaleString()}<span class="sub">${esc(r[3])} &middot; ${r[4].toLocaleString()} bp</span></td>
         <td>${esc(r[7])}<div style="margin-top:2px;">${tierTagHtml(r[8])}</div></td>

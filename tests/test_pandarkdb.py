@@ -655,7 +655,7 @@ vm.runInNewContext(body, ctx);
                 self.assertTrue(laml["exclude_from_default_cs_tier"])
             with urlopen(f"http://127.0.0.1:{port}/api/expr/search?cls=LTR&tier=CANCER_SPECIFIC_STRICT&limit=5") as resp:
                 es = json.loads(resp.read())
-                self.assertEqual(es["matched"], 1278)
+                self.assertEqual(es["matched"], 1442)
                 self.assertEqual(len(es["results"]), 5)
             with urlopen(f"http://127.0.0.1:{port}/api/expr/junctions?type=retro&tier=CANCER_SPECIFIC_STRICT&limit=3") as resp:
                 ej = json.loads(resp.read())
@@ -771,7 +771,7 @@ vm.runInNewContext(body, ctx);
         self.assertEqual(em["clade_classifier_version"], "v2_strict_boundary_repclass_gated")
         self.assertEqual(em["n_groups"], 111)
         self.assertEqual(em["n_samples_ok"], 28858)
-        self.assertEqual(em["file_count"], 136)
+        self.assertEqual(em["file_count"], 137)
         self.assertEqual(len(em["group_shards"]), 111)
         self.assertLess(em["max_file_bytes"], 10 * 1024 * 1024)
         self.assertTrue(em["laml_excluded_from_default_cs_tier"])
@@ -784,6 +784,9 @@ vm.runInNewContext(body, ctx);
         edir = os.path.join(DATA, "expr")
         with open(os.path.join(edir, "vocab.json"), "r", encoding="utf-8") as fh:
             vocab = json.load(fh)
+        with open(os.path.join(edir, "groups_111.json"), "r", encoding="utf-8") as fh:
+            g111 = json.load(fh)
+        self.assertEqual(g111.get("gencode_release"), "v50")
         self.assertEqual(vocab["top_class"], ["GENE", "LTR", "LINE", "SINE", "Retroposon", "PLE"])
         # Spot-check binary shard raw lengths for Kidney - Medulla (032) and LAML (067)
         exp_raw = 3 * em["n_features_indexed_web"]

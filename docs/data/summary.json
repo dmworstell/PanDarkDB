@@ -1,7 +1,7 @@
 {
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-458769b5",
-  "release_short_id": "458769b5",
+  "release_id": "2026-12-18-91f097b2",
+  "release_short_id": "91f097b2",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -117,13 +117,13 @@
     "fiberseq_fire_loci": 23724,
     "expr_rc3_groups": 111,
     "expr_rc3_samples_ok": 28858,
-    "expr_rc3_features_indexed": 1127227,
-    "expr_rc3_features_full_pax": 3904920,
-    "expr_rc3_exon_tx_links": 367028,
+    "expr_rc3_features_indexed": 1177387,
+    "expr_rc3_features_full_pax": 3904962,
+    "expr_rc3_exon_tx_links": 417814,
     "expr_rc3_cancer_junctions_retro": 65221,
     "expr_rc3_cancer_cassette_exons_retro": 14669,
     "tandem_herv_754hap_loci": 228,
-    "public_kidney_herv_rows": 35789
+    "public_kidney_herv_rows": 35847
   },
   "ncorf_tracks": {
     "Aim (a) HPRC Non-Ref ORF": 26,
