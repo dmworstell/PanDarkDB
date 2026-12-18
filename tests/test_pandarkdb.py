@@ -1085,6 +1085,18 @@ console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, 
             srv.shutdown()
             srv.server_close()
 
+        # 8. Pass 2 checks: 104 embedded r754, 119 twin_primed L1s, 0 chrY LTR12B unlabeled, manifest receipt
+        hml2 = load_json("hml2_322.json")
+        self.assertEqual(sum(1 for x in hml2 if x.get("r754")), 104)
+        for nid in ("POLYLTR_LTR5_Hs_chr4_9979980", "POLYLTR_LTR5_chr6_26734078", "KCON_NOVEL_LTR5_Hs_chr10_132630708", "POLYLTR_LTR5_Hs_chr19_57485569"):
+            self.assertTrue(any(x["id"] == nid and x.get("r754") for x in hml2), nid)
+        cp_loci = load_json("te_cons_profiles.json.gz")["loci"]
+        self.assertEqual(sum(1 for v in cp_loci.values() if v.get("twin_primed")), 119)
+        self.assertIn("strand_mismatch_note", cp_loci.get("POLYLTR_LTR12B_chrY_20083088", {}))
+        self.assertIn("audit_pass2_20261218", self.manifest)
+        self.assertIn("5&prime;-inverted (twin-primed) LINE-1", app_js)
+        self.assertIn("Component fragment (", app_js)
+
 
 if __name__ == "__main__":
     unittest.main()

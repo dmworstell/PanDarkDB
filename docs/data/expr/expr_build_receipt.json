@@ -238,5 +238,15 @@
     "trimmed_partial_gene_level_tss": 23855,
     "rows_with_other_gene_tss_tx_ids": 38615
   },
-  "hml2_tier_unified_from_ltr_shards": true
+  "hml2_tier_unified_from_ltr_shards": true,
+  "u16_summary_unified_from_group_bins_20261218": {
+    "tum": 37892,
+    "top_gid": 0,
+    "top_pct": 0,
+    "som": 40132,
+    "norm": 39820,
+    "spec": 102095,
+    "rows": 196786
+  },
+  "u16_rounding_note": "Summary uint16 columns (r[17..25]) synchronized directly from the 111 g/*.bin.gz uint16 shards (eliminating float32-vs-float64 1-step rounding discrepancies). Tier column r[16] retains original full-precision float32 classification."
 }

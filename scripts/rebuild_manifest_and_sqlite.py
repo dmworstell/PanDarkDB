@@ -779,6 +779,7 @@ def main():
         },
         "shards": shards_manifest,
         "expr": expr_manifest,
+        **({"audit_pass2_20261218": json.load(open(os.path.join(ROOT, "data_sources", "audit_pass2_20261218_receipt.json"), "r", encoding="utf-8"))} if os.path.isfile(os.path.join(ROOT, "data_sources", "audit_pass2_20261218_receipt.json")) else {}),
         "sqlite": {
             "path": "api/pandarkdb.sqlite",
             "bytes": os.path.getsize(SQLITE_PATH),

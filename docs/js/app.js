@@ -288,7 +288,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-c6a27078';
+const PAN_RELEASE_ID = '2026-12-18-c1958956';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -2240,29 +2240,29 @@ async function init() {
 
   try {
     const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, donors, fasta, meis, mirnas, lncrnas, pseudos, hapDiv, fiberFire, hml2Gtex, hml2DepthCnv, segdupDepthCnv, tandemDoc, consProfiles] = await Promise.all([
-      fetchJsonMaybeGz('data/cytobands_hg38.json?r=c6a27078'),
-      fetchJsonMaybeGz('data/ncorfs.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/te_loci.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/poly_traits.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/epigenome_76.json?r=c6a27078'),
-      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=c6a27078'),
-      fetchJsonMaybeGz('data/hml2_322.json?r=c6a27078'),
-      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/donors_377.json?r=c6a27078'),
-      fetchJsonMaybeGz('data/fasta_catalog.json?r=c6a27078'),
-      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=c6a27078'),
-      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=c6a27078').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=c6a27078').catch(() => null),
-      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=c6a27078').catch(() => ({})),
-      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=c6a27078').catch(() => ({ _meta: {}, loci: {} })),
-      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=c6a27078').catch(() => ({ loci: [] })),
-      fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=c6a27078').catch(() => ({ cons: {}, loci: {} })),
+      fetchJsonMaybeGz('data/cytobands_hg38.json?r=c1958956'),
+      fetchJsonMaybeGz('data/ncorfs.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/te_loci.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/poly_traits.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/epigenome_76.json?r=c1958956'),
+      fetchJsonMaybeGz('data/gwas_qtl_441.json?r=c1958956'),
+      fetchJsonMaybeGz('data/hml2_322.json?r=c1958956'),
+      fetchJsonMaybeGz('data/line1_catalog.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/donors_377.json?r=c1958956'),
+      fetchJsonMaybeGz('data/fasta_catalog.json?r=c1958956'),
+      fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/hap_diversity.json.gz?r=c1958956'),
+      fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=c1958956').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=c1958956').catch(() => null),
+      fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=c1958956').catch(() => ({})),
+      fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=c1958956').catch(() => ({ _meta: {}, loci: {} })),
+      fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=c1958956').catch(() => ({ loci: [] })),
+      fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=c1958956').catch(() => ({ cons: {}, loci: {} })),
     ]);
     DB.fasta = fasta;
     DB.donors = donors;
@@ -9859,7 +9859,24 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
         return `<dt>Element presence</dt><dd>${basePres}${svSub}${nhNoteSub}${callSub}</dd>`;
       })()}
       ${x.disp ? `<dt>Legacy seed ID</dt><dd class="mono note-line">${esc(x.id)} · genotyped across HPRC Rel. 2–3 haplotypes</dd>` : ''}
-      ${x.rm424_id ? `<dt>RepeatMasker 4.2.4</dt><dd><strong>${esc((x.rm424_struct || '').replace(/_/g, ' '))}</strong> · ${esc(x.rm424_clade || '')} (${esc(x.rm424_sub || '')}) · <span class="mono">${esc(x.c)}:${(x.rm424_s || 0).toLocaleString()}–${(x.rm424_e || 0).toLocaleString()}</span>${x.rm424_nested_opp ? `<span class="sub">Nested opposite-strand overlap: ${esc(x.rm424_nested_opp)} (flank-bleed ORFs removed &amp; archived).</span>` : ''}</dd>` : ''}
+      ${x.rm424_id ? (() => {
+        const catLen = (x.s && x.e && x.e >= x.s) ? (x.e - x.s + 1) : 0;
+        const rmLen = (x.rm424_s && x.rm424_e && x.rm424_e >= x.rm424_s) ? (x.rm424_e - x.rm424_s + 1) : 0;
+        const fragNote = (catLen > 0 && rmLen > 0 && catLen <= 0.5 * rmLen)
+          ? `<span class="sub">Component fragment (${catLen.toLocaleString()} bp) of full RepeatMasker 4.2.4 locus (${rmLen.toLocaleString()} bp); legacy ID retained for searchability.</span>`
+          : '';
+        return `<dt>RepeatMasker 4.2.4</dt><dd><strong>${esc((x.rm424_struct || '').replace(/_/g, ' '))}</strong> · ${esc(x.rm424_clade || '')} (${esc(x.rm424_sub || '')}) · <span class="mono">${esc(x.c)}:${(x.rm424_s || 0).toLocaleString()}–${(x.rm424_e || 0).toLocaleString()}</span>${fragNote}${x.rm424_nested_opp ? `<span class="sub">Nested opposite-strand overlap: ${esc(x.rm424_nested_opp)} (flank-bleed ORFs removed &amp; archived).</span>` : ''}</dd>`;
+      })() : ''}
+      ${(() => {
+        const cp = (typeof DB !== 'undefined' && DB?.consProfiles?.loci?.[x.id]) || null;
+        if (cp?.twin_primed) {
+          return `<dt>Strand architecture</dt><dd><strong>5&prime;-inverted (twin-primed) LINE-1</strong><span class="sub">Both + and &minus; arms share the same RepeatMasker 4.2.4 ID (catalog seed strand ${esc(r.strand || '.')}, 3&prime;-end/ORF2 consensus strand ${esc(cp.st || '.')}).</span></dd>`;
+        }
+        if (cp?.strand_mismatch_note) {
+          return `<dt>Strand architecture</dt><dd><span class="note-line">${esc(cp.strand_mismatch_note)}</span></dd>`;
+        }
+        return '';
+      })()}
       ${x.ltr ? `<dt>Provirus structure</dt><dd><strong>${esc(x.ltr)} full-span provirus</strong> &middot; ${((x.e || 0) - (x.s || 0)).toLocaleString()} bp${x.ltr5 || x.ltr3 ? ` (${[x.ltr5 ? "5' " + x.ltr5 : '', x.ltr3 ? "3' " + x.ltr3 : ''].filter(Boolean).map(esc).join(' / ')})` : ''}${x.geve ? `<span class="sub">Contains ${x.geve} gEVE ORF annotation${x.geve > 1 ? 's' : ''}${Array.isArray(x.leg) && x.leg.length ? ' · merged IDs: ' + esc(x.leg.slice(0, 4).join(', ')) + (x.leg.length > 4 ? ' +' + (x.leg.length - 4) + ' more' : '') : ''}</span>` : (Array.isArray(x.leg) && x.leg.length ? `<span class="sub">Merged legacy ID: ${esc(x.leg.join(', '))}</span>` : '')}</dd>` : ''}
       <dt>Copy number / Array</dt><dd>${cnv ? (isUnlocalizedBucket(cnv, x) ? `<strong>${cnv.grp_obs ?? x.np ?? 0} observed haplotypes · ${cnv.mc} with multiple records · max ${cnv.max_cp}x</strong> · ${esc(PAN_UNLOC_MSG)}` : (cnv.mc > 0 || cnv.max_cp > 1 ? `<strong>${cnv.mc}/${cnv.el} multi-copy haplotypes · max ${cnv.max_cp}x/hap</strong> · Physical locus (artifact-filtered)` : `Single-copy across ${cnv.el} eligible artifact-filtered haplotypes`)) : `${x.prv} provirus · ${x.sltr} solo-LTR`}</dd>
       ${l1 ? (() => { const s1 = getL1OrfStat(l1, x, 'orf1', linkedOrfs); const s2 = getL1OrfStat(l1, x, 'orf2', linkedOrfs); return `<dt>LINE-1 activity</dt><dd><strong>${esc(cleanClassLabel(l1.tier))}</strong> · ORF1 ${esc(s1.text)} (${l1.o1aa} aa) · ORF2 ${esc(s2.text)} (${l1.o2aa} aa)<span class="sub">${esc(s1.note === s2.note ? s1.note : `ORF1: ${s1.note}; ORF2: ${s2.note}`)}</span></dd>`; })() : ''}

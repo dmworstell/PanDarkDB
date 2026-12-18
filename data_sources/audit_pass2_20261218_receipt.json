@@ -1,0 +1,175 @@
+{
+  "u16_unification": {
+    "tum": 37892,
+    "top_gid": 0,
+    "top_pct": 0,
+    "som": 40132,
+    "norm": 39820,
+    "spec": 102095,
+    "rows": 196786
+  },
+  "hml2_754_linkage": {
+    "total_kcon_754_loci": 117,
+    "embedded_in_hml2_322": 104,
+    "newly_embedded_by_id": [
+      "POLYLTR_LTR5_Hs_chr4_9979980",
+      "POLYLTR_LTR5_chr6_26734078",
+      "KCON_NOVEL_LTR5_Hs_chr10_132630708",
+      "POLYLTR_LTR5_Hs_chr19_57485569"
+    ],
+    "unlinked_count": 12,
+    "unlinked": [
+      {
+        "locus_id": "HML-2_8p22",
+        "category": "canonical_hml2_chm13",
+        "prv": 0,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 754,
+        "reason": "ancient_divergent_chm13_remnant_not_in_hml2_322"
+      },
+      {
+        "locus_id": "HML-2_8q24.3b",
+        "category": "canonical_hml2_chm13",
+        "prv": 0,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 753,
+        "reason": "ancient_divergent_chm13_remnant_not_in_hml2_322"
+      },
+      {
+        "locus_id": "POLYLTR_LTR5_chr6_32537924",
+        "category": "nonref_hml2",
+        "prv": 0,
+        "mc": 0,
+        "sltr": 307,
+        "rem": 0,
+        "reason": "nonref_absent_from_hml2_322"
+      },
+      {
+        "locus_id": "DISCOV_HERV_K_chr6_165475707_165475708",
+        "category": "nonref_hml2",
+        "prv": 0,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "nonref_absent_from_hml2_322"
+      },
+      {
+        "locus_id": "DISCOV_HERV_K_chr1_228249329_228249329",
+        "category": "nonref_hml2",
+        "prv": 0,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "nonref_absent_from_hml2_322"
+      },
+      {
+        "locus_id": "WASHU_INS_HERVK-int_chr1_73129297",
+        "category": "nonref_hml2",
+        "prv": 678,
+        "mc": 0,
+        "sltr": 76,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 37,
+          "hml2_322_id": "DISCOV_HERV_K_chr1_73129297_73130265",
+          "loc": "HML-2_1p31.1a"
+        }
+      },
+      {
+        "locus_id": "WASHU_INS_HERVK-int_chr1_75383333",
+        "category": "nonref_hml2",
+        "prv": 0,
+        "mc": 8,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 218,
+          "hml2_322_id": "GEVE_HML-2_chr1_75377926",
+          "loc": "HML-2_1p31.1b"
+        }
+      },
+      {
+        "locus_id": "WASHU_INS_HERVK-int_chr3_113030356",
+        "category": "nonref_hml2",
+        "prv": 0,
+        "mc": 3,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 3173,
+          "hml2_322_id": "GEVE_HML-2_chr3_113025193",
+          "loc": "HML-2_3q13.2"
+        }
+      },
+      {
+        "locus_id": "WASHU_INS_LTR5A_chr5_196721",
+        "category": "nonref_hml2",
+        "prv": 0,
+        "mc": 0,
+        "sltr": 1,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 62,
+          "hml2_322_id": "POLYLTR_LTR5A_chr5_196783",
+          "loc": ""
+        }
+      },
+      {
+        "locus_id": "WASHU_INS_HERVK-int_chr6_77719472",
+        "category": "nonref_hml2",
+        "prv": 1,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 2620,
+          "hml2_322_id": "GEVE_HML-2_chr6_77717861",
+          "loc": "HML-2_6q14.1"
+        }
+      },
+      {
+        "locus_id": "WASHU_INS_HERVK-int_chr7_4590252",
+        "category": "nonref_hml2",
+        "prv": 1,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 7827,
+          "hml2_322_id": "GEVE_HML-2_chr7_4591854",
+          "loc": "HML-2_7p22.1"
+        }
+      },
+      {
+        "locus_id": "WASHU_INS_HERVK-int_chr8_7813692",
+        "category": "nonref_hml2",
+        "prv": 58,
+        "mc": 0,
+        "sltr": 0,
+        "rem": 0,
+        "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+        "nearest": {
+          "dist_bp": 182,
+          "hml2_322_id": "DISCOV_HERV_K_chr8_7813359_7813510",
+          "loc": ""
+        }
+      }
+    ]
+  },
+  "opposite_strand": {
+    "total_opposite_strand": 120,
+    "twin_primed_l1_tagged": 119,
+    "other_annotated": 1,
+    "other_ids": [
+      "POLYLTR_LTR12B_chrY_20083088"
+    ]
+  }
+}

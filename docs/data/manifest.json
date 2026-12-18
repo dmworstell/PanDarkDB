@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-c6a27078",
-  "release_short_id": "c6a27078",
+  "release_id": "2026-12-18-c1958956",
+  "release_short_id": "c1958956",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -496,7 +496,7 @@
     "n_cancer_cassette_exons_retro": 14669,
     "laml_excluded_from_default_cs_tier": true,
     "file_count": 138,
-    "total_bytes": 195722585,
+    "total_bytes": 195718831,
     "max_file_bytes": 5111860,
     "files": {
       "cancer_cassette_exons_retro.json.gz": {
@@ -536,64 +536,64 @@
         "sha256": "190d94a21fe3078255aa413480ab93647b746885155922788b23ea0e46dba0b8"
       },
       "expr_build_receipt.json": {
-        "bytes": 6397,
-        "sha256": "aa924c35b6c2aa82557909b0b2ed6b4961670915748d10c6b08a320829eb498e"
+        "bytes": 6843,
+        "sha256": "44c381ee5659de3583da10db518b66378c31e830c4bd3d2b6d05122622afd578"
       },
       "features_genes.json.gz": {
-        "bytes": 2865075,
-        "sha256": "4c4590421f1cf38380bfed6fd271602841ac4656e0551531ed6ffb11ab44d241"
+        "bytes": 2864946,
+        "sha256": "f660f5021c1b8d9d131d4ebf3c49bb9e707b8e66a1f82490a7f62250fc8b33c7"
       },
       "features_line_0.json.gz": {
-        "bytes": 3938249,
-        "sha256": "35566371f8aa0203ce3add3e173035faf47e8dbbecfdadc5fe8dc93270abc8ab"
+        "bytes": 3937943,
+        "sha256": "3d204d04c474fce54b010f5f775c5b64a9a0bc8d9e0c1808d093f08636dfa9de"
       },
       "features_line_1.json.gz": {
-        "bytes": 3971185,
-        "sha256": "41a75b3f0b5742933124df8e892617a660d56fb83eb4c9a0c22909bdba7a5282"
+        "bytes": 3970639,
+        "sha256": "8d65105a176bbeece70b640a2b946ff60ec519fd0cf2b2561e6a9ea7038ded4e"
       },
       "features_line_2.json.gz": {
-        "bytes": 3953091,
-        "sha256": "99c079ad327ac3233811b854393152fa78da00b74557ea7c1a95585981dbbd94"
+        "bytes": 3952693,
+        "sha256": "39da7548bf444db44d9bf6ef6faf3f6d44a4fa0dc0af779bed851845a3d79622"
       },
       "features_line_3.json.gz": {
-        "bytes": 2341121,
-        "sha256": "5ebdbe0f8936f9b62e7a0f08f8af456a0d19de29e499541dccb733bdfc6bad36"
+        "bytes": 2340942,
+        "sha256": "24c5ed58248e4955d94f929e1168c02f7c36db429a33130713d9bc5fe4b24bd4"
       },
       "features_ltr_0.json.gz": {
-        "bytes": 3744665,
-        "sha256": "c25a3980aaa754f18061fac58691099411543ea9cec9c18fe0b0dc4243385fec"
+        "bytes": 3744334,
+        "sha256": "0f26cc39bd63f7b5c83eb0e80cecd258f5fd99a1a73c01176d78be4b72ec59f3"
       },
       "features_ltr_1.json.gz": {
-        "bytes": 3735107,
-        "sha256": "c711e5fe9e717c2351afe3b2f78f6f791528b0476e5c6b619a4d613fb8578200"
+        "bytes": 3734793,
+        "sha256": "0efe38699fd10bb87fd153f77a347b068f5d1ddd10ca7b843b2cfb64b8ae5507"
       },
       "features_ltr_2.json.gz": {
-        "bytes": 1729637,
-        "sha256": "ca52fc94a7a0bbcf84bd0832c823cffd6c30f2bd8a03888f7bffd974ee8bc765"
+        "bytes": 1729378,
+        "sha256": "d9eee0e777226ad344ef90d3b0ae64ac921c2c18a813020ce386db983bb2ec3f"
       },
       "features_sine_0.json.gz": {
-        "bytes": 3944162,
-        "sha256": "4582ed0db661c5c3fffd20559f9c855620b7ca131a3fa91e2a37e26ec75ccded"
+        "bytes": 3943729,
+        "sha256": "7fabe67655d74fd8fde976c8b0d4e4129a7bee2c314e999000c62712d68630ba"
       },
       "features_sine_1.json.gz": {
-        "bytes": 3968847,
-        "sha256": "b6e738ca0bf76441eab34ad7db0c5f0636f5d98c90325da5a9f74a02f30e45b8"
+        "bytes": 3968402,
+        "sha256": "9f07c365a5bdbb88259df3abbda0ff565bf9c579962ab20354829d5a1b123d25"
       },
       "features_sine_2.json.gz": {
-        "bytes": 3986674,
-        "sha256": "46cc70e7eef4c9adc0aca8b52db7ccc0485ba39eb344157489f2560f653b2180"
+        "bytes": 3986218,
+        "sha256": "2f9051b92a4709a5f2e225a5000b697e3dde5d1d68ef895dfb42c07f7ba2bfc0"
       },
       "features_sine_3.json.gz": {
-        "bytes": 3971095,
-        "sha256": "73da29c2d690d735ddf121279221b0c5cd56166c203d23a14edd0e9304b27fa2"
+        "bytes": 3970906,
+        "sha256": "a6d0e1f1d06bbccad269f9b0751ec5030ebe967e5b67a953b8448b3dd802264a"
       },
       "features_sine_4.json.gz": {
-        "bytes": 3828578,
-        "sha256": "94a9b489b543ae8721d7426b080304aa64d144f4bcd972824a4b1b33e941556b"
+        "bytes": 3828349,
+        "sha256": "402b9ff3816ac6fc14088efcdd8a59c61a24f6e0b860b2d031163e32721608da"
       },
       "features_sva_ple.json.gz": {
-        "bytes": 172874,
-        "sha256": "c42d97d88d60793651aa37f377e1dd77e202ecbf685e1bdbe5010dfd23fa90e6"
+        "bytes": 172888,
+        "sha256": "2237c6883f248c6eba91ddd725b55a6ba7df16ded839fa6db870443bc0d3a751"
       },
       "groups_111.json": {
         "bytes": 63404,
@@ -1055,6 +1055,181 @@
       }
     }
   },
+  "audit_pass2_20261218": {
+    "u16_unification": {
+      "tum": 37892,
+      "top_gid": 0,
+      "top_pct": 0,
+      "som": 40132,
+      "norm": 39820,
+      "spec": 102095,
+      "rows": 196786
+    },
+    "hml2_754_linkage": {
+      "total_kcon_754_loci": 117,
+      "embedded_in_hml2_322": 104,
+      "newly_embedded_by_id": [
+        "POLYLTR_LTR5_Hs_chr4_9979980",
+        "POLYLTR_LTR5_chr6_26734078",
+        "KCON_NOVEL_LTR5_Hs_chr10_132630708",
+        "POLYLTR_LTR5_Hs_chr19_57485569"
+      ],
+      "unlinked_count": 12,
+      "unlinked": [
+        {
+          "locus_id": "HML-2_8p22",
+          "category": "canonical_hml2_chm13",
+          "prv": 0,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 754,
+          "reason": "ancient_divergent_chm13_remnant_not_in_hml2_322"
+        },
+        {
+          "locus_id": "HML-2_8q24.3b",
+          "category": "canonical_hml2_chm13",
+          "prv": 0,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 753,
+          "reason": "ancient_divergent_chm13_remnant_not_in_hml2_322"
+        },
+        {
+          "locus_id": "POLYLTR_LTR5_chr6_32537924",
+          "category": "nonref_hml2",
+          "prv": 0,
+          "mc": 0,
+          "sltr": 307,
+          "rem": 0,
+          "reason": "nonref_absent_from_hml2_322"
+        },
+        {
+          "locus_id": "DISCOV_HERV_K_chr6_165475707_165475708",
+          "category": "nonref_hml2",
+          "prv": 0,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "nonref_absent_from_hml2_322"
+        },
+        {
+          "locus_id": "DISCOV_HERV_K_chr1_228249329_228249329",
+          "category": "nonref_hml2",
+          "prv": 0,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "nonref_absent_from_hml2_322"
+        },
+        {
+          "locus_id": "WASHU_INS_HERVK-int_chr1_73129297",
+          "category": "nonref_hml2",
+          "prv": 678,
+          "mc": 0,
+          "sltr": 76,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 37,
+            "hml2_322_id": "DISCOV_HERV_K_chr1_73129297_73130265",
+            "loc": "HML-2_1p31.1a"
+          }
+        },
+        {
+          "locus_id": "WASHU_INS_HERVK-int_chr1_75383333",
+          "category": "nonref_hml2",
+          "prv": 0,
+          "mc": 8,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 218,
+            "hml2_322_id": "GEVE_HML-2_chr1_75377926",
+            "loc": "HML-2_1p31.1b"
+          }
+        },
+        {
+          "locus_id": "WASHU_INS_HERVK-int_chr3_113030356",
+          "category": "nonref_hml2",
+          "prv": 0,
+          "mc": 3,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 3173,
+            "hml2_322_id": "GEVE_HML-2_chr3_113025193",
+            "loc": "HML-2_3q13.2"
+          }
+        },
+        {
+          "locus_id": "WASHU_INS_LTR5A_chr5_196721",
+          "category": "nonref_hml2",
+          "prv": 0,
+          "mc": 0,
+          "sltr": 1,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 62,
+            "hml2_322_id": "POLYLTR_LTR5A_chr5_196783",
+            "loc": ""
+          }
+        },
+        {
+          "locus_id": "WASHU_INS_HERVK-int_chr6_77719472",
+          "category": "nonref_hml2",
+          "prv": 1,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 2620,
+            "hml2_322_id": "GEVE_HML-2_chr6_77717861",
+            "loc": "HML-2_6q14.1"
+          }
+        },
+        {
+          "locus_id": "WASHU_INS_HERVK-int_chr7_4590252",
+          "category": "nonref_hml2",
+          "prv": 1,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 7827,
+            "hml2_322_id": "GEVE_HML-2_chr7_4591854",
+            "loc": "HML-2_7p22.1"
+          }
+        },
+        {
+          "locus_id": "WASHU_INS_HERVK-int_chr8_7813692",
+          "category": "nonref_hml2",
+          "prv": 58,
+          "mc": 0,
+          "sltr": 0,
+          "rem": 0,
+          "reason": "washu_graph_sv_duplicate_of_existing_hml2_322_locus",
+          "nearest": {
+            "dist_bp": 182,
+            "hml2_322_id": "DISCOV_HERV_K_chr8_7813359_7813510",
+            "loc": ""
+          }
+        }
+      ]
+    },
+    "opposite_strand": {
+      "total_opposite_strand": 120,
+      "twin_primed_l1_tagged": 119,
+      "other_annotated": 1,
+      "other_ids": [
+        "POLYLTR_LTR12B_chrY_20083088"
+      ]
+    }
+  },
   "sqlite": {
     "path": "api/pandarkdb.sqlite",
     "bytes": 12525568,
@@ -1088,19 +1263,19 @@
   "assets": {
     "index.html": {
       "bytes": 72549,
-      "sha256": "8631e4fadefa720f7329be9d5dba342014e83606dcda931cfbbeeb96df9509a8"
+      "sha256": "8f4c513af924964213ec3f4ff0ebef00caeab350c7b369f1c954267849b06733"
     },
     "css/style.css": {
       "bytes": 48184,
       "sha256": "aa0074b1785539a73c106dd963061de2c82c12aaf2f563904e6c7c0e436e7631"
     },
     "js/app.js": {
-      "bytes": 618991,
-      "sha256": "f2435165611917573adb0a82406b19a9fbd38d6d7f6802c55b75049b2b170e7b"
+      "bytes": 620155,
+      "sha256": "5700c7757641540db61cd526ebf93aca4f0c26ee9575c1a7f8c6e090d643ee78"
     },
     "js/expr.js": {
       "bytes": 162314,
-      "sha256": "532a6c0dbeb7187f97d778b6624745efcbbcc3a3903fec20105f3b761da6bfcb"
+      "sha256": "967f3a6df09cded05a9b6fc3c9daaaf4c6f23670516883c0a4e42059ec3c3cc8"
     }
   },
   "files": {
@@ -1157,8 +1332,8 @@
       "record_unit": "HML-2 catalog record",
       "count": 315,
       "source_and_release": "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)",
-      "bytes": 286457,
-      "sha256": "3960e8b4486e5df38f9db9271470adf399dbf172bf975bb808049e1fc95db7e8"
+      "bytes": 289734,
+      "sha256": "feb9d6eb16f2b6e00c28ba3bbc9ee960f506dbe647463b7ae383bf985b535e04"
     },
     "hml2_depth_cnv.json": {
       "record_unit": "HML-2 depth-CNV locus",
@@ -1312,7 +1487,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "4e3c21eddf3cc05e1cf41680da6817d0e23cb20a646efd599e9fdc2ba08f6297"
+      "sha256": "6be8b1b68d333c9a5fb385723bef5816de61b6af3fadb1f9de042778f0353cf1"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
@@ -1332,8 +1507,8 @@
       "record_unit": "consensus-aligned TE structural profile",
       "count": 7899,
       "source_and_release": "RepeatMasker 4.2.4 / Dfam 4.0 + L1.3 (L19088.1) consensus-scaled retention, deletions, LTR tips, nested TEs, codon-level stops/FS, and conservative flanking TSDs (99 consensuses)",
-      "bytes": 1074440,
-      "sha256": "7d6d44d3e9fa03b49dce53196b338952a34c0a764b9dec94aa22987ef43aa28a"
+      "bytes": 1107208,
+      "sha256": "ef59ed40bc5b07b60f02fd87b866b60da0128a62879a1a43854fc7419da2f932"
     },
     "te_loci.json.gz": {
       "record_unit": "TE structural locus (pre-dedup)",
