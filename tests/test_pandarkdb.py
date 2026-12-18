@@ -652,6 +652,17 @@ vm.runInNewContext(body, ctx);
             with urlopen(f"http://127.0.0.1:{port}/api/expr/locus?f_id=0") as resp:
                 el = json.loads(resp.read())
                 self.assertEqual(len(el["profile"]), 111)
+            if os.path.isfile(os.path.join(DATA, "public_kidney_medulla_herv_tpm.json.gz")):
+                with urlopen(f"http://127.0.0.1:{port}/api/kidney_medulla?limit=3") as resp:
+                    km = json.loads(resp.read())
+                    self.assertEqual(len(km["results"]), 3)
+                with urlopen(f"http://127.0.0.1:{port}/api/kidney_medulla?nonref=1&limit=5") as resp:
+                    kn = json.loads(resp.read())
+                    self.assertGreaterEqual(len(kn["results"]), 5)
+            if os.path.isfile(os.path.join(DATA, "tandem_754hap_locus_summary.json.gz")):
+                with urlopen(f"http://127.0.0.1:{port}/api/tandem_herv?poly_only=1&limit=5") as resp:
+                    th = json.loads(resp.read())
+                    self.assertGreaterEqual(len(th["results"]), 5)
         finally:
             srv.shutdown()
             srv.server_close()
@@ -766,16 +777,44 @@ vm.runInNewContext(body, ctx);
             with gzip.open(os.path.join(edir, "g", f"{gid}.bin.gz"), "rb") as fh:
                 raw = fh.read()
             self.assertEqual(len(raw), exp_raw, gid)
-        # Optional tandem HERV & public kidney checks when present
+        # Tandem HERV 754-haplotype & dual-mode public kidney invariants
         tp = os.path.join(DATA, "tandem_754hap_locus_summary.json.gz")
         if os.path.isfile(tp):
             td = load_json("tandem_754hap_locus_summary.json.gz")
-            self.assertGreaterEqual(len(td.get("loci", [])), 200)
+            tloci = td.get("loci", [])
+            self.assertEqual(len(tloci), 228)
+            by_tid = {x["locus_id"]: x for x in tloci}
+            self.assertEqual(by_tid["TH_176_HML2_chr7_4582k"]["max_n_units"], 6)
+            self.assertEqual(by_tid["TH_176_HML2_chr7_4582k"]["n_hprc_ok"], 754)
+            self.assertEqual(by_tid["TH_097_HERVH_chr19_43323k"]["max_n_units"], 12)
+            self.assertEqual(by_tid["TH_046_HERVH_chr11_94345k"]["max_n_units"], 8)
+            self.assertEqual(by_tid["TH_017_HERVE_chr1_206052k"]["max_n_units"], 4)
+            self.assertEqual(sum(1 for x in tloci if x["classification"] == "SINGLE_TO_TANDEM_POLYMORPHIC"), 47)
+            self.assertEqual(sum(1 for x in tloci if x["classification"] == "TRUE_DIRECT_TANDEM_POLYMORPHIC"), 13)
+            self.assertEqual(sum(1 for x in tloci if x["classification"] == "NESTED_L1_OR_SVA_INSERTION"), 20)
+            self.assertGreaterEqual(td.get("expr_crosslink", {}).get("n_loci_linked_ltr", 0), 220)
         kp = os.path.join(DATA, "public_kidney_medulla_herv_tpm.json.gz")
         if os.path.isfile(kp):
             kd = load_json("public_kidney_medulla_herv_tpm.json.gz")
             self.assertEqual(kd.get("n_samples_done"), 12)
-            self.assertGreater(len(kd.get("herv_rows", [])), 100)
+            self.assertEqual(kd.get("quantification_mode"), "dual_total_and_indep_shared_denom")
+            self.assertGreater(len(kd.get("herv_rows", [])), 30000)
+            self.assertGreaterEqual(len(kd.get("nonref_hervs", [])), 40)
+            cols = kd["herv_cols"]
+            ci = {c: i for i, c in enumerate(cols)}
+            by_kid = {r[ci["id"]]: r for r in kd["herv_rows"]}
+            # Direction-respecting overlap checks
+            r_3q = by_kid["HERVK-int__3q12.3__chr3_101691893_101701015_p"]
+            self.assertEqual(r_3q[ci["overlap_class"]], "ANNOTATED_TE_TRANSCRIPT")
+            self.assertEqual(r_3q[ci["host_sub_valid"]], 0)
+            self.assertGreater(r_3q[ci["med_tot"]], r_3q[ci["med_non_gc"]])
+            r_c11 = by_kid["LTR5B__11q21__chr11_93744697_93745652_m"]
+            self.assertEqual(r_c11[ci["overlap_class"]], "TE_TSS_INITIATED")
+            self.assertEqual(r_c11[ci["host_sub_valid"]], 0)
+            self.assertGreater(r_c11[ci["med_tot"]], 1.0)
+            r_aco = by_kid["LTR5_Hs__1p32.3__chr1_54636121_54637097_m"]
+            self.assertEqual(r_aco[ci["overlap_class"]], "EXONIZED_INTERNAL_OR_3P")
+            self.assertEqual(r_aco[ci["host_sub_valid"]], 1)
 
 
 if __name__ == "__main__":

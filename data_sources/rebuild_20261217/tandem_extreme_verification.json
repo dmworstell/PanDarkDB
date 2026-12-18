@@ -1,0 +1,989 @@
+{
+  "results": [
+    {
+      "label": "TH_097_HERVH_n12",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "sample": "HG00117",
+      "hap": "hap2",
+      "n": 12,
+      "ctg": "haplotype2-0000134",
+      "s": 15377505,
+      "e": 15443217,
+      "span_bp": 65712,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 1729505,
+        "dist_nearest_R": 812783
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 6233505,
+        "dist_nearest_R": 22172783
+      },
+      "nucflag": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 3998162,
+        "dist_nearest_R": 1991220
+      },
+      "ont_bam": {
+        "bam_contig": "haplotype2-0000134",
+        "n_primary_region": 151,
+        "n_supp_in_array": 367,
+        "n_clip_ge2kb_in_array": 4,
+        "n_span_any_500bp": 10,
+        "n_span_strict_1kb_mq20": 10,
+        "n_span_strict_maxindel_lt500": 10,
+        "n_span_strict_maxindel_lt1000": 10,
+        "span_strict_top": [
+          {
+            "qname": "6fbdea6c-f2ce-4599-ad1b-7e288d584716",
+            "pos": 15347162,
+            "end": 15637667,
+            "mapq": 60,
+            "rspan": 290506,
+            "net_indel": -413,
+            "max_indel": 170
+          },
+          {
+            "qname": "02ec5360-e240-4109-8178-8d732428e44f",
+            "pos": 15326115,
+            "end": 15588892,
+            "mapq": 60,
+            "rspan": 262778,
+            "net_indel": -523,
+            "max_indel": 15
+          },
+          {
+            "qname": "9d964b8c-4443-46b6-81e5-e054fa3b84ba",
+            "pos": 15254964,
+            "end": 15493789,
+            "mapq": 60,
+            "rspan": 238826,
+            "net_indel": -133,
+            "max_indel": 10
+          },
+          {
+            "qname": "bd940743-d392-476b-8218-f82ebc2ab6e0",
+            "pos": 15363092,
+            "end": 15561404,
+            "mapq": 60,
+            "rspan": 198313,
+            "net_indel": -122,
+            "max_indel": 10
+          },
+          {
+            "qname": "d0d8075b-4d94-47f6-a598-d86b27b4dc5d",
+            "pos": 15354815,
+            "end": 15513279,
+            "mapq": 60,
+            "rspan": 158465,
+            "net_indel": 8,
+            "max_indel": 7
+          },
+          {
+            "qname": "11d188f3-17a7-4264-9d66-73c2551658ba",
+            "pos": 15343095,
+            "end": 15490093,
+            "mapq": 60,
+            "rspan": 146999,
+            "net_indel": -66,
+            "max_indel": 8
+          },
+          {
+            "qname": "6730b7d3-dc81-4d7a-9e44-41629d144449",
+            "pos": 15364321,
+            "end": 15508554,
+            "mapq": 60,
+            "rspan": 144234,
+            "net_indel": -132,
+            "max_indel": 66
+          },
+          {
+            "qname": "4aecf389-63de-46ad-86f4-1b83000a0277",
+            "pos": 15330867,
+            "end": 15466248,
+            "mapq": 60,
+            "rspan": 135382,
+            "net_indel": -119,
+            "max_indel": 8
+          }
+        ],
+        "depth_all_L": 32.15,
+        "depth_all_core": 35.2,
+        "depth_all_R": 37.13,
+        "depth_all_ratio": 1.016,
+        "depth_mq20_flank": 33.06,
+        "depth_mq20_core": 29.85,
+        "depth_mq20_ratio": 0.903
+      },
+      "hifi_bam": {
+        "bam_contig": "haplotype2-0000134",
+        "n_primary_region": 279,
+        "n_supp_in_array": 565,
+        "n_clip_ge2kb_in_array": 0,
+        "n_span_any_500bp": 0,
+        "n_span_strict_1kb_mq20": 0,
+        "n_span_strict_maxindel_lt500": 0,
+        "n_span_strict_maxindel_lt1000": 0,
+        "span_strict_top": [],
+        "depth_all_L": 27.0,
+        "depth_all_core": 25.54,
+        "depth_all_R": 37.62,
+        "depth_all_ratio": 0.79,
+        "depth_mq20_flank": 28.19,
+        "depth_mq20_core": 8.71,
+        "depth_mq20_ratio": 0.309
+      }
+    },
+    {
+      "label": "TH_046_HERVH_n8",
+      "locus_id": "TH_046_HERVH_chr11_94345k",
+      "sample": "HG01433",
+      "hap": "hap2",
+      "n": 8,
+      "ctg": "haplotype2-0000132",
+      "s": 93865199,
+      "e": 93899781,
+      "span_bp": 34582,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 33881199,
+        "dist_nearest_R": null
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 43833199,
+        "dist_nearest_R": 2332219
+      },
+      "nucflag": {
+        "hits_pm10kb": [
+          {
+            "start": 91912142,
+            "end": 95506773,
+            "label": "correct",
+            "ov_core_bp": 34582
+          }
+        ],
+        "dist_nearest_L": 1953057,
+        "dist_nearest_R": 1606992
+      },
+      "ont_bam": {
+        "bam_contig": "chr11_haplotype2-0000132",
+        "n_primary_region": 134,
+        "n_supp_in_array": 100,
+        "n_clip_ge2kb_in_array": 0,
+        "n_span_any_500bp": 14,
+        "n_span_strict_1kb_mq20": 14,
+        "n_span_strict_maxindel_lt500": 14,
+        "n_span_strict_maxindel_lt1000": 14,
+        "span_strict_top": [
+          {
+            "qname": "cfc1bc8b-7445-40d1-a29d-65203fb5b730",
+            "pos": 93715634,
+            "end": 93938042,
+            "mapq": 60,
+            "rspan": 222409,
+            "net_indel": -38,
+            "max_indel": 5
+          },
+          {
+            "qname": "fc2e8c05-a549-4a21-b74b-46bde5c70a6f",
+            "pos": 93712156,
+            "end": 93911178,
+            "mapq": 60,
+            "rspan": 199023,
+            "net_indel": -46,
+            "max_indel": 6
+          },
+          {
+            "qname": "36129d37-0ddb-4b16-b4d6-75878619ab60",
+            "pos": 93708019,
+            "end": 93903180,
+            "mapq": 60,
+            "rspan": 195162,
+            "net_indel": -32,
+            "max_indel": 7
+          },
+          {
+            "qname": "f0d1d33d-c064-48be-a085-749207a396a7",
+            "pos": 93773390,
+            "end": 93913500,
+            "mapq": 60,
+            "rspan": 140111,
+            "net_indel": -26,
+            "max_indel": 7
+          },
+          {
+            "qname": "6068f0e2-6416-44c1-b911-69d059377efb",
+            "pos": 93816249,
+            "end": 93955574,
+            "mapq": 60,
+            "rspan": 139326,
+            "net_indel": -12,
+            "max_indel": 8
+          },
+          {
+            "qname": "0f846266-f41d-4de4-8023-1b2526c9f2df",
+            "pos": 93787821,
+            "end": 93917410,
+            "mapq": 60,
+            "rspan": 129590,
+            "net_indel": -40,
+            "max_indel": 5
+          },
+          {
+            "qname": "a536e9b8-1abb-4181-b2e9-61c3e47d4f61",
+            "pos": 93792617,
+            "end": 93918832,
+            "mapq": 60,
+            "rspan": 126216,
+            "net_indel": -1182,
+            "max_indel": 12
+          },
+          {
+            "qname": "194df290-a21b-44a4-8064-be002e0ce230",
+            "pos": 93810748,
+            "end": 93920325,
+            "mapq": 60,
+            "rspan": 109578,
+            "net_indel": 1,
+            "max_indel": 6
+          }
+        ],
+        "depth_all_L": 34.49,
+        "depth_all_core": 28.89,
+        "depth_all_R": 20.97,
+        "depth_all_ratio": 1.042,
+        "depth_mq20_flank": 25.25,
+        "depth_mq20_core": 26.98,
+        "depth_mq20_ratio": 1.068
+      },
+      "hifi_bam": {
+        "bam_contig": "chr11_haplotype2-0000132",
+        "n_primary_region": 251,
+        "n_supp_in_array": 92,
+        "n_clip_ge2kb_in_array": 0,
+        "n_span_any_500bp": 0,
+        "n_span_strict_1kb_mq20": 0,
+        "n_span_strict_maxindel_lt500": 0,
+        "n_span_strict_maxindel_lt1000": 0,
+        "span_strict_top": [],
+        "depth_all_L": 33.15,
+        "depth_all_core": 34.17,
+        "depth_all_R": 32.42,
+        "depth_all_ratio": 1.042,
+        "depth_mq20_flank": 18.2,
+        "depth_mq20_core": 22.74,
+        "depth_mq20_ratio": 1.25
+      }
+    },
+    {
+      "label": "TH_097_HERVH_n7_HG01175",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "sample": "HG01175",
+      "hap": "hap2",
+      "n": 7,
+      "ctg": "haplotype2-0000072",
+      "s": 45952830,
+      "e": 45991344,
+      "span_bp": 38514,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 45936830,
+        "dist_nearest_R": null
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 16432830,
+        "dist_nearest_R": 15560656
+      },
+      "nucflag": {
+        "hits_pm10kb": [
+          {
+            "start": 44720601,
+            "end": 46309992,
+            "label": "correct",
+            "ov_core_bp": 38514
+          }
+        ],
+        "dist_nearest_L": 1232229,
+        "dist_nearest_R": 318648
+      },
+      "ont_bam": {
+        "bam_contig": "chr19_haplotype2-0000072",
+        "n_primary_region": 156,
+        "n_supp_in_array": 185,
+        "n_clip_ge2kb_in_array": 1,
+        "n_span_any_500bp": 17,
+        "n_span_strict_1kb_mq20": 17,
+        "n_span_strict_maxindel_lt500": 17,
+        "n_span_strict_maxindel_lt1000": 17,
+        "span_strict_top": [
+          {
+            "qname": "a28937de-8c4b-4fb5-bc7d-ae1de5eeb3f8",
+            "pos": 45869804,
+            "end": 46222548,
+            "mapq": 60,
+            "rspan": 352745,
+            "net_indel": -63,
+            "max_indel": 9
+          },
+          {
+            "qname": "a5444629-ef56-4820-8702-d4ec6bb4a57c",
+            "pos": 45707468,
+            "end": 46045926,
+            "mapq": 60,
+            "rspan": 338459,
+            "net_indel": -6727,
+            "max_indel": 22
+          },
+          {
+            "qname": "ae66fafb-0ca6-43b0-9279-7f00d561f71e",
+            "pos": 45864696,
+            "end": 46176785,
+            "mapq": 60,
+            "rspan": 312090,
+            "net_indel": -60,
+            "max_indel": 10
+          },
+          {
+            "qname": "46ab7839-4d34-4dd1-82c2-de42fbad6c61",
+            "pos": 45882040,
+            "end": 46150696,
+            "mapq": 60,
+            "rspan": 268657,
+            "net_indel": 18,
+            "max_indel": 8
+          },
+          {
+            "qname": "b77a805c-7380-4632-a323-d10194def3c1",
+            "pos": 45932446,
+            "end": 46157959,
+            "mapq": 60,
+            "rspan": 225514,
+            "net_indel": -95,
+            "max_indel": 18
+          },
+          {
+            "qname": "ddf61e52-3378-415e-99da-38b2beef7a11",
+            "pos": 45948141,
+            "end": 46142863,
+            "mapq": 60,
+            "rspan": 194723,
+            "net_indel": -133,
+            "max_indel": 8
+          },
+          {
+            "qname": "222fbffa-63b8-4ff4-8bba-23555ef2bde2",
+            "pos": 45832524,
+            "end": 46025611,
+            "mapq": 60,
+            "rspan": 193088,
+            "net_indel": 27,
+            "max_indel": 87
+          },
+          {
+            "qname": "cd2d4302-b2c3-4c87-ab1d-c3dac0907897",
+            "pos": 45811852,
+            "end": 45997548,
+            "mapq": 60,
+            "rspan": 185697,
+            "net_indel": -113,
+            "max_indel": 8
+          }
+        ],
+        "depth_all_L": 28.99,
+        "depth_all_core": 28.96,
+        "depth_all_R": 30.25,
+        "depth_all_ratio": 0.978,
+        "depth_mq20_flank": 29.32,
+        "depth_mq20_core": 27.4,
+        "depth_mq20_ratio": 0.934
+      },
+      "hifi_bam": {
+        "bam_contig": "chr19_haplotype2-0000072",
+        "n_primary_region": 235,
+        "n_supp_in_array": 129,
+        "n_clip_ge2kb_in_array": 2,
+        "n_span_any_500bp": 0,
+        "n_span_strict_1kb_mq20": 0,
+        "n_span_strict_maxindel_lt500": 0,
+        "n_span_strict_maxindel_lt1000": 0,
+        "span_strict_top": [],
+        "depth_all_L": 32.7,
+        "depth_all_core": 32.13,
+        "depth_all_R": 29.02,
+        "depth_all_ratio": 1.041,
+        "depth_mq20_flank": 30.86,
+        "depth_mq20_core": 18.86,
+        "depth_mq20_ratio": 0.611
+      }
+    },
+    {
+      "label": "TH_097_HERVH_n7_HG00232",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "sample": "HG00232",
+      "hap": "hap1",
+      "n": 7,
+      "ctg": "haplotype1-0000008",
+      "s": 15491648,
+      "e": 15530162,
+      "span_bp": 38514,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 4771648,
+        "dist_nearest_R": 15605838
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 15483648,
+        "dist_nearest_R": 34533838
+      },
+      "nucflag": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 720094,
+        "dist_nearest_R": 374238
+      },
+      "ont_bam": {
+        "bam_contig": "chr19_haplotype1-0000008",
+        "n_primary_region": 329,
+        "n_supp_in_array": 89,
+        "n_clip_ge2kb_in_array": 2,
+        "n_span_any_500bp": 12,
+        "n_span_strict_1kb_mq20": 10,
+        "n_span_strict_maxindel_lt500": 10,
+        "n_span_strict_maxindel_lt1000": 10,
+        "span_strict_top": [
+          {
+            "qname": "0a688c9c-bc03-4e76-9b93-20f4e078eb40",
+            "pos": 15443020,
+            "end": 15583731,
+            "mapq": 24,
+            "rspan": 140712,
+            "net_indel": -89,
+            "max_indel": 14
+          },
+          {
+            "qname": "2057c414-d8c5-4ef6-a283-25124624ec1c",
+            "pos": 15448971,
+            "end": 15555012,
+            "mapq": 36,
+            "rspan": 106042,
+            "net_indel": -211,
+            "max_indel": 66
+          },
+          {
+            "qname": "90fb9f1d-0e78-4700-90a8-689bc85df5de",
+            "pos": 15481946,
+            "end": 15584545,
+            "mapq": 26,
+            "rspan": 102600,
+            "net_indel": 495,
+            "max_indel": 370
+          },
+          {
+            "qname": "03a1c652-03f7-482b-bc5e-1f77ee7b05c6",
+            "pos": 15443600,
+            "end": 15542917,
+            "mapq": 20,
+            "rspan": 99318,
+            "net_indel": -1044,
+            "max_indel": 14
+          },
+          {
+            "qname": "54c479f2-1c25-4167-ad16-d68913a38ce5",
+            "pos": 15451401,
+            "end": 15536125,
+            "mapq": 29,
+            "rspan": 84725,
+            "net_indel": -145,
+            "max_indel": 13
+          },
+          {
+            "qname": "bba13e13-e2f5-471a-84c1-4ed1001bca5b",
+            "pos": 15474365,
+            "end": 15556153,
+            "mapq": 29,
+            "rspan": 81789,
+            "net_indel": -39,
+            "max_indel": 6
+          },
+          {
+            "qname": "56572a4b-72d0-4873-9aa6-e9cff43982bb",
+            "pos": 15456689,
+            "end": 15538038,
+            "mapq": 30,
+            "rspan": 81350,
+            "net_indel": -522,
+            "max_indel": 13
+          },
+          {
+            "qname": "17e02f92-bf56-4abb-8fe5-025bc9d2bf24",
+            "pos": 15467315,
+            "end": 15544722,
+            "mapq": 31,
+            "rspan": 77408,
+            "net_indel": 71,
+            "max_indel": 11
+          }
+        ],
+        "depth_all_L": 31.42,
+        "depth_all_core": 37.05,
+        "depth_all_R": 37.39,
+        "depth_all_ratio": 1.077,
+        "depth_mq20_flank": 16.07,
+        "depth_mq20_core": 25.7,
+        "depth_mq20_ratio": 1.599
+      },
+      "hifi_bam": {
+        "bam_contig": "chr19_haplotype1-0000008",
+        "n_primary_region": 203,
+        "n_supp_in_array": 58,
+        "n_clip_ge2kb_in_array": 0,
+        "n_span_any_500bp": 0,
+        "n_span_strict_1kb_mq20": 0,
+        "n_span_strict_maxindel_lt500": 0,
+        "n_span_strict_maxindel_lt1000": 0,
+        "span_strict_top": [],
+        "depth_all_L": 22.79,
+        "depth_all_core": 28.14,
+        "depth_all_R": 23.96,
+        "depth_all_ratio": 1.204,
+        "depth_mq20_flank": 17.36,
+        "depth_mq20_core": 19.62,
+        "depth_mq20_ratio": 1.13
+      }
+    },
+    {
+      "label": "TH_097_HERVH_n7_HG00280",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "sample": "HG00280",
+      "hap": "hap1",
+      "n": 7,
+      "ctg": "haplotype1-0000013",
+      "s": 15527265,
+      "e": 15565779,
+      "span_bp": 38514,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 15511265,
+        "dist_nearest_R": 24434221
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 15495265,
+        "dist_nearest_R": 3914221
+      },
+      "nucflag": {
+        "hits_pm10kb": [
+          {
+            "start": 15305437,
+            "end": 15775513,
+            "label": "MISJOIN",
+            "ov_core_bp": 38514
+          }
+        ],
+        "dist_nearest_L": 233777,
+        "dist_nearest_R": 224594
+      },
+      "ont_bam": {
+        "bam_contig": "chr19_haplotype1-0000013",
+        "n_primary_region": 146,
+        "n_supp_in_array": 699,
+        "n_clip_ge2kb_in_array": 0,
+        "n_span_any_500bp": 19,
+        "n_span_strict_1kb_mq20": 12,
+        "n_span_strict_maxindel_lt500": 12,
+        "n_span_strict_maxindel_lt1000": 12,
+        "span_strict_top": [
+          {
+            "qname": "ddddf9e2-039a-4c73-a646-981f9a603be9",
+            "pos": 15273631,
+            "end": 16001276,
+            "mapq": 60,
+            "rspan": 727646,
+            "net_indel": -220,
+            "max_indel": 11
+          },
+          {
+            "qname": "12d42a61-2970-4b5a-98b6-1d6773f039b0",
+            "pos": 15509264,
+            "end": 15813942,
+            "mapq": 60,
+            "rspan": 304679,
+            "net_indel": 37,
+            "max_indel": 9
+          },
+          {
+            "qname": "0cec8e17-c99a-470c-833a-7941d24a1a10",
+            "pos": 15482561,
+            "end": 15728258,
+            "mapq": 60,
+            "rspan": 245698,
+            "net_indel": -140,
+            "max_indel": 14
+          },
+          {
+            "qname": "aac5eab5-7afa-45df-9cb8-cd7fea20f867",
+            "pos": 15463499,
+            "end": 15708786,
+            "mapq": 46,
+            "rspan": 245288,
+            "net_indel": 128,
+            "max_indel": 194
+          },
+          {
+            "qname": "c57f4970-ec2b-4068-8ef4-eb9d5561e092",
+            "pos": 15504420,
+            "end": 15680877,
+            "mapq": 36,
+            "rspan": 176458,
+            "net_indel": 19,
+            "max_indel": 13
+          },
+          {
+            "qname": "768d0a93-506b-4ceb-b464-5a3c57a95dc4",
+            "pos": 15468143,
+            "end": 15630440,
+            "mapq": 27,
+            "rspan": 162298,
+            "net_indel": -91,
+            "max_indel": 13
+          },
+          {
+            "qname": "9b71b311-8da0-44a0-9f3b-8b6e50db95e7",
+            "pos": 15459147,
+            "end": 15611105,
+            "mapq": 20,
+            "rspan": 151959,
+            "net_indel": -29,
+            "max_indel": 6
+          },
+          {
+            "qname": "d5edc9bf-709c-4fd2-9995-be50e6c04923",
+            "pos": 15496988,
+            "end": 15636703,
+            "mapq": 31,
+            "rspan": 139716,
+            "net_indel": -15,
+            "max_indel": 8
+          }
+        ],
+        "depth_all_L": 49.28,
+        "depth_all_core": 36.99,
+        "depth_all_R": 27.34,
+        "depth_all_ratio": 0.966,
+        "depth_mq20_flank": 15.8,
+        "depth_mq20_core": 14.67,
+        "depth_mq20_ratio": 0.929
+      },
+      "hifi_bam": {
+        "bam_contig": "chr19_haplotype1-0000013",
+        "n_primary_region": 55,
+        "n_supp_in_array": 8,
+        "n_clip_ge2kb_in_array": 0,
+        "n_span_any_500bp": 0,
+        "n_span_strict_1kb_mq20": 0,
+        "n_span_strict_maxindel_lt500": 0,
+        "n_span_strict_maxindel_lt1000": 0,
+        "span_strict_top": [],
+        "depth_all_L": 7.54,
+        "depth_all_core": 10.1,
+        "depth_all_R": 5.4,
+        "depth_all_ratio": 1.56,
+        "depth_mq20_flank": 2.42,
+        "depth_mq20_core": 0.0,
+        "depth_mq20_ratio": 0.0
+      }
+    },
+    {
+      "label": "TH_046_HG01433_hap1",
+      "locus_id": "TH_046_HERVH_chr11_94345k",
+      "sample": "HG01433",
+      "hap": "hap1",
+      "n": 2,
+      "ctg": "haplotype1-0000005",
+      "s": 94096185,
+      "e": 94105999,
+      "lookup": true,
+      "skip_bam": true,
+      "arch": "L-I-L-I-L",
+      "span_bp": 9814,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 94080185,
+        "dist_nearest_R": null
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 34256185,
+        "dist_nearest_R": 15014001
+      },
+      "nucflag": {
+        "hits_pm10kb": [
+          {
+            "start": 93486576,
+            "end": 94689111,
+            "label": "correct",
+            "ov_core_bp": 9814
+          }
+        ],
+        "dist_nearest_L": 609609,
+        "dist_nearest_R": 583112
+      }
+    },
+    {
+      "label": "TH_097_HG00117_hap1",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "sample": "HG00117",
+      "hap": "hap1",
+      "n": 1,
+      "ctg": "haplotype1-0000015",
+      "s": 15572471,
+      "e": 15578345,
+      "lookup": true,
+      "skip_bam": true,
+      "arch": "L-I-L",
+      "span_bp": 5874,
+      "hifi_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 388471,
+        "dist_nearest_R": 773655
+      },
+      "ont_flagger_noHap": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 15564471,
+        "dist_nearest_R": 629655
+      },
+      "nucflag": {
+        "hits_pm10kb": [],
+        "dist_nearest_L": 876041,
+        "dist_nearest_R": 570202
+      }
+    }
+  ],
+  "quaak_r3_cnv_chm13_checks": {
+    "HG00117_hap2_TH_097": {
+      "sample": "HG00117",
+      "hap": "hap2",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "tag": "TH_097 n=12",
+      "chm13_coord": "chr19:46143938-46149812",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 42501052,
+          "end": 49928541,
+          "cn": 1,
+          "n_anchors": 8783
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG01433_hap2_TH_046": {
+      "sample": "HG01433",
+      "hap": "hap2",
+      "locus_id": "TH_046_HERVH_chr11_94345k",
+      "tag": "TH_046 n=8",
+      "chm13_coord": "chr11:94352759-94362571",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 93129060,
+          "end": 94352721,
+          "cn": 1,
+          "n_anchors": 1466
+        },
+        {
+          "start": 94358417,
+          "end": 94359949,
+          "cn": 7,
+          "n_anchors": 2
+        },
+        {
+          "start": 94363035,
+          "end": 97914245,
+          "cn": 1,
+          "n_anchors": 4823
+        }
+      ],
+      "cns": [
+        1,
+        7
+      ]
+    },
+    "HG01175_hap2_TH_097": {
+      "sample": "HG01175",
+      "hap": "hap2",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "tag": "TH_097 n=7",
+      "chm13_coord": "chr19:46143938-46149812",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 204742,
+          "end": 50727396,
+          "cn": 1,
+          "n_anchors": 56031
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG00232_hap1_TH_097": {
+      "sample": "HG00232",
+      "hap": "hap1",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "tag": "TH_097 n=7",
+      "chm13_coord": "chr19:46143938-46149812",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 204742,
+          "end": 61683801,
+          "cn": 1,
+          "n_anchors": 69303
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG00280_hap1_TH_097": {
+      "sample": "HG00280",
+      "hap": "hap1",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "tag": "TH_097 n=7",
+      "chm13_coord": "chr19:46143938-46149812",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 42289823,
+          "end": 61683801,
+          "cn": 1,
+          "n_anchors": 23341
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG02642_hap1_TH_084": {
+      "sample": "HG02642",
+      "hap": "hap1",
+      "locus_id": "TH_084_HERVH_chr17_11971k",
+      "tag": "TH_084 n=7",
+      "chm13_coord": "chr17:11879753-11884945",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 9992810,
+          "end": 13451594,
+          "cn": 1,
+          "n_anchors": 4855
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG02717_hap1_TH_097": {
+      "sample": "HG02717",
+      "hap": "hap1",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "tag": "TH_097 n=7",
+      "chm13_coord": "chr19:46143938-46149812",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 29782709,
+          "end": 52211253,
+          "cn": 1,
+          "n_anchors": 27656
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG01067_hap2_TH_097": {
+      "sample": "HG01067",
+      "hap": "hap2",
+      "locus_id": "TH_097_HERVH_chr19_43323k",
+      "tag": "TH_097 n=7",
+      "chm13_coord": "chr19:46143938-46149812",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 44162728,
+          "end": 50206102,
+          "cn": 1,
+          "n_anchors": 7117
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG04115_hap1_TH_176": {
+      "sample": "HG04115",
+      "hap": "hap1",
+      "locus_id": "TH_176_HML2_chr7_4582k",
+      "tag": "TH_176 n=6",
+      "chm13_coord": "chr7:4699539-4717514",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 209767,
+          "end": 5272091,
+          "cn": 1,
+          "n_anchors": 6675
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG03669_hap1_TH_176": {
+      "sample": "HG03669",
+      "hap": "hap1",
+      "locus_id": "TH_176_HML2_chr7_4582k",
+      "tag": "TH_176 n=5",
+      "chm13_coord": "chr7:4699539-4717514",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 135402,
+          "end": 10827488,
+          "cn": 1,
+          "n_anchors": 13483
+        }
+      ],
+      "cns": [
+        1
+      ]
+    },
+    "HG03239_hap1_TH_017": {
+      "sample": "HG03239",
+      "hap": "hap1",
+      "locus_id": "TH_017_HERVE_chr1_206052k",
+      "tag": "TH_017 n=4",
+      "chm13_coord": "chr1:205316520-205322913",
+      "status": "ok",
+      "overlaps_pm5kb": [
+        {
+          "start": 179001133,
+          "end": 248368568,
+          "cn": 1,
+          "n_anchors": 92834
+        }
+      ],
+      "cns": [
+        1
+      ]
+    }
+  }
+}

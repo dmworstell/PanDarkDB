@@ -675,7 +675,12 @@ class PanDarkHandler(BaseHTTPRequestHandler):
                 return self._send_json({"metric": doc.get("metric"), "samples": doc.get("samples", []), "results": doc.get("nonref_hervs", [])[:limit]})
             cols = doc.get("herv_cols", [])
             ci = {c: i for i, c in enumerate(cols)}
+            mc = ci.get("med_tot", ci.get("med_eff"))
+            cc = ci.get("cor_tot", ci.get("cor_eff"))
+            lc = ci.get("l2fc_tot", ci.get("l2fc_eff"))
             clade_f = (qs.get("clade", [""])[0] or "").strip()
+            ov_f = (qs.get("overlap_class", [""])[0] or "").strip()
+            id_f = (qs.get("ident", [""])[0] or "").strip()
             min_tpm = float(qs["min_tpm"][0]) if qs.get("min_tpm", [""])[0] else None
             min_l2 = float(qs["min_l2fc"][0]) if qs.get("min_l2fc", [""])[0] else None
             max_l2 = float(qs["max_l2fc"][0]) if qs.get("max_l2fc", [""])[0] else None
@@ -684,13 +689,19 @@ class PanDarkHandler(BaseHTTPRequestHandler):
             for r in doc.get("herv_rows", []):
                 if clade_f and r[ci["clade"]] != clade_f:
                     continue
-                if min_tpm is not None and max(r[ci["med_eff"]], r[ci["cor_eff"]]) < min_tpm:
+                if ov_f and "overlap_class" in ci and r[ci["overlap_class"]] != ov_f:
                     continue
-                if min_l2 is not None and r[ci["l2fc_eff"]] < min_l2:
+                if id_f:
+                    ic = ci.get("ident_tot", ci.get("identifiability"))
+                    if ic is not None and r[ic] != id_f:
+                        continue
+                if min_tpm is not None and max(r[mc], r[cc]) < min_tpm:
                     continue
-                if max_l2 is not None and r[ci["l2fc_eff"]] > max_l2:
+                if min_l2 is not None and r[lc] < min_l2:
                     continue
-                if ql and ql not in r[ci["id"]].lower() and ql not in r[ci["alias"]].lower():
+                if max_l2 is not None and r[lc] > max_l2:
+                    continue
+                if ql and ql not in r[ci["id"]].lower() and ql not in r[ci["alias"]].lower() and ("overlap_genes" not in ci or ql not in str(r[ci["overlap_genes"]]).lower()):
                     continue
                 out.append(dict(zip(cols, r)))
                 if len(out) >= limit:

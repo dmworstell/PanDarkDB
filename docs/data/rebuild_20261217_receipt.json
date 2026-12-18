@@ -13,9 +13,13 @@
     "pangenome_vcf": "hprc-v2.0-mc-grch38.wave.vcf.gz (231 diploid donors + CHM13)",
     "ms293_overlap": "232 donors overlapping HPRC-377 + 61 HGSVC3-only donors",
     "kcon_caller": "orf_analysis_rec8467.py (Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *)",
-    "telescope": "1.0.3",
-    "bowtie2": "2.5.1",
-    "samtools": "1.21"
+    "telescope": "1.0.3 (legacy baseline); telescope_fast 1.0.3-patched1 (C++17 + htslib + OpenMP, primary EM)",
+    "stringtie": "3.0.4-patched (upstream HEAD 7732116c9c + opt-in --keep-short-exons, --extend-guides, --respect-filters, float -j)",
+    "star": "2.7.11b (with on-the-fly GENCODE v49 --sjdbGTFfile --sjdbOverhang 100)",
+    "fastp": "0.23.2",
+    "bowtie2": "2.5.1 (Track 3a legacy smoke/baseline)",
+    "samtools": "1.21",
+    "recount3": "GTEx v8 + TCGA (111 groups, 28,858 OK samples, recount3_coverage_TPM)"
   },
   "before_counts": {
     "hml2_records": 316,
@@ -92,5 +96,97 @@
     "Y": 185,
     "AMBIG_NONE": 8,
     "XY_BOTH": 5
+  },
+  "expansion_20261217": {
+    "herv_clade_classifier_v2": {
+      "version": "v2_strict_boundary_repclass_gated",
+      "relabeled_rows": 61252,
+      "total_stitched_rows": 558279,
+      "primary_hervk_total": 7499,
+      "primary_hervk_by_clade": {
+        "HML-1": 618,
+        "HML-2": 1259,
+        "HML-3": 1014,
+        "HML-4": 639,
+        "HML-5": 819,
+        "HML-6": 503,
+        "HML-7": 227,
+        "HML-8": 2221,
+        "HML-9": 113,
+        "HML-10": 28,
+        "ERVK-other": 58
+      },
+      "primary_mer4_herv4": 9635,
+      "primary_mer41": 5696
+    },
+    "recount3_retro_tpm_atlas": {
+      "job_id": "8417997",
+      "metric": "recount3_coverage_TPM",
+      "n_groups": 111,
+      "n_samples_ok": 28858,
+      "n_features_full_pax": 3904920,
+      "n_features_indexed_web": 1127227,
+      "dna_repeats_included": 0,
+      "laml_excluded_from_default_cs_tier": true,
+      "web_total_mb": 173.22,
+      "web_n_files": 136,
+      "web_max_file": "features_sine_2.json.gz",
+      "web_max_file_mb": 3.8,
+      "n_exon_tx_links_gc49": 367028,
+      "n_cancer_junctions_retro": 65221,
+      "n_cancer_junctions_nonte_ge5": 51584,
+      "n_cancer_cassette_exons_retro": 14669,
+      "n_hml2_full_111grp": 1259,
+      "burn2022_median_tissue_spearman": 0.756
+    },
+    "public_kidney_medulla_dual": {
+      "job_ids": ["8420776", "8420973", "8425487", "8426432"],
+      "metric": "STAR_2.7.11b_plus_telescope_fast_dual_EM_TPM_eff",
+      "cohorts": ["PRJNA638927 (3 medulla + 3 cortex)", "PRJNA878298 (3 medulla + 3 cortex)"],
+      "n_samples": 12,
+      "inferred_strand_all": "None",
+      "n_nonzero_herv_and_nonref": 221240,
+      "n_compact_herv_kept": 35789,
+      "n_nonzero_nonref": 51,
+      "relabel_v1_to_v2_count": 23631,
+      "dual_cohort_reproducible_medulla_enriched": 2456,
+      "dual_cohort_reproducible_cortex_enriched": 323,
+      "overlap_class_counts_nonzero": {
+        "UNANNOTATED_NONEXONIC": 193325,
+        "EXONIZED_INTERNAL_OR_3P": 18123,
+        "ANNOTATED_TE_TRANSCRIPT": 4045,
+        "EXONIZED_5P_NON_TSS": 3528,
+        "TE_TSS_INITIATED": 2219
+      },
+      "recount3_gtex_v8_spearman_vs_total_ge100bp": {
+        "all_herv_medulla": 0.4096,
+        "all_herv_cortex": 0.4707,
+        "hml2_medulla": 0.6409,
+        "hml2_cortex": 0.7055
+      }
+    },
+    "tandem_herv_arrays_754hap": {
+      "job_ids": ["8412864", "8414179", "8425455", "8425456", "8427340"],
+      "n_loci": 228,
+      "n_haplotypes_scanned": 756,
+      "n_ok_calls": 155062,
+      "n_struct_reps": 850,
+      "n_loci_linked_recount3": 224,
+      "counts_by_class": {
+        "SINGLE_TO_TANDEM_POLYMORPHIC": 47,
+        "SEGDUP_ARRAY_POLYMORPHIC": 45,
+        "TRUE_DIRECT_TANDEM_FIXED": 35,
+        "SEGDUP_ARRAY_FIXED": 28,
+        "COMPLEX_OR_OTHER_SV": 21,
+        "NESTED_L1_OR_SVA_INSERTION": 20,
+        "SINGLE_COPY_INVARIANT": 19,
+        "TRUE_DIRECT_TANDEM_POLYMORPHIC": 13
+      },
+      "raw_bam_verified_extremes": 5,
+      "raw_bam_verification_receipt": "data_sources/rebuild_20261217/tandem_extreme_verification.json"
+    },
+    "spotcheck_total_passed": 300,
+    "spotcheck_total_checked": 300,
+    "spotcheck_seeds": [20261217, 202612172]
   }
 }

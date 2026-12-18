@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-17",
-  "release_id": "2026-12-17-79cfbcf2",
-  "release_short_id": "79cfbcf2",
+  "release_id": "2026-12-17-497dee9b",
+  "release_short_id": "497dee9b",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -127,8 +127,8 @@
     "expr_rc3_exon_tx_links": 367028,
     "expr_rc3_cancer_junctions_retro": 65221,
     "expr_rc3_cancer_cassette_exons_retro": 14669,
-    "tandem_herv_754hap_loci": 0,
-    "public_kidney_herv_rows": 0
+    "tandem_herv_754hap_loci": 228,
+    "public_kidney_herv_rows": 35789
   },
   "deduplication_note": "Default browser catalog displays 65,668 catalog records (identifier-deduplicated across files, NOT a count of distinct genomic loci or rows in a single SQLite table, because a transcript, an overlapping TE, an ORF, and a regulatory annotation can share a physical interval): 315 HML-2 records (103 with structural summaries: 99 localized + 4 unlocalized buckets) + 9,173 TE loci (9,358 total minus 185 IDs overlapping hml2_322.json) + 14,790 MEIs + 1,918 miRNAs + 17,277 lncRNAs + 14,699 pseudogenes + 7,391 ncORF records (7,380 distinct IDs; 11 appear in two tracks) + 29 other ncRNAs (1,992 total minus 1,963 overlapping lncRNA/pseudogene tables) + 76 epigenome leads. The optional 14,778 per-ORF TE rows (te_orfs_16013.json.gz) are separate. All 213 records in sololtr_217.json are folded into hml2_322.json (28) and te_loci.json.gz (185).",
   "orf_calling_rules": {
@@ -149,9 +149,13 @@
     "pangenome_vcf": "hprc-v2.0-mc-grch38.wave.vcf.gz (231 diploid donors + CHM13)",
     "ms293_overlap": "232 donors overlapping HPRC-377 + 61 HGSVC3-only donors",
     "kcon_caller": "orf_analysis_rec8467.py (Rec exon-2 boundary 8410..8467, 318 nt / 105 aa + *)",
-    "telescope": "1.0.3",
-    "bowtie2": "2.5.1",
-    "samtools": "1.21"
+    "telescope": "1.0.3 (legacy baseline); telescope_fast 1.0.3-patched1 (C++17 + htslib + OpenMP, primary EM)",
+    "stringtie": "3.0.4-patched (upstream HEAD 7732116c9c + opt-in --keep-short-exons, --extend-guides, --respect-filters, float -j)",
+    "star": "2.7.11b (with on-the-fly GENCODE v49 --sjdbGTFfile --sjdbOverhang 100)",
+    "fastp": "0.23.2",
+    "bowtie2": "2.5.1 (Track 3a legacy smoke/baseline)",
+    "samtools": "1.21",
+    "recount3": "GTEx v8 + TCGA (111 groups, 28,858 OK samples, recount3_coverage_TPM)"
   },
   "shards": {
     "herv": {
@@ -1070,7 +1074,7 @@
   "assets": {
     "index.html": {
       "bytes": 68723,
-      "sha256": "b91748e3b696230f58b3b93fbb02afdb2ce709097c14db0f34693c807e955265"
+      "sha256": "f2702884c526db7cc28ef1684bcd5366a57ad847631abaa1da2715f08bc15546"
     },
     "css/style.css": {
       "bytes": 42880,
@@ -1078,7 +1082,7 @@
     },
     "js/app.js": {
       "bytes": 526748,
-      "sha256": "790b65251b032afd944c79987bf01779b0fd1cfd47cf686850b11cd44e619d85"
+      "sha256": "4f00e4497947a4da13efff015c2e9470f782dde085fc233b93cd092a731543fb"
     }
   },
   "files": {
@@ -1229,6 +1233,13 @@
       "bytes": 680518,
       "sha256": "20dff276f07f464983ae4837233002ed13659d0cc8e905e49870e26d168941f0"
     },
+    "public_kidney_medulla_herv_tpm.json.gz": {
+      "record_unit": "public kidney medulla vs cortex HERV TPM profile",
+      "count": 35789,
+      "source_and_release": "Public normal human kidney RNA-seq (PRJNA638927 + PRJNA878298, n=12/12) quantified with STAR_2.7.11b_plus_telescope_fast_dual_EM_TPM_eff over unified 602,056-feature catalog (v2 clades)",
+      "bytes": 2530444,
+      "sha256": "0c59e6dda93b8f5908d0955c00fd498052074b9bc4124f11cbf08cb35bf43965"
+    },
     "rebuild_20261217_audit_removed_orfs.json.gz": {
       "record_unit": "archived removed legacy te_orfs row",
       "count": 274,
@@ -1240,8 +1251,8 @@
       "record_unit": "HPC rebuild verification receipt",
       "count": 1,
       "source_and_release": "Tufts Pax 2026-12-17 rebuild before/after counts, upstream versions, and applied fixes",
-      "bytes": 2688,
-      "sha256": "69f2a580f0fd99dbba65f6ebdf968ddeedb1f98df355a9c6cd268085e4a5804f"
+      "bytes": 6334,
+      "sha256": "6d821cc6813c7a78c8bf36dbf808b0d44319a8f12a8bec2d16de16d87375bb60"
     },
     "rescued_orfs.json.gz": {
       "record_unit": "GRCh38-disrupted rescued TE ORF",
@@ -1275,8 +1286,22 @@
       "record_unit": "summary document",
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-17 (generated from live docs/data/)",
-      "bytes": 11686,
-      "sha256": "d16e679f210d23a17ef5fcbe9a215b4b7175beb15e7a0a252df79acc574b0686"
+      "bytes": 11692,
+      "sha256": "f91e0cc2f715a75da30c17dc9dc992ef5b4f44bb899a33778cda1927f57e421e"
+    },
+    "tandem_754hap_allele_catalog.tsv.gz": {
+      "record_unit": "754-haplotype tandem HERV structural allele",
+      "count": 850,
+      "source_and_release": "Representative structural length-cluster alleles across 228 tandem/expansion HERV loci (L-I-L architecture, outer TSD, pairwise LTR divergence, 5-superpop counts)",
+      "bytes": 59782,
+      "sha256": "a1e1c6c91b533cec52c03ea114c38ab7a2da31bfefd178903e2b5899a861fde5"
+    },
+    "tandem_754hap_locus_summary.json.gz": {
+      "record_unit": "754-haplotype tandem/expansion HERV locus summary",
+      "count": 228,
+      "source_and_release": "HPRC Release 2-3 (754 phased haplotypes + GRCh38 + T2T-CHM13v2.0) structural resolution via minimap2 + RepeatMasker 4.2.4 -s + recount3 TPM cross-link",
+      "bytes": 33938,
+      "sha256": "d4be14fab45aa7f4664d0eada6911fdee7ceaa93bf521773376c9c3247dd1ca7"
     },
     "te_loci.json.gz": {
       "record_unit": "TE structural locus (pre-dedup)",
