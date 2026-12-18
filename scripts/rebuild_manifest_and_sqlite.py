@@ -44,6 +44,15 @@ def compute_release_short_id():
         fp = os.path.join(DATA, fname)
         if os.path.isfile(fp):
             h.update(f"data/{fname}:{sha256_file(fp)}\n".encode("utf-8"))
+    herv_dir = os.path.join(DATA, "shards", "herv")
+    if os.path.isdir(herv_dir):
+        for fn in sorted(os.listdir(herv_dir)):
+            if fn.endswith(".json.gz"):
+                fp = os.path.join(herv_dir, fn)
+                h.update(f"shards/herv/{fn}:{sha256_file(fp)}\n".encode("utf-8"))
+    expr_rec = os.path.join(DATA, "expr", "expr_build_receipt.json")
+    if os.path.isfile(expr_rec):
+        h.update(f"expr/expr_build_receipt.json:{sha256_file(expr_rec)}\n".encode("utf-8"))
     for rel in ("index.html", os.path.join("css", "style.css"), os.path.join("js", "app.js")):
         fp = os.path.join(DOCS, rel)
         if os.path.isfile(fp):
@@ -303,6 +312,13 @@ def main():
     hml2_rebuild = load_json("hml2_rebuild_754hap.json.gz") if os.path.isfile(os.path.join(DATA, "hml2_rebuild_754hap.json.gz")) else {}
     audit_removed = load_json("rebuild_20261217_audit_removed_orfs.json.gz") if os.path.isfile(os.path.join(DATA, "rebuild_20261217_audit_removed_orfs.json.gz")) else {}
     rebuild_receipt = load_json("rebuild_20261217_receipt.json") if os.path.isfile(os.path.join(DATA, "rebuild_20261217_receipt.json")) else {}
+    expr_dir = os.path.join(DATA, "expr")
+    expr_receipt = {}
+    if os.path.isfile(os.path.join(expr_dir, "expr_build_receipt.json")):
+        with open(os.path.join(expr_dir, "expr_build_receipt.json"), "r", encoding="utf-8") as fh:
+            expr_receipt = json.load(fh)
+    tandem_doc = load_json("tandem_754hap_locus_summary.json.gz") if os.path.isfile(os.path.join(DATA, "tandem_754hap_locus_summary.json.gz")) else {}
+    kidney_doc = load_json("public_kidney_medulla_herv_tpm.json.gz") if os.path.isfile(os.path.join(DATA, "public_kidney_medulla_herv_tpm.json.gz")) else {}
     old_summary = load_json("summary.json")
 
     # Deduplication accounting matching docs/js/app.js
@@ -462,6 +478,15 @@ def main():
             "hml2_depth_cnv_loci": len(hml2_depth),
             "segdup_depth_cnv_loci": len(segdup_depth.get("loci", {})),
             "fiberseq_fire_loci": len(fiberseq.get("loci", {})),
+            "expr_rc3_groups": expr_receipt.get("n_groups", 0),
+            "expr_rc3_samples_ok": expr_receipt.get("n_samples_ok", 0),
+            "expr_rc3_features_indexed": expr_receipt.get("n_features_indexed_web", 0),
+            "expr_rc3_features_full_pax": expr_receipt.get("n_features_full_pax", 0),
+            "expr_rc3_exon_tx_links": expr_receipt.get("n_exon_tx_links", 0),
+            "expr_rc3_cancer_junctions_retro": expr_receipt.get("n_cancer_junctions_retro", 0),
+            "expr_rc3_cancer_cassette_exons_retro": expr_receipt.get("n_cancer_cassette_exons_retro", 0),
+            "tandem_herv_754hap_loci": len(tandem_doc.get("loci", [])) if isinstance(tandem_doc, dict) else 0,
+            "public_kidney_herv_rows": len(kidney_doc.get("herv_rows", [])) if isinstance(kidney_doc, dict) else 0,
         },
         "ncorf_tracks": dict(sorted(ncorf_tracks.items())),
         "sqlite_table_counts": sqlite_counts,
@@ -510,6 +535,8 @@ def main():
         "hml2_depth_cnv.json": ("HML-2 depth-CNV locus", "Curated HML-2 read-depth CNV", len(hml2_depth)),
         "segdup_depth_cnv.json.gz": ("segdup locus depth-CNV summary", "1KGP (n=3,202) + HGSVC3 HiFiCNV (n=39) + HPRC Winnowmap HiFi (n=16)", len(segdup_depth.get("loci", {}))),
         "hml2_gtex_burn2022.json.gz": ("HML-2 GTEx v8 locus expression profile", "Burn et al. 2022 PLOS Biol (Telescope median TPM, n=13,812, 53 tissues)", len(hml2_gtex.get("median_tpm", {}))),
+        "tandem_754hap_locus_summary.json.gz": ("754-haplotype tandem/expansion HERV locus summary", "HPRC Release 2-3 (754 phased haplotypes + GRCh38 + T2T-CHM13v2.0) structural resolution via minimap2 + RepeatMasker 4.2.4 -s + recount3 TPM cross-link", len(tandem_doc.get("loci", [])) if isinstance(tandem_doc, dict) else 0),
+        "public_kidney_medulla_herv_tpm.json.gz": ("public kidney medulla vs cortex HERV TPM profile", f"Public normal human kidney RNA-seq (PRJNA638927 + PRJNA878298, n={kidney_doc.get('n_samples_done', 0)}/{kidney_doc.get('n_samples_total', 12)}) quantified with {kidney_doc.get('metric', 'EM TPM')} over unified 602,056-feature catalog (v2 clades)", len(kidney_doc.get("herv_rows", [])) if isinstance(kidney_doc, dict) else 0),
         "fasta_catalog.json": ("proteomics FASTA entry (JSON)", "HPRC non-ref & polymorphic dark-ORF proteomics FASTA", len(fasta_cat)),
         "pandark_hprc_proteomics.fasta": ("proteomics FASTA sequence", "HPRC non-ref & polymorphic dark-ORF proteomics FASTA", count_fasta(os.path.join(DATA, "pandark_hprc_proteomics.fasta"))),
         "cytobands_hg38.json": ("GRCh38 cytoband interval", "UCSC GRCh38 cytoBand", len(cytobands)),
@@ -555,6 +582,57 @@ def main():
                 shards_manifest["total_bytes"] += sz
                 shards_manifest["max_file_bytes"] = max(shards_manifest["max_file_bytes"], sz)
                 shards_manifest["file_count"] += 1
+
+    expr_manifest = None
+    if os.path.isdir(expr_dir) and expr_receipt:
+        em_files = {}
+        em_g = {}
+        em_tot = 0
+        em_max = 0
+        em_cnt = 0
+        for fn in sorted(os.listdir(expr_dir)):
+            fp = os.path.join(expr_dir, fn)
+            if not os.path.isfile(fp):
+                continue
+            sz = os.path.getsize(fp)
+            em_files[fn] = {"bytes": sz, "sha256": sha256_file(fp)}
+            em_tot += sz
+            em_max = max(em_max, sz)
+            em_cnt += 1
+        gdir = os.path.join(expr_dir, "g")
+        if os.path.isdir(gdir):
+            for fn in sorted(os.listdir(gdir)):
+                fp = os.path.join(gdir, fn)
+                if not os.path.isfile(fp):
+                    continue
+                sz = os.path.getsize(fp)
+                em_g[fn] = {"bytes": sz, "sha256": sha256_file(fp)}
+                em_tot += sz
+                em_max = max(em_max, sz)
+                em_cnt += 1
+        expr_manifest = {
+            "path": "docs/data/expr",
+            "build_date": expr_receipt.get("build_date", BUILD_DATE),
+            "metric": expr_receipt.get("metric"),
+            "clade_classifier_version": expr_receipt.get("clade_classifier_version"),
+            "n_groups": expr_receipt.get("n_groups"),
+            "n_samples_ok": expr_receipt.get("n_samples_ok"),
+            "n_features_full_pax": expr_receipt.get("n_features_full_pax"),
+            "n_features_indexed_web": expr_receipt.get("n_features_indexed_web"),
+            "k_by_class": expr_receipt.get("k_by_class"),
+            "tier_counts_full": expr_receipt.get("tier_counts_full"),
+            "tier_counts_indexed": expr_receipt.get("tier_counts_indexed"),
+            "n_exon_tx_links": expr_receipt.get("n_exon_tx_links"),
+            "n_cancer_junctions_retro": expr_receipt.get("n_cancer_junctions_retro"),
+            "n_cancer_junctions_nonte_ge5": expr_receipt.get("n_cancer_junctions_nonte_ge5"),
+            "n_cancer_cassette_exons_retro": expr_receipt.get("n_cancer_cassette_exons_retro"),
+            "laml_excluded_from_default_cs_tier": True,
+            "file_count": em_cnt,
+            "total_bytes": em_tot,
+            "max_file_bytes": em_max,
+            "files": em_files,
+            "group_shards": em_g,
+        }
 
     asset_sha256 = {}
     for rel in ("index.html", "css/style.css", "js/app.js"):
@@ -608,6 +686,7 @@ def main():
         },
         "upstream_versions": rebuild_receipt.get("upstream_versions", {}),
         "shards": shards_manifest,
+        "expr": expr_manifest,
         "sqlite": {
             "path": "api/pandarkdb.sqlite",
             "bytes": os.path.getsize(SQLITE_PATH),

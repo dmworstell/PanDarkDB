@@ -1,0 +1,224 @@
+{
+  "build_date": "2026-12-17",
+  "metric": "recount3_coverage_TPM",
+  "clade_classifier_version": "v2_strict_boundary_repclass_gated",
+  "n_groups": 111,
+  "n_samples_ok": 28858,
+  "n_features_full_pax": 3904920,
+  "n_features_indexed_web": 1127227,
+  "k_by_class": {
+    "GENE": 71810,
+    "LTR": 238363,
+    "LINE": 341455,
+    "SINE": 471832,
+    "Retroposon": 3604,
+    "PLE": 163
+  },
+  "tier_counts_full": {
+    "GENE::LOW": 28426,
+    "GENE::CANCER_SPECIFIC_STRICT": 116,
+    "GENE::CANCER_TESTIS_OR_PIT": 327,
+    "GENE::CANCER_ENRICHED": 775,
+    "GENE::TESTIS_SPECIFIC": 3312,
+    "GENE::TISSUE_ENRICHED": 9808,
+    "GENE::BROAD_SOMATIC": 35890,
+    "LTR::LOW": 448022,
+    "LTR::CANCER_SPECIFIC_STRICT": 1278,
+    "LTR::CANCER_TESTIS_OR_PIT": 762,
+    "LTR::CANCER_ENRICHED": 820,
+    "LTR::TESTIS_SPECIFIC": 5447,
+    "LTR::TISSUE_ENRICHED": 36506,
+    "LTR::BROAD_SOMATIC": 30247,
+    "LINE::LOW": 1304164,
+    "LINE::CANCER_SPECIFIC_STRICT": 3818,
+    "LINE::CANCER_TESTIS_OR_PIT": 1198,
+    "LINE::CANCER_ENRICHED": 1390,
+    "LINE::TESTIS_SPECIFIC": 8915,
+    "LINE::TISSUE_ENRICHED": 112520,
+    "LINE::BROAD_SOMATIC": 108669,
+    "SINE::LOW": 1404796,
+    "SINE::CANCER_SPECIFIC_STRICT": 3752,
+    "SINE::CANCER_TESTIS_OR_PIT": 1465,
+    "SINE::CANCER_ENRICHED": 1906,
+    "SINE::TESTIS_SPECIFIC": 11750,
+    "SINE::TISSUE_ENRICHED": 154453,
+    "SINE::BROAD_SOMATIC": 176713,
+    "Retroposon::LOW": 4700,
+    "Retroposon::CANCER_SPECIFIC_STRICT": 25,
+    "Retroposon::CANCER_TESTIS_OR_PIT": 23,
+    "Retroposon::CANCER_ENRICHED": 342,
+    "Retroposon::TESTIS_SPECIFIC": 63,
+    "Retroposon::TISSUE_ENRICHED": 843,
+    "Retroposon::BROAD_SOMATIC": 976,
+    "PLE::LOW": 575,
+    "PLE::CANCER_SPECIFIC_STRICT": 2,
+    "PLE::CANCER_TESTIS_OR_PIT": 1,
+    "PLE::CANCER_ENRICHED": 1,
+    "PLE::TESTIS_SPECIFIC": 4,
+    "PLE::TISSUE_ENRICHED": 46,
+    "PLE::BROAD_SOMATIC": 74
+  },
+  "tier_counts_indexed": {
+    "GENE::LOW": 21582,
+    "GENE::CANCER_SPECIFIC_STRICT": 116,
+    "GENE::CANCER_TESTIS_OR_PIT": 327,
+    "GENE::CANCER_ENRICHED": 775,
+    "GENE::TESTIS_SPECIFIC": 3312,
+    "GENE::TISSUE_ENRICHED": 9808,
+    "GENE::BROAD_SOMATIC": 35890,
+    "LTR::LOW": 163303,
+    "LTR::CANCER_SPECIFIC_STRICT": 1278,
+    "LTR::CANCER_TESTIS_OR_PIT": 762,
+    "LTR::CANCER_ENRICHED": 820,
+    "LTR::TESTIS_SPECIFIC": 5447,
+    "LTR::TISSUE_ENRICHED": 36506,
+    "LTR::BROAD_SOMATIC": 30247,
+    "LINE::LOW": 104945,
+    "LINE::CANCER_SPECIFIC_STRICT": 3818,
+    "LINE::CANCER_TESTIS_OR_PIT": 1198,
+    "LINE::CANCER_ENRICHED": 1390,
+    "LINE::TESTIS_SPECIFIC": 8915,
+    "LINE::TISSUE_ENRICHED": 112520,
+    "LINE::BROAD_SOMATIC": 108669,
+    "SINE::LOW": 121793,
+    "SINE::CANCER_SPECIFIC_STRICT": 3752,
+    "SINE::CANCER_TESTIS_OR_PIT": 1465,
+    "SINE::CANCER_ENRICHED": 1906,
+    "SINE::TESTIS_SPECIFIC": 11750,
+    "SINE::TISSUE_ENRICHED": 154453,
+    "SINE::BROAD_SOMATIC": 176713,
+    "Retroposon::LOW": 1332,
+    "Retroposon::CANCER_SPECIFIC_STRICT": 25,
+    "Retroposon::CANCER_TESTIS_OR_PIT": 23,
+    "Retroposon::CANCER_ENRICHED": 342,
+    "Retroposon::TESTIS_SPECIFIC": 63,
+    "Retroposon::TISSUE_ENRICHED": 843,
+    "Retroposon::BROAD_SOMATIC": 976,
+    "PLE::LOW": 35,
+    "PLE::CANCER_SPECIFIC_STRICT": 2,
+    "PLE::CANCER_TESTIS_OR_PIT": 1,
+    "PLE::CANCER_ENRICHED": 1,
+    "PLE::TESTIS_SPECIFIC": 4,
+    "PLE::TISSUE_ENRICHED": 46,
+    "PLE::BROAD_SOMATIC": 74
+  },
+  "n_exon_tx_links": 367028,
+  "n_cancer_junctions_retro": 65221,
+  "n_cancer_junctions_nonte_ge5": 51584,
+  "n_cancer_cassette_exons_retro": 14669,
+  "n_hml2_full_111grp": 1259,
+  "web_total_mb": 173.22,
+  "web_group_shards_111_mb": 118.52,
+  "web_max_file": "features_sine_2.json.gz",
+  "web_max_file_mb": 3.8,
+  "web_n_files": 136,
+  "feature_shards": [
+    {
+      "file": "features_genes.json.gz",
+      "part": "genes",
+      "rows": 71810,
+      "bytes": 2851780
+    },
+    {
+      "file": "features_line_0.json.gz",
+      "part": "line",
+      "rows": 100000,
+      "bytes": 3936797
+    },
+    {
+      "file": "features_line_1.json.gz",
+      "part": "line",
+      "rows": 100000,
+      "bytes": 3970469
+    },
+    {
+      "file": "features_line_2.json.gz",
+      "part": "line",
+      "rows": 100000,
+      "bytes": 3955136
+    },
+    {
+      "file": "features_line_3.json.gz",
+      "part": "line",
+      "rows": 41455,
+      "bytes": 1639852
+    },
+    {
+      "file": "features_ltr_0.json.gz",
+      "part": "ltr",
+      "rows": 100000,
+      "bytes": 3749392
+    },
+    {
+      "file": "features_ltr_1.json.gz",
+      "part": "ltr",
+      "rows": 100000,
+      "bytes": 3728940
+    },
+    {
+      "file": "features_ltr_2.json.gz",
+      "part": "ltr",
+      "rows": 38363,
+      "bytes": 1431795
+    },
+    {
+      "file": "features_sine_0.json.gz",
+      "part": "sine",
+      "rows": 100000,
+      "bytes": 3944583
+    },
+    {
+      "file": "features_sine_1.json.gz",
+      "part": "sine",
+      "rows": 100000,
+      "bytes": 3974138
+    },
+    {
+      "file": "features_sine_2.json.gz",
+      "part": "sine",
+      "rows": 100000,
+      "bytes": 3981743
+    },
+    {
+      "file": "features_sine_3.json.gz",
+      "part": "sine",
+      "rows": 100000,
+      "bytes": 3975127
+    },
+    {
+      "file": "features_sine_4.json.gz",
+      "part": "sine",
+      "rows": 71832,
+      "bytes": 2863524
+    },
+    {
+      "file": "features_sva_ple.json.gz",
+      "part": "sva_ple",
+      "rows": 3767,
+      "bytes": 167124
+    }
+  ],
+  "exon_link_shards": [
+    {
+      "file": "exonized_tx_links_0.json.gz",
+      "rows": 100000,
+      "bytes": 2450030
+    },
+    {
+      "file": "exonized_tx_links_1.json.gz",
+      "rows": 100000,
+      "bytes": 1994342
+    },
+    {
+      "file": "exonized_tx_links_2.json.gz",
+      "rows": 100000,
+      "bytes": 2001462
+    },
+    {
+      "file": "exonized_tx_links_3.json.gz",
+      "rows": 67028,
+      "bytes": 1358393
+    }
+  ],
+  "elapsed_sec": 701.5
+}

@@ -625,6 +625,33 @@ vm.runInNewContext(body, ctx);
                 st = json.loads(resp.read())
                 self.assertGreaterEqual(len(st["results"]), 1)
                 self.assertEqual(st["shard_total"], 80685)
+            # alt_fix_unplaced column-offset check
+            with urlopen(f"http://127.0.0.1:{port}/api/shards/herv?chrom=alt_fix_unplaced&limit=2") as resp:
+                self.assertEqual(resp.status, 200)
+                af = json.loads(resp.read())["results"]
+                self.assertEqual(len(af), 2)
+                self.assertIsInstance(af[0]["start"], int)
+                self.assertIsInstance(af[0]["end"], int)
+                self.assertEqual(af[0]["cytoband"], "alt_or_unplaced")
+            # Expansion expression endpoints
+            with urlopen(f"http://127.0.0.1:{port}/api/expr/groups") as resp:
+                eg = json.loads(resp.read())
+                self.assertEqual(eg["n_groups"], 111)
+                laml = next(g for g in eg["groups"] if g["code"] == "TCGA_TUM::LAML")
+                self.assertTrue(laml["exclude_from_default_cs_tier"])
+            with urlopen(f"http://127.0.0.1:{port}/api/expr/search?cls=LTR&tier=CANCER_SPECIFIC_STRICT&limit=5") as resp:
+                es = json.loads(resp.read())
+                self.assertEqual(es["matched"], 1278)
+                self.assertEqual(len(es["results"]), 5)
+            with urlopen(f"http://127.0.0.1:{port}/api/expr/junctions?type=retro&tier=CANCER_SPECIFIC_STRICT&limit=3") as resp:
+                ej = json.loads(resp.read())
+                self.assertEqual(len(ej["results"]), 3)
+            with urlopen(f"http://127.0.0.1:{port}/api/expr/exonized?gene=WASH7P&limit=3") as resp:
+                ee = json.loads(resp.read())
+                self.assertGreaterEqual(len(ee["results"]), 1)
+            with urlopen(f"http://127.0.0.1:{port}/api/expr/locus?f_id=0") as resp:
+                el = json.loads(resp.read())
+                self.assertEqual(len(el["profile"]), 111)
         finally:
             srv.shutdown()
             srv.server_close()
@@ -689,6 +716,66 @@ vm.runInNewContext(body, ctx);
                 for fn in fns:
                     fp = os.path.join(dp, fn)
                     self.assertLess(os.path.getsize(fp), 50 * 1024 * 1024, fp)
+
+    def test_expansion_20261217_clades_and_expr(self):
+        # v2 HERV clade classifier parity across all 26 HERV shards
+        hdir = os.path.join(DATA, "shards", "herv")
+        clade_prim = Counter()
+        total_prim = 0
+        for fn in sorted(os.listdir(hdir)):
+            if not fn.endswith(".herv.json.gz") or fn == "alt_fix_unplaced.herv.json.gz":
+                continue
+            with gzip.open(os.path.join(hdir, fn), "rt", encoding="utf-8") as fh:
+                for r in json.load(fh):
+                    clade_prim[r[5]] += 1
+                    total_prim += 1
+        self.assertEqual(total_prim, 523082)
+        self.assertEqual(clade_prim["HML-2"], 1259)
+        self.assertEqual(clade_prim["HML-6"], 503)
+        self.assertEqual(clade_prim["HML-7"], 227)
+        self.assertEqual(clade_prim["HML-8"], 2221)
+        self.assertEqual(clade_prim["MER41"], 5696)
+        self.assertEqual(clade_prim["MER4/HERV-4"], 9635)
+        hervk_sum = sum(clade_prim[f"HML-{i}"] for i in range(1, 11)) + clade_prim["ERVK-other"]
+        self.assertEqual(hervk_sum, 7499)
+
+        # Manifest & receipt checks for recount3 111-group retrotransposon TPM bundle
+        em = self.manifest.get("expr")
+        self.assertIsNotNone(em)
+        self.assertEqual(em["metric"], "recount3_coverage_TPM")
+        self.assertEqual(em["clade_classifier_version"], "v2_strict_boundary_repclass_gated")
+        self.assertEqual(em["n_groups"], 111)
+        self.assertEqual(em["n_samples_ok"], 28858)
+        self.assertEqual(em["file_count"], 136)
+        self.assertEqual(len(em["group_shards"]), 111)
+        self.assertLess(em["max_file_bytes"], 10 * 1024 * 1024)
+        self.assertTrue(em["laml_excluded_from_default_cs_tier"])
+        # Exact parity between full and indexed counts for every non-LOW tier
+        for k, v in em["tier_counts_full"].items():
+            if "::LOW" in k:
+                continue
+            self.assertEqual(em["tier_counts_indexed"][k], v, k)
+        # No DNA/RC/Unknown classes in vocab
+        edir = os.path.join(DATA, "expr")
+        with open(os.path.join(edir, "vocab.json"), "r", encoding="utf-8") as fh:
+            vocab = json.load(fh)
+        self.assertEqual(vocab["top_class"], ["GENE", "LTR", "LINE", "SINE", "Retroposon", "PLE"])
+        # Spot-check binary shard raw lengths for Kidney - Medulla (032) and LAML (067)
+        exp_raw = 3 * em["n_features_indexed_web"]
+        for gid in ("000", "032", "067", "110"):
+            with gzip.open(os.path.join(edir, "g", f"{gid}.bin.gz"), "rb") as fh:
+                raw = fh.read()
+            self.assertEqual(len(raw), exp_raw, gid)
+        # Optional tandem HERV & public kidney checks when present
+        tp = os.path.join(DATA, "tandem_754hap_locus_summary.json.gz")
+        if os.path.isfile(tp):
+            td = load_json("tandem_754hap_locus_summary.json.gz")
+            self.assertGreaterEqual(len(td.get("loci", [])), 200)
+        kp = os.path.join(DATA, "public_kidney_medulla_herv_tpm.json.gz")
+        if os.path.isfile(kp):
+            kd = load_json("public_kidney_medulla_herv_tpm.json.gz")
+            self.assertEqual(kd.get("n_samples_done"), 12)
+            self.assertGreater(len(kd.get("herv_rows", [])), 100)
 
 
 if __name__ == "__main__":
