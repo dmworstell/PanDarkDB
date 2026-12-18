@@ -6,9 +6,8 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=fc8f7222';
+  const EXPR_REL_STAMP = '?r=b53fca06';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
-  const MAX_EXPORT_ROWS = 25000;
   const GROUP_BIN_LRU_MAX = 24;
 
   const FEATURE_SHARD_FILES = {
@@ -191,28 +190,55 @@
   }
 
   function exportTsv(filename, header, rows, totalRows = null, meta = null) {
-    const total = (totalRows != null && Number.isFinite(Number(totalRows))) ? Number(totalRows) : rows.length;
-    const capped = total > MAX_EXPORT_ROWS || rows.length > MAX_EXPORT_ROWS;
-    const slice = rows.length > MAX_EXPORT_ROWS ? rows.slice(0, MAX_EXPORT_ROWS) : rows;
+    const CHUNK_ROWS = 4096;
+    const ESC_RE = /[\t\r\n]/;
+    const ESC_ALL_RE = /[\t\r\n]+/g;
+    const escCell = v => {
+      if (v == null) return '';
+      const t = typeof v;
+      if (t === 'number' || t === 'boolean') return String(v);
+      const s = t === 'string' ? v : String(v);
+      return ESC_RE.test(s) ? s.replace(ESC_ALL_RE, ' ') : s;
+    };
+    const mapRow = (meta && typeof meta.mapRow === 'function') ? meta.mapRow : null;
+    const nRows = rows ? rows.length : 0;
+    const total = (totalRows != null && Number.isFinite(Number(totalRows))) ? Number(totalRows) : nRows;
     const rel = (meta && meta.release) || (typeof PAN_RELEASE_ID !== 'undefined' ? PAN_RELEASE_ID : 'unknown');
     const asm = (meta && meta.assembly) || 'GRCh38.p14';
-    const filt = (meta && meta.filters) ? String(meta.filters).replace(/[\r\n]+/g, ' ') : 'none (default)';
-    const lines = [
-      `# source: PanDarkDB`,
-      `# release: ${rel}`,
-      `# assembly: ${asm}`,
-      `# exported_rows: ${slice.length} / total_matching_rows: ${total}`,
-      `# filters: ${filt}`,
+    const filt = (meta && meta.filters) ? String(meta.filters).replace(ESC_ALL_RE, ' ') : 'none (default)';
+    const parts = [
+      `# source: PanDarkDB\n` +
+      `# release: ${rel}\n` +
+      `# assembly: ${asm}\n` +
+      `# exported_rows: ${nRows} / total_matching_rows: ${total}\n` +
+      `# filters: ${filt}\n` +
+      `# format: TSV (lines starting with '#' are metadata comments; skip with comment='#' in pandas/R)\n` +
+      header.map(escCell).join('\t') + '\n',
     ];
-    if (capped) {
-      lines.push(`# warning: Truncated to ${slice.length.toLocaleString()} of ${total.toLocaleString()} matching rows (browser export cap). Refine filters, paginate via local api/server.py (?limit=10000&offset=0), or download full shards from docs/data/expr/ (/api/files/expr/...).`);
+    let buf = [];
+    for (let i = 0; i < nRows; i++) {
+      const cols = mapRow ? mapRow(rows[i], i) : rows[i];
+      const nCols = cols.length;
+      if (nCols === 0) {
+        buf.push('');
+      } else {
+        let line = escCell(cols[0]);
+        for (let j = 1; j < nCols; j++) line += '\t' + escCell(cols[j]);
+        buf.push(line);
+      }
+      if (buf.length >= CHUNK_ROWS) {
+        parts.push(buf.join('\n') + '\n');
+        buf = [];
+      }
     }
-    lines.push(`# format: TSV (lines starting with '#' are metadata comments; skip with comment='#' in pandas/R)`);
-    lines.push(header.join('\t'));
-    for (let i = 0; i < slice.length; i++) {
-      lines.push(slice[i].map(v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ')).join('\t'));
+    if (buf.length) {
+      parts.push(buf.join('\n') + '\n');
+      buf = [];
     }
-    dl(filename, lines.join('\n') + '\n', 'text/tab-separated-values');
+    const mime = 'text/tab-separated-values;charset=utf-8';
+    const payload = typeof Blob === 'function' ? new Blob(parts, { type: mime }) : parts.join('');
+    dl(filename, payload, mime);
+    return { filename, exportedRows: nRows, totalRows: total, chunks: parts.length };
   }
 
   function findCatalogRecord(chrom, start, end, locusId, ensg, refBuild = 'GRCh38', strand = '') {
@@ -818,16 +844,38 @@
     }
   }
 
+  let _exCatSlotSeq = 0;
+  function hydrateExprCatalogSlot(tok, chrom, start, end, locusId, ensg, strand) {
+    const needCat = typeof DB === 'undefined' || !Array.isArray(DB.unified) || !DB.unified.length
+      || (typeof window.isPanCatalogFull === 'function' && !window.isPanCatalogFull());
+    const needDet = typeof window.isPanDetailReady === 'function' && !window.isPanDetailReady();
+    if (!needCat && !needDet) return;
+    const waitP = needCat && window.panCatalogReady
+      ? window.panCatalogReady.then(() => (typeof window.panDetailReady === 'function' ? window.panDetailReady() : null))
+      : (typeof window.panDetailReady === 'function' ? window.panDetailReady() : null);
+    if (!waitP) return;
+    waitP.then(() => {
+      const btnEl = document.querySelector(`[data-ex-cb="${tok}"]`);
+      const schEl = document.querySelector(`[data-ex-cs="${tok}"]`);
+      if (!btnEl && !schEl) return;
+      const m = findCatalogMatch(chrom, start, end, locusId, ensg, 'GRCh38', strand);
+      const rec = (m && (m.kind === 'exact_id' || m.kind === 'same_locus')) ? m.rec : null;
+      if (btnEl) btnEl.innerHTML = renderCatalogLinkBtn(m);
+      if (schEl) schEl.innerHTML = rec ? renderCatSchematicForExpr(rec) : '';
+    }).catch(() => {});
+  }
+
   // --- Feature Drawer (from Expression & Exons tab) ---
   function openHml2ExprDrawer(entry, navOpts = null) {
     const gm = CACHE.groupsMeta;
     const loc = entry.loc;
+    const catTok = ++_exCatSlotSeq;
     const catMatch = findCatalogMatch(loc.chrom, loc.start, loc.end, loc.id, null, 'GRCh38', loc.strand);
     const catRec = (catMatch && (catMatch.kind === 'exact_id' || catMatch.kind === 'same_locus')) ? catMatch.rec : null;
     const catSchem = renderCatSchematicForExpr(catRec);
     const drawerState = { scale: 'log', sort: 'val', expandAll: true };
     const topG = entry.topTumG >= 0 ? gm.groups[entry.topTumG] : null;
-    const renderBody = () => `${catSchem}<div class="sheet-sec"><h4>Locus summary</h4>
+    const renderBody = () => `<div data-ex-cs="${catTok}">${catSchem}</div><div class="sheet-sec"><h4>Locus summary</h4>
       <dl class="kv">
         <dt>Locus ID</dt><dd class="mono">${esc(loc.id)}</dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(loc.chrom)}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()} (${esc(loc.strand)}) &middot; ${fmtBp(loc.bp)}</dd>
@@ -838,7 +886,7 @@
         <dt>Testis / Pituitary</dt><dd>${fmtTpm(entry.testis)} / ${fmtTpm(entry.pit)} TPM</dd>
       </dl>
       <div class="link-bar" style="margin-top:8px;">
-        ${renderCatalogLinkBtn(catMatch)}
+        <span data-ex-cb="${catTok}">${renderCatalogLinkBtn(catMatch)}</span>
         <a class="act-link" href="${ucscLink(loc.chrom, loc.start, loc.end)}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a>
       </div>
     </div>
@@ -854,6 +902,7 @@
 
     const drTitle = (catRec && catRec.kind === 'hml2') ? `${catRec.name} · ${loc.id}` : loc.id;
     openExprDrawer(drTitle, `HML-2 · ${loc.chrom}:${loc.start.toLocaleString()}–${loc.end.toLocaleString()}`, renderBody(), () => openHml2ExprDrawer(entry, { fromBack: true }), navOpts);
+    hydrateExprCatalogSlot(catTok, loc.chrom, loc.start, loc.end, loc.id, null, loc.strand);
     const bind = () => {
       const box = document.getElementById('ex-dr-prof');
       if (box) {
@@ -890,6 +939,7 @@
     const maxTum = decodeU16Tpm(row[18]), topPct1 = row[19] / 2;
     const maxSom = decodeU16Tpm(row[20]), maxNorm = decodeU16Tpm(row[21]);
     const testis = decodeU16Tpm(row[22]), pit = decodeU16Tpm(row[23]);
+    const catTok = ++_exCatSlotSeq;
     const catMatch = findCatalogMatch(chrom, start, end, id, cls === 'GENE' ? id : null, 'GRCh38', strand);
     const catRec = (catMatch && (catMatch.kind === 'exact_id' || catMatch.kind === 'same_locus')) ? catMatch.rec : null;
     const catSchem = renderCatSchematicForExpr(catRec);
@@ -903,7 +953,7 @@
     if (flags & 16) flagLabels.push('CS cassette');
 
     const drawerState = { scale: 'log', sort: 'val', expandAll: true };
-    const html = `${catSchem}<div class="sheet-sec"><h4>Feature summary</h4>
+    const html = `<div data-ex-cs="${catTok}">${catSchem}</div><div class="sheet-sec"><h4>Feature summary</h4>
       <dl class="kv">
         <dt>Feature ID</dt><dd class="mono">${esc(id)} <span class="note-line">(f_id ${fId})</span></dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}</dd>
@@ -914,7 +964,7 @@
         <dt>Testis / Pituitary</dt><dd>${fmtTpm(testis)} / ${fmtTpm(pit)} TPM</dd>
       </dl>
       <div class="link-bar" style="margin-top:8px;">
-        ${renderCatalogLinkBtn(catMatch)}
+        <span data-ex-cb="${catTok}">${renderCatalogLinkBtn(catMatch)}</span>
         <a class="act-link" href="${ucscLink(chrom, start, end)}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a>
       </div>
     </div>
@@ -936,6 +986,7 @@
     </details>` : ''}`;
 
     openExprDrawer(title, `${cls} · ${chrom}:${start.toLocaleString()}–${end.toLocaleString()}`, html, () => openIndexedFeatureDrawer(row, { fromBack: true }), navOpts);
+    hydrateExprCatalogSlot(catTok, chrom, start, end, id, cls === 'GENE' ? id : null, strand);
 
     const renderVec = (vec) => {
       const box = document.getElementById('ex-dr-idx-prof');
@@ -1272,14 +1323,17 @@
       add('cls', cls);
       if (cls === 'ltr') add('clade', document.getElementById('ef-clade')?.value);
       add('tier', document.getElementById('ef-tier')?.value);
-      add('grp', document.getElementById('ef-grp')?.value);
+      const grpVal = document.getElementById('ef-grp')?.value;
+      add('grp', grpVal);
       add('top', document.getElementById('ef-top')?.value);
-      add('min_gtpm', document.getElementById('ef-min-gtpm')?.value);
-      add('min_gpct', document.getElementById('ef-min-gpct')?.value);
+      if (grpVal) {
+        add('min_gtpm', document.getElementById('ef-min-gtpm')?.value);
+        add('min_gpct', document.getElementById('ef-min-gpct')?.value);
+      }
       add('min_tum', document.getElementById('ef-min-tum')?.value);
       add('max_som', document.getElementById('ef-max-som')?.value);
       const fl = [['ef-f-exon', 'exon'], ['ef-f-tss', 'tss'], ['ef-f-cds', 'cds'], ['ef-f-junc', 'junc'], ['ef-f-cass', 'cass']]
-        .filter(([id]) => document.getElementById(id)?.checked).map(([, n]) => n);
+        .filter(([id]) => !(id === 'ef-f-tss' && cls === 'hml2') && document.getElementById(id)?.checked).map(([, n]) => n);
       if (fl.length) add('flags', fl.join(','));
       add('sort', document.getElementById('ef-sort')?.value);
       add('q', (document.getElementById('ef-q')?.value || '').trim());
@@ -1312,8 +1366,39 @@
       add('sort', document.getElementById('kd-sort')?.value);
       add('q', (document.getElementById('kd-q')?.value || '').trim());
     } else if (sub === 'shards') {
-      add('ds', STATE.shards.ds);
-      add('chrom', STATE.shards.chrom);
+      const ds = STATE.shards.ds;
+      add('ds', ds);
+      if (ds === 'herv' || ds === 'te') add('chrom', STATE.shards.chrom);
+      const sVal = (document.getElementById('sh-s')?.value || '').trim();
+      const eVal = (document.getElementById('sh-e')?.value || '').trim();
+      if (sVal !== '') add('start', sVal);
+      if (eVal !== '') add('end', eVal);
+      if (ds === 'herv') {
+        add('clade', document.getElementById('sh-clade')?.value);
+        add('struct', document.getElementById('sh-struct')?.value);
+      } else if (ds === 'te') {
+        const teEl = document.getElementById('sh-tecls');
+        const teRaw = teEl ? teEl.value : '';
+        if (teRaw !== '') {
+          const teIdx = parseInt(teRaw, 10);
+          const teLbl = (CACHE.teVocab && CACHE.teVocab.classes && CACHE.teVocab.classes[teIdx]) || teEl.selectedOptions?.[0]?.text || teRaw;
+          add('rm_class', teLbl);
+        }
+      } else if (ds === 'hml2') {
+        add('pcls', document.getElementById('sh-pcls')?.value);
+      } else if (ds === 'nhrep') {
+        add('mech', document.getElementById('sh-nhmech')?.value);
+        add('cls', document.getElementById('sh-nhcls')?.value);
+        const minN = parseInt(document.getElementById('sh-nhn')?.value, 10) || 1;
+        if (minN > 1) add('min_copies', minN);
+        const minDl = parseInt(document.getElementById('sh-nhdl')?.value, 10) || 0;
+        if (minDl > 0) add('min_abs_dl', minDl);
+        const polyEl = document.getElementById('sh-nhpoly');
+        if (polyEl) add('poly_only', polyEl.checked ? '1' : '0');
+        if (document.getElementById('sh-nhnosd')?.checked) add('exclude_segdup', '1');
+      } else if (ds === 'nonref') {
+        add('cls', document.getElementById('sh-nrcls')?.value);
+      }
       add('q', (document.getElementById('sh-q')?.value || '').trim());
     }
     return parts.join('; ') || 'none (default)';
@@ -1529,6 +1614,16 @@
       return;
     }
     STATE.exprInited = true;
+    const wantSub = _pendingExprParams?.get('sub') || 'features';
+    const wantCls = _pendingExprParams?.get('cls') || 'hml2';
+    if (wantSub === 'features' && wantCls === 'hml2') {
+      loadHml2Full().catch(() => {});
+    } else if (wantSub === 'splicing') {
+      const wantDs = _pendingExprParams?.get('ds') || 'retro';
+      if (['retro', 'nonte', 'cassette'].includes(wantDs)) loadSplicing(wantDs).catch(() => {});
+    } else if (wantSub === 'kidney') {
+      loadKidney().catch(() => {});
+    }
     const { gm, vocab } = await loadGroupsAndVocab();
     const nGtex = gm.groups.filter(g => g.source === 'gtex').length;
     const nTum = gm.groups.filter(g => g.source === 'tcga_tumor').length;
@@ -1864,6 +1959,7 @@
       _pendingExprParams = null;
       await onExprClassChange(1);
     }
+    if (typeof window.__panNotifyExprFirstReady === 'function') window.__panNotifyExprFirstReady();
   };
 
   function switchExprSub(sub, skipAutoRun = false) {
@@ -2167,19 +2263,23 @@
     }
     const hdr = ['f_id', 'id', 'chrom', 'start', 'end', 'strand', 'bp', 'clade', 'subfamily', 'structure', 'tier', 'top_tcga_tumor', 'max_tum_tpm', 'top_tum_pct_gt1', 'max_somatic_tpm', 'max_tcga_norm_tpm', 'kidney_medulla_tpm', 'kidney_cortex_tpm', 'testis_tpm'];
     if (gid != null) hdr.push(`${gm.groups[gid].code}_tpm`, `${gm.groups[gid].code}_pct_gt1`);
-    const rows = hits.slice(0, MAX_EXPORT_ROWS).map(item => {
-      if (cls === 'hml2') {
-        const tg = item.topTumG >= 0 ? gm.groups[item.topTumG].project : '';
+    const groups = gm.groups;
+    const dv = (gid != null && bin) ? new DataView(bin.buffer, bin.byteOffset, bin.byteLength) : null;
+    const pctOff = 2 * K;
+    const mapRow = cls === 'hml2'
+      ? (item => {
+        const tg = item.topTumG >= 0 ? groups[item.topTumG].project : '';
         const out = [item.f_id, item.id, item.chrom, item.start, item.end, item.strand, item.bp, 'HML-2', item.sub, item.struct, item.tier, tg, item.maxTum, item.topPct1, item.maxSom, item.maxNorm, item.medulla, item.cortex, item.testis];
         if (gid != null) out.push(item.loc.med[gid], item.loc.pct1[gid]);
         return out;
-      }
-      const tg = item[17] >= 0 ? gm.groups[item[17]].project : '';
-      const out = [item[0], item[2], v.chrom[item[3]], item[4], item[5], item[6] ? '+' : '-', item[7], v.clade[item[10]], v.subfamily[item[11]], v.structure[item[12]], v.tier[item[16]], tg, decodeU16Tpm(item[18]), item[19] / 2, decodeU16Tpm(item[20]), decodeU16Tpm(item[21]), decodeU16Tpm(item[24]), decodeU16Tpm(item[25]), decodeU16Tpm(item[22])];
-      if (gid != null && bin) { const [m, p] = readGroupBin(bin, K, item[0]); out.push(m, p); }
-      return out;
-    });
-    exportTsv(`PanDarkDB_recount3_${cls}.tsv`, hdr, rows, hits.length, { filters: describeExprFilters('features') });
+      })
+      : (item => {
+        const tg = item[17] >= 0 ? groups[item[17]].project : '';
+        const out = [item[0], item[2], v.chrom[item[3]], item[4], item[5], item[6] ? '+' : '-', item[7], v.clade[item[10]], v.subfamily[item[11]], v.structure[item[12]], v.tier[item[16]], tg, decodeU16Tpm(item[18]), item[19] / 2, decodeU16Tpm(item[20]), decodeU16Tpm(item[21]), decodeU16Tpm(item[24]), decodeU16Tpm(item[25]), decodeU16Tpm(item[22])];
+        if (dv) out.push(decodeU16Tpm(dv.getUint16(item[0] * 2, true)), bin[pctOff + item[0]] / 2);
+        return out;
+      });
+    return exportTsv(`PanDarkDB_recount3_${cls}.tsv`, hdr, hits, hits.length, { filters: describeExprFilters('features'), mapRow });
   }
 
   // --- Sub-view 2: Exonized TEs ---
@@ -2292,7 +2392,7 @@
       'gene_f_id', 'gene_name', 'gene_id', 'gene_type', 'exon_start', 'exon_end', 'exon_role', 'coding_role',
       'orientation', 'frac_exon_pct', 'is_row_tx_tss', 'tx_names', 'tx_ids', 'tss_tx_ids', 'other_gene_tss_tx_ids',
     ];
-    const rows = STATE.exon.filtered.slice(0, MAX_EXPORT_ROWS).map(r => {
+    const mapRow = r => {
       const tm = teMeta ? teMeta.get(r[0]) : null;
       return [
         r[0],
@@ -2308,8 +2408,8 @@
         r[1], r[2], r[3], v.gene_type[r[4]], r[5], r[6], v.exon_role[r[7]], v.coding_role[r[8]],
         r[9] ? 'sense' : 'antisense', (r[10] / 10).toFixed(1), r[11], r[12], r[13], r[14], r[15] || '',
       ];
-    });
-    exportTsv('PanDarkDB_exonized_te_links.tsv', hdr, rows, total, { filters: describeExprFilters('exonized') });
+    };
+    return exportTsv('PanDarkDB_exonized_te_links.tsv', hdr, STATE.exon.filtered, total, { filters: describeExprFilters('exonized'), mapRow });
   }
 
   // --- Sub-view 3: Cancer Splicing ---
@@ -2452,7 +2552,7 @@
     const ds = STATE.spl.ds;
     const data = CACHE.splicing.get(ds);
     if (!data) return;
-    exportTsv(`PanDarkDB_cancer_splicing_${ds}.tsv`, data.cols, STATE.spl.filtered.slice(0, MAX_EXPORT_ROWS), STATE.spl.filtered.length, { filters: describeExprFilters('splicing') });
+    return exportTsv(`PanDarkDB_cancer_splicing_${ds}.tsv`, data.cols, STATE.spl.filtered, STATE.spl.filtered.length, { filters: describeExprFilters('splicing') });
   }
 
   // --- Sub-view 4: Kidney Dual-EM ---
@@ -2580,10 +2680,11 @@
       const oc = r[ci.overlap_class];
       const note = OVERLAP_META[oc]?.note || '';
       const hsv = r[ci.host_sub_valid] === 1;
+      const catTok = ++_exCatSlotSeq;
       const catMatch = findCatalogMatch(r[ci.chrom], r[ci.start], r[ci.end], r[ci.id], null, 'GRCh38', ci.strand != null ? r[ci.strand] : '');
       const catRec = (catMatch && (catMatch.kind === 'exact_id' || catMatch.kind === 'same_locus')) ? catMatch.rec : null;
       const catSchem = renderCatSchematicForExpr(catRec);
-      const html = `${catSchem}<div class="sheet-sec"><h4>Dual-mode EM summary</h4>
+      const html = `<div data-ex-cs="${catTok}">${catSchem}</div><div class="sheet-sec"><h4>Dual-mode EM summary</h4>
         <dl class="kv">
           <dt>Locus</dt><dd class="mono">${esc(r[ci.id])}</dd>
           <dt>GRCh38</dt><dd class="mono">${esc(r[ci.chrom])}:${r[ci.start].toLocaleString()}–${r[ci.end].toLocaleString()} &middot; ${r[ci.len]} bp &middot; ${esc(r[ci.cytoband])}</dd>
@@ -2597,9 +2698,10 @@
           <dt>Identifiability</dt><dd>${identTagHtml(r[ci.ident_tot])} &middot; unique ${(Number(r[ci.unique_frac_tot]) * 100).toFixed(1)}% &middot; mean posterior ${Number(r[ci.mean_post_prob_tot]).toFixed(3)} &middot; equiv group ${r[ci.equiv_group_size_tot]}</dd>
           <dt>recount3 GTEx v8</dt><dd class="mono">Medulla ${fmtTpm(r[ci.rc3_med_tpm])} (n=4) &middot; Cortex ${fmtTpm(r[ci.rc3_cor_tpm])} (n=85) &middot; ${esc(r[ci.rc3_tier] || '—')}</dd>
         </dl>
-        <div class="link-bar" style="margin-top:8px;">${renderCatalogLinkBtn(catMatch)}<a class="act-link" href="${ucscLink(r[ci.chrom], r[ci.start], r[ci.end])}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a></div>
+        <div class="link-bar" style="margin-top:8px;"><span data-ex-cb="${catTok}">${renderCatalogLinkBtn(catMatch)}</span><a class="act-link" href="${ucscLink(r[ci.chrom], r[ci.start], r[ci.end])}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a></div>
       </div>`;
       openExprDrawer(r[ci.id], `Kidney dual-EM · ${r[ci.clade]}`, html);
+      hydrateExprCatalogSlot(catTok, r[ci.chrom], r[ci.start], r[ci.end], r[ci.id], null, ci.strand != null ? r[ci.strand] : '');
     } else {
       const samps = kd.samples || [];
       const items = samps.map((s, i) => ({
@@ -2626,11 +2728,10 @@
     if (!kd) return;
     const kMeta = { filters: describeExprFilters('kidney') };
     if (STATE.kid.mode === 'herv') {
-      exportTsv('PanDarkDB_kidney_dual_em_herv.tsv', kd.herv_cols, STATE.kid.filtered.slice(0, MAX_EXPORT_ROWS), STATE.kid.filtered.length, kMeta);
-    } else {
-      const hdr = ['id', 'src', 'clade', 'alias', 'struct', 'len', 'coord', 'med_tot', 'cor_tot', 'med_ind', 'cor_ind', 'l2fc', 'sum_cnt_tot', 'unique_frac', 'ident_tot'];
-      exportTsv('PanDarkDB_kidney_dual_em_nonref.tsv', hdr, STATE.kid.filtered.map(r => hdr.map(k => r[k])), null, kMeta);
+      return exportTsv('PanDarkDB_kidney_dual_em_herv.tsv', kd.herv_cols, STATE.kid.filtered, STATE.kid.filtered.length, kMeta);
     }
+    const hdr = ['id', 'src', 'clade', 'alias', 'struct', 'len', 'coord', 'med_tot', 'cor_tot', 'med_ind', 'cor_ind', 'l2fc', 'sum_cnt_tot', 'unique_frac', 'ident_tot'];
+    return exportTsv('PanDarkDB_kidney_dual_em_nonref.tsv', hdr, STATE.kid.filtered, STATE.kid.filtered.length, { ...kMeta, mapRow: r => hdr.map(k => r[k]) });
   }
 
   // --- BROWSE VIEW 4: GENOME-WIDE RM 4.2.4 SHARDS ---
@@ -2882,6 +2983,8 @@
     STATE.shards.filtered = hits;
     STATE.shards.page = page;
     STATE.shards.lastLoadedDs = ds;
+    STATE.shards.lastLoadedChrom = (ds === 'herv' || ds === 'te') ? chrom : '';
+    STATE.shards.activeFilters = describeExprFilters('shards');
     setStatus('sh-status', `${hits.length.toLocaleString()} matching row${hits.length === 1 ? '' : 's'}${(ds === 'herv' || ds === 'te') ? ` on ${chrom}` : ''}.`);
     const bc = document.getElementById('browse-count');
     if (bc) bc.textContent = `${hits.length.toLocaleString()} shard rows`;
@@ -2983,27 +3086,31 @@
   }
 
   function exportShards() {
-    const ds = STATE.shards.ds, chrom = STATE.shards.chrom, isAlt = chrom === 'alt_fix_unplaced';
-    const total = STATE.shards.filtered.length;
-    const hits = STATE.shards.filtered.slice(0, MAX_EXPORT_ROWS);
-    const sMeta = { filters: describeExprFilters('shards') };
+    const ds = STATE.shards.lastLoadedDs || STATE.shards.ds;
+    const chrom = (ds === 'herv' || ds === 'te') ? (STATE.shards.lastLoadedChrom || STATE.shards.chrom) : '';
+    const isAlt = chrom === 'alt_fix_unplaced';
+    const hits = STATE.shards.filtered;
+    const total = hits.length;
+    const sMeta = { filters: STATE.shards.activeFilters || describeExprFilters('shards') };
     if (ds === 'herv') {
-      exportTsv(`PanDarkDB_rm424_herv_${chrom}.tsv`, ['id', 'chrom', 'start', 'end', 'strand', 'cytoband', 'clade', 'subfamily', 'structure', 'exonic_bp', 'div_pct', 'sw', 'n_segs'],
-        hits.map(r => [r[0], isAlt ? r[1] : chrom, isAlt ? r[2] : r[1], isAlt ? r[3] : r[2], (isAlt ? r[4] : r[3]) ? '+' : '-', isAlt ? '' : r[4], r[5], r[6], r[7], r[8], (r[9] / 10).toFixed(1), r[10], r[11]]), total, sMeta);
-    } else if (ds === 'te') {
-      const tv = CACHE.teVocab;
-      exportTsv(`PanDarkDB_rm424_te_${chrom}.tsv`, ['chrom', 'start', 'end', 'strand', 'class_family', 'repeat', 'div_pct', 'sw', 'rm_id'],
-        hits.map(r => { const o = isAlt ? 1 : 0; return [isAlt ? r[0] : chrom, r[o], r[o + 1], r[o + 2] ? '+' : '-', tv.classes[r[o + 3]], tv.repeats[r[o + 4]], (r[o + 5] / 10).toFixed(1), r[o + 6], r[o + 7]]; }), total, sMeta);
-    } else if (ds === 'hml2') {
-      const hdr = ['id', 'c', 's', 'e', 'st', 'cb', 'sub', 'stype', 'ex_bp', 'span_bp', 'div', 'pcls', 'del_af', 'ins_af', 'sv_n'];
-      exportTsv('PanDarkDB_rm424_hml2_1259.tsv', hdr, hits.map(r => hdr.map(k => r[k])), total, sMeta);
-    } else if (ds === 'nhrep') {
-      const hdr = ['id', 'cls', 'mech', 'c', 's', 'e', 'st', 'n', 'sub', 'bp', 'spacers', 'sd', 'sv_af', 'sv_an', 'min_dl', 'max_dl', 'n_alleles', 'poly', 'reg_sv'];
-      exportTsv('PanDarkDB_nonherv_te_repeats.tsv', hdr, hits.map(r => hdr.map(k => Array.isArray(r[k]) ? r[k].join(',') : r[k])), total, sMeta);
-    } else {
-      const hdr = ['id', 'c', 's', 'e', 'cls', 'sub', 'mod_len', 'max_len', 'np', 'nh', 'nsrc', 'srcs', 'members', 'notes'];
-      exportTsv('PanDarkDB_nonref_herv_473.tsv', hdr, hits.map(r => hdr.map(k => Array.isArray(r[k]) ? r[k].join(',') : r[k])), total, sMeta);
+      return exportTsv(`PanDarkDB_rm424_herv_${chrom}.tsv`, ['id', 'chrom', 'start', 'end', 'strand', 'cytoband', 'clade', 'subfamily', 'structure', 'exonic_bp', 'div_pct', 'sw', 'n_segs'],
+        hits, total, { ...sMeta, mapRow: r => [r[0], isAlt ? r[1] : chrom, isAlt ? r[2] : r[1], isAlt ? r[3] : r[2], (isAlt ? r[4] : r[3]) ? '+' : '-', isAlt ? '' : r[4], r[5], r[6], r[7], r[8], (r[9] / 10).toFixed(1), r[10], r[11]] });
     }
+    if (ds === 'te') {
+      const tv = CACHE.teVocab;
+      return exportTsv(`PanDarkDB_rm424_te_${chrom}.tsv`, ['chrom', 'start', 'end', 'strand', 'class_family', 'repeat', 'div_pct', 'sw', 'rm_id'],
+        hits, total, { ...sMeta, mapRow: r => { const o = isAlt ? 1 : 0; return [isAlt ? r[0] : chrom, r[o], r[o + 1], r[o + 2] ? '+' : '-', tv.classes[r[o + 3]], tv.repeats[r[o + 4]], (r[o + 5] / 10).toFixed(1), r[o + 6], r[o + 7]]; } });
+    }
+    if (ds === 'hml2') {
+      const hdr = ['id', 'c', 's', 'e', 'st', 'cb', 'sub', 'stype', 'ex_bp', 'span_bp', 'div', 'pcls', 'del_af', 'ins_af', 'sv_n'];
+      return exportTsv('PanDarkDB_rm424_hml2_1259.tsv', hdr, hits, total, { ...sMeta, mapRow: r => hdr.map(k => r[k]) });
+    }
+    if (ds === 'nhrep') {
+      const hdr = ['id', 'cls', 'mech', 'c', 's', 'e', 'st', 'n', 'sub', 'bp', 'spacers', 'sd', 'sv_af', 'sv_an', 'min_dl', 'max_dl', 'n_alleles', 'poly', 'reg_sv'];
+      return exportTsv('PanDarkDB_nonherv_te_repeats.tsv', hdr, hits, total, { ...sMeta, mapRow: r => hdr.map(k => Array.isArray(r[k]) ? r[k].join(',') : r[k]) });
+    }
+    const hdr = ['id', 'c', 's', 'e', 'cls', 'sub', 'mod_len', 'max_len', 'np', 'nh', 'nsrc', 'srcs', 'members', 'notes'];
+    return exportTsv('PanDarkDB_nonref_herv_473.tsv', hdr, hits, total, { ...sMeta, mapRow: r => hdr.map(k => Array.isArray(r[k]) ? r[k].join(',') : r[k]) });
   }
 
   window.openNonhervRepeatSheet = function (idx) {
@@ -3075,4 +3182,6 @@
       if (STATE.shards.lastLoadedDs !== 'nhrep') runShards(1);
     });
   };
+
+  if (typeof window.__panExprModuleReady === 'function') window.__panExprModuleReady();
 })();

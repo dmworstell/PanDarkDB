@@ -174,7 +174,7 @@ class TestPanDarkDB(unittest.TestCase):
 const fs = require('fs');
 const src = fs.readFileSync(process.argv[1], 'utf8');
 const start = src.indexOf('function isRestoredOrfTrait(');
-const end = src.indexOf('\nfunction buildUnifiedIndex(', start);
+const end = src.indexOf('\nfunction addOrfKey(', start);
 const trimStart = src.indexOf('function trimText(');
 const trimEnd = src.indexOf('\n}', trimStart) + 2;
 if (start < 0 || end < 0 || trimStart < 0) throw new Error('helpers not found');
@@ -466,7 +466,7 @@ const code = sliceFn('const PAN_BUILD_DATE =', '\nfunction toggleMobileFilters('
   + '\nexportLookupOrfs();'
   + '\nconst uni = buildUnifiedExportRows([mk(p.k102), mk(p.p7), mk(p.q11), mk(p.acro2), xpRec]);'
   + '\nconsole.log(JSON.stringify({ orfExp: captured, uni }));';
-const ctx = { p, console, JSON, Number, String, Boolean, Math, Array, Object, Set, Map, Date };
+const ctx = { p, fullCatalogLoaded: true, console, JSON, Number, String, Boolean, Math, Array, Object, Set, Map, Date };
 vm.runInNewContext(code, ctx);
 """
         ev = subprocess.run(["node", "-e", node_code, os.path.join(DOCS, "js", "app.js"), json.dumps(payload)], capture_output=True, text=True, check=True)
@@ -950,7 +950,28 @@ vm.runInNewContext(body, ctx);
         self.assertIn("const PAN_BUILD_DATE = '2026-12-18';", app_js)
         self.assertNotIn("/754", app_js)
         self.assertNotIn("/ 754", app_js)
-        self.assertNotIn("MAX_EXPORT_ROWS + 1", expr_js)
+        self.assertNotIn("MAX_EXPORT_ROWS", expr_js)
+        self.assertNotIn("# warning: Truncated", expr_js)
+        self.assertNotIn("browser export cap", expr_js)
+        self.assertIn("e - s > 25000", app_js)
+        self.assertIn("e - r.start > 25000", app_js)
+        self.assertIn("x.bp <= 25000", app_js)
+        self.assertIn("function buildRecordSearchText(", app_js)
+        self.assertIn("function getRecordExons(", app_js)
+        self.assertIn("function ensureDetailData(", app_js)
+        self.assertIn("function ensureFullCatalog(", app_js)
+        self.assertIn("function runWhenFullCatalogReady(", app_js)
+        self.assertIn("function applyBrowseBootstrap(", app_js)
+        self.assertIn("if (!summaryViewsBuilt && DB.unified.length) buildSummaryViews();", app_js)
+        self.assertIn("|| a.name.localeCompare(b.name);", app_js)
+        boot_path = os.path.join(DATA, "browse_bootstrap.json.gz")
+        self.assertTrue(os.path.isfile(boot_path), "browse_bootstrap.json.gz missing")
+        with gzip.open(boot_path, "rt", encoding="utf-8") as bfh:
+            boot_doc = json.load(bfh)
+        self.assertEqual(boot_doc.get("total_unified"), 90935)
+        self.assertEqual(boot_doc.get("total_catalog"), 77031)
+        self.assertEqual(len(boot_doc.get("rows") or []), 50)
+        self.assertLess(os.path.getsize(boot_path), 100_000)
         self.assertNotIn("DB.byUid[`nc:${base}`]", expr_js)
         self.assertIn("DB.byUid[`ncg:${base}`]", expr_js)
         self.assertIn("activeBinGid", expr_js)
@@ -1011,12 +1032,42 @@ const l1xtr = ctx.getL1OrfStat({ c: 'chrX', o1h: 745, o2h: 0 }, { c: 'chrX', nh:
 const l1y = ctx.getL1OrfStat({ c: 'chrY', o1h: 185, o2h: 190 }, { c: 'chrY', nh: 189 }, 'orf2', [{ ft: 'orf2p', n_int: 189, nh: 189 }]);
 const chm = ctx.isChm13OnlyRec({ refGenome: 'CHM13' });
 const hg = ctx.isChm13OnlyRec({ refGenome: 'GRCh38' });
-// Test exportTsv top-header metadata comments & truncation warning (no trailing footer)
+// Test exportTsv streams >25,000 rows via chunked Blob with mapRow, escaping, and zero truncation
 const es = exprSrc.indexOf('function exportTsv(');
 const ee = exprSrc.indexOf('\n  function findCatalogRecord(', es);
-let captured = '';
-const ectx = { MAX_EXPORT_ROWS: 25000, PAN_RELEASE_ID: 'rel-test', dl: (fn, txt) => { captured = txt; } };
-vm.runInNewContext(exprSrc.slice(es, ee) + '\nexportTsv("t.tsv", ["a"], Array(25000).fill([1]), 417814, { filters: "cls=hml2" });', ectx);
+let captured = null;
+const ectx = { PAN_RELEASE_ID: 'rel-test', Blob, dl: (fn, data) => { captured = data; } };
+const items30k = Array.from({ length: 30000 }, (_, i) => i === 0 ? ['x\ty\r\nz', 1] : ['v' + i, i]);
+ectx.items30k = items30k;
+const expMeta = vm.runInNewContext(exprSrc.slice(es, ee) + '\nexportTsv("t.tsv", ["a", "b"], items30k, 30000, { filters: "cls=hml2", mapRow: x => x });', ectx);
+const expIsBlob = captured instanceof Blob;
+const expText = expIsBlob ? '' : String(captured || '');
+// Test describeExprFilters('shards') emits only applicable filters (no stale chrom on hml2/nonref/nhrep; explicit poly_only on nhrep)
+const ds1 = exprSrc.indexOf('function describeExprFilters(');
+const de1 = exprSrc.indexOf('\n  window.getExprUrlParams =', ds1);
+const makeShDom = vals => ({ getElementById: id => vals[id] || null });
+const runDesc = (ds, chrom, vals) => {
+  const sctx = { STATE: { feat: { cls: 'hml2' }, spl: { ds: 'retro' }, kid: { mode: 'herv' }, shards: { ds, chrom } }, CACHE: { teVocab: { classes: ['LINE/L1', 'SINE/Alu'] } }, document: makeShDom(vals) };
+  return vm.runInNewContext(exprSrc.slice(ds1, de1) + '\ndescribeExprFilters("shards");', sctx);
+};
+const shHerv = runDesc('herv', 'chr1', { 'sh-clade': { value: 'HERV-H' }, 'sh-struct': { value: 'provirus' } });
+const shHml2 = runDesc('hml2', 'chr1', { 'sh-pcls': { value: 'polymorphic_del' } });
+const shNonref = runDesc('nonref', 'chr1', { 'sh-nrcls': { value: 'HML-2' } });
+const shNhPoly1 = runDesc('nhrep', 'chr1', { 'sh-nhpoly': { checked: true }, 'sh-nhnosd': { checked: true }, 'sh-nhn': { value: '3' } });
+const shNhPoly0 = runDesc('nhrep', 'chr1', { 'sh-nhpoly': { checked: false }, 'sh-nhnosd': { checked: false } });
+const shTe = runDesc('te', 'chr22', { 'sh-tecls': { value: '0' } });
+// Test runWhenFullCatalogReady fails visibly without looping or calling action on failed load
+const rf1 = appSrc.indexOf('function showCatalogActionError(');
+const rf2 = appSrc.indexOf('\nfunction ensureFullCatalog(', rf1);
+let actionCalls = 0, noticeMsg = '', ensureCalls = 0;
+const fctx = {
+  fullCatalogLoaded: false, catalogYieldUrgent: false, activeLookupMode: false, fullCatalogError: new Error('HTTP 500'),
+  document: { getElementById: () => ({ textContent: '', innerHTML: '' }) },
+  esc: s => String(s), showViewCopyNotice: m => { noticeMsg = m; }, console,
+  ensureFullCatalog: () => { ensureCalls++; return Promise.resolve(false); },
+};
+vm.runInNewContext(appSrc.slice(rf1, rf2), fctx);
+const failPromise = fctx.runWhenFullCatalogReady(() => { actionCalls++; return true; }, 'export');
 // Test applyUrlState on #browse invokes renderBrowse exactly once
 const as1 = appSrc.indexOf('function applyUrlState()');
 const ae1 = appSrc.indexOf('\nfunction handleBrowserHistoryNav()', as1);
@@ -1037,9 +1088,21 @@ const rctx = {
   setBrowseView(v, doRender) { rctx.browseView = v; if (doRender && v === 'elements') rbCount++; },
 };
 vm.runInNewContext(appSrc.slice(as1, ae1) + '\n' + appSrc.slice(ss1, se1) + '\napplyUrlState();', rctx);
-const expLines = captured.trim().split('\n');
-const expHdrComments = expLines.filter(l => l.startsWith('# '));
-console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, l1y: l1y.text, chm, hg, hdrComments: expHdrComments.join('\n'), firstData: expLines[expHdrComments.length], lastLine: expLines[expLines.length - 1], rbCount }));
+Promise.all([expIsBlob ? captured.text() : Promise.resolve(expText), failPromise]).then(([txt, failRes]) => {
+  const expLines = txt.trimEnd().split('\n');
+  const expHdrComments = expLines.filter(l => l.startsWith('# '));
+  console.log(JSON.stringify({
+    l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, l1y: l1y.text, chm, hg,
+    expIsBlob, expMeta, hdrComments: expHdrComments.join('\n'),
+    headerLine: expLines[expHdrComments.length],
+    firstRow: expLines[expHdrComments.length + 1],
+    lastLine: expLines[expLines.length - 1],
+    dataRows: expLines.length - expHdrComments.length - 1,
+    shHerv, shHml2, shNonref, shNhPoly1, shNhPoly0, shTe,
+    failRes, actionCalls, ensureCalls, noticeMsg,
+    rbCount,
+  }));
+});
 """
         ev = subprocess.run(["node", "-e", node_code, os.path.join(DOCS, "js", "app.js"), os.path.join(DOCS, "js", "expr.js")], capture_output=True, text=True, check=True)
         out = json.loads(ev.stdout)
@@ -1049,12 +1112,38 @@ console.log(JSON.stringify({ l1x: l1x.text, l1x2: l1x2.text, l1xtr: l1xtr.text, 
         self.assertEqual(out["l1y"], "189/189")
         self.assertTrue(out["chm"])
         self.assertFalse(out["hg"])
-        self.assertIn("25,000 of 417,814", out["hdrComments"])
+        self.assertTrue(out["expIsBlob"])
+        self.assertEqual(out["expMeta"]["exportedRows"], 30000)
+        self.assertEqual(out["expMeta"]["totalRows"], 30000)
+        self.assertGreater(out["expMeta"]["chunks"], 1)
+        self.assertEqual(out["dataRows"], 30000)
+        self.assertNotIn("Truncated", out["hdrComments"])
+        self.assertIn("# exported_rows: 30000", out["hdrComments"])
+        self.assertIn("total_matching_rows: 30000", out["hdrComments"])
         self.assertIn("# release: rel-test", out["hdrComments"])
         self.assertIn("# assembly: GRCh38.p14", out["hdrComments"])
         self.assertIn("# filters: cls=hml2", out["hdrComments"])
-        self.assertEqual(out["firstData"], "a")
-        self.assertEqual(out["lastLine"], "1")
+        self.assertEqual(out["headerLine"], "a\tb")
+        self.assertEqual(out["firstRow"], "x y z\t1")
+        self.assertEqual(out["lastLine"], "v29999\t29999")
+        self.assertIn("chrom=chr1", out["shHerv"])
+        self.assertIn("clade=HERV-H", out["shHerv"])
+        self.assertNotIn("chrom=", out["shHml2"])
+        self.assertIn("pcls=polymorphic_del", out["shHml2"])
+        self.assertNotIn("chrom=", out["shNonref"])
+        self.assertIn("cls=HML-2", out["shNonref"])
+        self.assertNotIn("chrom=", out["shNhPoly1"])
+        self.assertIn("poly_only=1", out["shNhPoly1"])
+        self.assertIn("exclude_segdup=1", out["shNhPoly1"])
+        self.assertIn("min_copies=3", out["shNhPoly1"])
+        self.assertIn("poly_only=0", out["shNhPoly0"])
+        self.assertNotIn("exclude_segdup=", out["shNhPoly0"])
+        self.assertIn("chrom=chr22", out["shTe"])
+        self.assertIn("rm_class=LINE/L1", out["shTe"])
+        self.assertFalse(out["failRes"])
+        self.assertEqual(out["actionCalls"], 0)
+        self.assertEqual(out["ensureCalls"], 1)
+        self.assertIn("HTTP 500", out["noticeMsg"])
         self.assertEqual(out["rbCount"], 1, f"Expected 1 renderBrowse call on #browse, got {out['rbCount']}")
 
         # 7. API pagination (offset + limit > 500) and /api/files/ direct download

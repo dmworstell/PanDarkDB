@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 from collections import Counter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -454,6 +455,11 @@ def main():
         for tbl in ("ncorfs", "te_loci", "te_orfs", "poly_traits", "noncoding_genes", "epigenome", "hml2_all_grch38", "nonref_herv")
     }
     conn.close()
+
+    # Rebuild deterministic browse_bootstrap.json.gz (exact first 50 rows + facets, no release_id) before hashing
+    boot_script = os.path.join(ROOT, "scripts", "build_browse_bootstrap.mjs")
+    if os.path.isfile(boot_script):
+        subprocess.run(["node", boot_script], check=True)
 
     release_short_id = compute_release_short_id()
     release_id = f"{BUILD_DATE}-{release_short_id}"
