@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=9fbb7bbd';
+  const EXPR_REL_STAMP = '?r=b577863f';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
