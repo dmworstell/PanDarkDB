@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=9556b4c4';
+  const EXPR_REL_STAMP = '?r=3ee8237a';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1029,11 +1029,28 @@
     };
   }
 
+  function mergeIntervals(blocks) {
+    if (!blocks || blocks.length <= 1) return blocks || [];
+    const sorted = blocks.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [[sorted[0][0], sorted[0][1]]];
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = merged[merged.length - 1];
+      const cur = sorted[i];
+      if (cur[0] <= prev[1] + 1) {
+        if (cur[1] > prev[1]) prev[1] = cur[1];
+      } else {
+        merged.push([cur[0], cur[1]]);
+      }
+    }
+    return merged;
+  }
+
   function ivOverlapBp(blocks, s1, e1) {
-    if (e1 < s1) return 0;
+    if (e1 < s1 || !blocks || !blocks.length) return 0;
+    const ivs = blocks.length > 1 ? mergeIntervals(blocks) : blocks;
     let tot = 0;
-    for (let i = 0; i < blocks.length; i++) {
-      const b = blocks[i];
+    for (let i = 0; i < ivs.length; i++) {
+      const b = ivs[i];
       if (b[1] >= s1 && b[0] <= e1) tot += Math.min(b[1], e1) - Math.max(b[0], s1) + 1;
     }
     return tot;
@@ -1059,7 +1076,7 @@
     // Traverse in 5' -> 3' transcriptional order to accumulate CDS bp before each exon
     let cdsBefore = 0;
     const hits = [];
-    const selfBlocks = selfSegs.map(sg => [sg.s, sg.e]);
+    const selfBlocks = mergeIntervals(selfSegs.map(sg => [sg.s, sg.e]));
     for (let k = 0; k < nEx; k++) {
       const ei = isMinus ? (nEx - 1 - k) : k;
       const [es, ee] = tx.exons[ei];

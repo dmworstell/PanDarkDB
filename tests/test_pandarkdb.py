@@ -838,8 +838,10 @@ vm.runInNewContext(body, ctx);
     def test_wave2_20261218_profiles_repeats_and_freqs(self):
         # Consensus structural profiles + exact breaks + TSDs
         cp = load_json("te_cons_profiles.json.gz")
-        self.assertEqual(cp["n_profiles"], 7899)
+        self.assertEqual(cp["n_profiles"], 7554)
         loci = cp["loci"]
+        nonref_ids = {x["id"] for x in self.te_loci if x.get("rs") in ("ABSENT", "empty_site")}
+        self.assertEqual(sum(1 for lid in nonref_ids if lid in loci), 0)
         ervw = loci["CURATED_ERVW-1"]
         self.assertEqual(ervw["l5"][0], "LTR17")
         self.assertEqual(ervw["l3"][0], "LTR17")
@@ -1241,7 +1243,7 @@ Promise.all([expIsBlob ? captured.text() : Promise.resolve(expText), failPromise
         for nid in ("POLYLTR_LTR5_Hs_chr4_9979980", "POLYLTR_LTR5_chr6_26734078", "KCON_NOVEL_LTR5_Hs_chr10_132630708", "POLYLTR_LTR5_Hs_chr19_57485569"):
             self.assertTrue(any(x["id"] == nid and x.get("r754") for x in hml2), nid)
         cp_loci = load_json("te_cons_profiles.json.gz")["loci"]
-        self.assertEqual(sum(1 for v in cp_loci.values() if v.get("twin_primed")), 119)
+        self.assertEqual(sum(1 for v in cp_loci.values() if v.get("twin_primed")), 114)
         self.assertIn("strand_mismatch_note", cp_loci.get("POLYLTR_LTR12B_chrY_20083088", {}))
         self.assertIn("audit_pass2_20261218", self.manifest)
         self.assertIn("5&prime;-inverted (twin-primed) LINE-1", app_js)

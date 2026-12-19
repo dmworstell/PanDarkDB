@@ -106,9 +106,9 @@ const CANON_ORF_SPECS = {
   env:      { minFull: 380, canon: 600, label: 'Env' },
   rec:      { minFull: 80,  canon: 105, label: 'Rec' },
   np9:      { minFull: 60,  canon: 74,  label: 'Np9' },
-  orf1p:    { minFull: 300, canon: 338, label: 'ORF1p' },
-  orf2p:    { minFull: 1000, canon: 1275, label: 'ORF2p' },
-  orf2p_en: { minFull: 1000, canon: 1275, label: 'ORF2p EN' },
+  orf1p:    { minFull: 169, canon: 338, label: 'ORF1p' },
+  orf2p:    { minFull: 638, canon: 1275, label: 'ORF2p' },
+  orf2p_en: { minFull: 638, canon: 1275, label: 'ORF2p EN' },
 };
 
 function getOrfLengthProfile(o) {
@@ -299,7 +299,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-9556b4c4';
+const PAN_RELEASE_ID = '2026-12-18-3ee8237a';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -1367,7 +1367,7 @@ function getEffectiveL1Orf(l1, x, which, linkedOrfs, locusNh) {
   const oProfRaw = oObj ? getOrfLengthProfile(oObj) : null;
   const canon = which === 'orf1' ? 338 : 1275;
   const fullMin = which === 'orf1' ? 287 : 1240;
-  const stubMax = which === 'orf1' ? 200 : 1000;
+  const stubMax = which === 'orf1' ? 169 : 638;
   let cnt = stat.cnt, nh = stat.nh || locusNh || 0, aa = which === 'orf1' ? (l1?.o1aa || 0) : (l1?.o2aa || 0);
   let fromFallbackObj = false;
   if (which === 'orf2' && cnt === 0 && oObj && (oObj.n_int || 0) > 0) {
@@ -2939,7 +2939,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=9556b4c4', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=3ee8237a', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -2954,13 +2954,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=9556b4c4'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=9556b4c4'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=9556b4c4'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=9556b4c4').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=9556b4c4').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=9556b4c4').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=9556b4c4').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=3ee8237a'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=3ee8237a'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=3ee8237a'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=3ee8237a').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=3ee8237a').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=3ee8237a').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=3ee8237a').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3020,22 +3020,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=9556b4c4', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=9556b4c4', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=9556b4c4', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=3ee8237a', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=3ee8237a', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=3ee8237a', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3186,7 +3186,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=9556b4c4', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=3ee8237a', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -6257,6 +6257,7 @@ function getConsProfile(r) {
   if (typeof DB === 'undefined' || !DB?.consProfiles?.loci || !r) return null;
   const loci = DB.consProfiles.loci;
   const x = r.raw || r;
+  if (x.rs === 'empty_site' || x.rs === 'ABSENT' || x.et === 'empty_site') return null;
   const cands = [x.id, x.locus_id, x.lid, r.tandem?.locus_id].filter(Boolean);
   for (const k of cands) { if (loci[k]) return loci[k]; }
   return null;
@@ -9292,9 +9293,33 @@ function renderHml2NonProvSchematicSvg(r) {
       </svg>${isNonRefSoloSvg ? '' : renderHml2MinimapStrip(x)}${hp2Bit}</div></div>`;
   }
   const canZoomLtr = Boolean(x.c && x.c.startsWith('chr') && x.s > 0 && x.e > x.s);
+  const consProf = getConsProfile(r);
+  if (consProf && consProf.kind === 'solo_ltr' && Array.isArray(consProf.cov) && consProf.cov.length) {
+    const clen = Math.max(1, consProf.clen || 968);
+    const covBp = consProf.cov.reduce((a, [s0, e0]) => a + Math.max(0, e0 - s0 + 1), 0);
+    if (covBp < 0.5 * clen) {
+      return renderTeConsensusSchematicSvg(r, consProf, [], null, {
+        heading: `HML-2 LTR fragment consensus alignment (${esc(consProf.sub || ltrSub)})`,
+      });
+    }
+  }
+  if (bp > 0 && bp < 250) {
+    return `<div class="sheet-sec"><h4>HML-2 LTR fragment (${esc(ltrSub)})</h4>
+      <div class="svg-flat"><svg viewBox="0 0 540 60" width="100%" style="display:block;">
+        <text x="2" y="13" font-size="9.8" font-weight="600" fill="#4d4d4d">HML-2 ${esc(ltrSub)} LTR fragment · ${bp.toLocaleString()} bp · ${esc(pct)}</text>
+        <rect x="2" y="23" width="54" height="20" rx="1" fill="#e6e6e6"/><text x="29" y="36" text-anchor="middle" font-size="8.2" fill="#1a1a1a">5' flank</text>
+        <rect x="59" y="23" width="422" height="20" rx="1" fill="#334155"/><text x="270" y="36" text-anchor="middle" font-size="8.8" font-weight="600" fill="#ffffff">${esc(ltrSub)} partial LTR fragment (${bp.toLocaleString()} bp)</text>
+        <rect x="484" y="23" width="54" height="20" rx="1" fill="#e6e6e6"/><text x="511" y="36" text-anchor="middle" font-size="8.2" fill="#1a1a1a">3' flank</text>
+        <text x="270" y="54" text-anchor="middle" font-size="8.2" fill="#6b6b6b">Truncated HML-2 LTR fragment (&lt;250 bp vs. ~968 bp canonical solo-LTR)</text>
+      </svg></div></div>`;
+  }
+  const cpSoloBp = (consProf && consProf.kind === 'solo_ltr' && consProf.ps > 0 && consProf.pe >= consProf.ps) ? (consProf.pe - consProf.ps + 1) : 0;
+  const soloBpLbl = (cpSoloBp > 0 && bp > 0 && Math.abs(bp - cpSoloBp) > 500)
+    ? `${cpSoloBp.toLocaleString()} bp (${bp.toLocaleString()} bp scan window)`
+    : (bp ? `${bp.toLocaleString()} bp` : '~968 bp');
   return `<div class="sheet-sec"><h4>HML-2 Solo-LTR (${esc(ltrSub)}) regulatory architecture</h4>
     <div class="svg-flat"><svg viewBox="0 0 540 66" width="100%" style="display:block;">
-      <text x="2" y="13" font-size="9.8" font-weight="600" fill="#4d4d4d">HML-2 ${esc(ltrSub)} Solo-LTR · ${bp ? bp.toLocaleString() + ' bp' : '~968 bp'} · ${esc(pct)}</text>
+      <text x="2" y="13" font-size="9.8" font-weight="600" fill="#4d4d4d">HML-2 ${esc(ltrSub)} Solo-LTR · ${soloBpLbl} · ${esc(pct)}</text>
       <rect x="2" y="23" width="54" height="22" rx="1" fill="#e6e6e6"/><text x="29" y="37" text-anchor="middle" font-size="8.5" fill="#1a1a1a">5' TSD</text>
       <g ${canZoomLtr ? 'style="cursor:pointer" onclick="zoomLtrTfbs(\'solo\')"' : ''}>
         <title>${canZoomLtr ? 'Click to zoom into LTR TFBS & ENCODE cCREs' : 'Solo-LTR'}</title>
@@ -11515,7 +11540,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
         return `<dt>RepeatMasker 4.2.4</dt><dd><strong>${esc(rmStLbl)}</strong> · ${esc(x.rm424_clade || '')} (${esc(x.rm424_sub || '')}) · <span class="mono">${esc(x.c)}:${(x.rm424_s || 0).toLocaleString()}–${(x.rm424_e || 0).toLocaleString()}</span>${fragNote}${x.rm424_nested_opp ? `<span class="sub">Nested opposite-strand overlap: ${esc(x.rm424_nested_opp)}.</span>` : ''}</dd>`;
       })() : ''}
       ${(() => {
-        const cp = (typeof DB !== 'undefined' && DB?.consProfiles?.loci?.[x.id]) || null;
+        const cp = getConsProfile(r);
         if (cp?.twin_primed) {
           return `<dt>Strand architecture</dt><dd><strong>5&prime;-inverted (twin-primed) LINE-1</strong><span class="sub">Both + and &minus; arms share the same RepeatMasker 4.2.4 ID (catalog seed strand ${esc(r.strand || '.')}, 3&prime;-end/ORF2 consensus strand ${esc(cp.st || '.')}).</span></dd>`;
         }
@@ -11525,7 +11550,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
         return '';
       })()}
       ${x.ltr ? (() => {
-        const cp = (typeof DB !== 'undefined' && DB?.consProfiles?.loci?.[x.id]) || null;
+        const cp = getConsProfile(r);
         const cpSpan = (cp && cp.ps > 0 && cp.pe > cp.ps) ? (cp.pe - cp.ps + 1) : 0;
         const extNote = (cp && cp.l5 && cp.l3 && x.ltr !== '2-LTR')
           ? `<span class="sub">RepeatMasker 4.2.4 full-locus profile spans ${cpSpan.toLocaleString()} bp with both LTRs (5' ${esc(cp.l5[0])} / 3' ${esc(cp.l3[0])}).</span>`

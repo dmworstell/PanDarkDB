@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-9556b4c4",
-  "release_short_id": "9556b4c4",
+  "release_id": "2026-12-18-3ee8237a",
+  "release_short_id": "3ee8237a",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1545,19 +1545,19 @@
   "assets": {
     "index.html": {
       "bytes": 72564,
-      "sha256": "b8f022599a96ab2f6ed35368206df7d1e361b7d64af231acac7fb2a52fb9a8c9"
+      "sha256": "b4a209cf9a3142c59402ca2c0ee5a38bcf888f7ca3a69ddc8e65b7d882133b92"
     },
     "css/style.css": {
       "bytes": 48564,
       "sha256": "824d010d716cab5c5a16253ed8cf23fe894a68c82876f1fb8f452898d9161693"
     },
     "js/app.js": {
-      "bytes": 722586,
-      "sha256": "1eb1badeda7aa38dd190e0a370cb66ef469df4eae5b2fcc8536dc2cbb9a833c1"
+      "bytes": 724501,
+      "sha256": "9eaf2c8f884415ecefbd8c0c8b50fe77982a65c4543aa8f1106b2a0060a56aa3"
     },
     "js/expr.js": {
-      "bytes": 248343,
-      "sha256": "910be5546535c8ba48495ebfc5e80fb3ffe94d0b655d22e07725cf75576b6322"
+      "bytes": 248972,
+      "sha256": "557b5d8af9a1849722097175ff72b97383686bb360a745827a156e78c282ad2f"
     }
   },
   "files": {
@@ -1776,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "149c9c52f7fef686b3055fdde9105eaa7ae4d13521abd78eada3ef90b2c65cb9"
+      "sha256": "eef23f0cdfaabefa6ecdf98cf6a0ceab2d6e1456edea7608a0c8a490f041ae51"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
@@ -1796,8 +1796,8 @@
       "record_unit": "consensus-aligned TE structural profile",
       "count": 7899,
       "source_and_release": "RepeatMasker 4.2.4 / Dfam 4.0 + L1.3 (L19088.1) consensus-scaled retention, deletions, LTR tips, nested TEs, codon-level stops/FS, and conservative flanking TSDs (99 consensuses)",
-      "bytes": 1075469,
-      "sha256": "40b4324fa113406ab89352672f81544d6b0d111a3f902e679d07a164ecddba56"
+      "bytes": 1031951,
+      "sha256": "9d9151f6cd9d3320751cf9a19d0b1401df960e38c1d3e8271b2f806b586200f8"
     },
     "te_loci.json.gz": {
       "record_unit": "TE structural locus (pre-dedup)",
