@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=50556124';
+  const EXPR_REL_STAMP = '?r=79bb4a77';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1337,8 +1337,12 @@
               const ak = Math.round(ax / 2);
               if (!atgDrawn.has(ak)) {
                 atgDrawn.add(ak);
+                const atgLbl = `ATG${atgDrawn.size === 1 ? ' (' + ap.toLocaleString() + ')' : ''}`;
+                const atgHalf = Math.max(10, atgLbl.length * 2.2);
+                const atgTxtX = ax + atgHalf > zR ? zR : (ax - atgHalf < zL ? zL : ax);
+                const atgAnc = ax + atgHalf > zR ? 'end' : (ax - atgHalf < zL ? 'start' : 'middle');
                 parts.push(`<line x1="${ax.toFixed(1)}" y1="${zTop + 23}" x2="${ax.toFixed(1)}" y2="${zTop + zBoxH - 12}" stroke="#15803d" stroke-width="0.9" stroke-dasharray="2,1.5" opacity="0.75"/>`);
-                parts.push(`<text x="${ax.toFixed(1)}" y="${zTop + 21}" text-anchor="middle" font-size="6.3" font-weight="700" fill="#15803d">ATG${atgDrawn.size === 1 ? ' (' + ap.toLocaleString() + ')' : ''}</text>`);
+                parts.push(`<text x="${atgTxtX.toFixed(1)}" y="${zTop + 21}" text-anchor="${atgAnc}" font-size="6.3" font-weight="700" fill="#15803d">${atgLbl}</text>`);
               }
             }
             if (h.hasStopInTe) {
@@ -1347,8 +1351,11 @@
               const sk = Math.round(sx / 2);
               if (!stopDrawn.has(sk)) {
                 stopDrawn.add(sk);
+                const stHalf = 11;
+                const stTxtX = sx + stHalf > zR ? zR : (sx - stHalf < zL ? zL : sx);
+                const stAnc = sx + stHalf > zR ? 'end' : (sx - stHalf < zL ? 'start' : 'middle');
                 parts.push(`<line x1="${sx.toFixed(1)}" y1="${zTop + 23}" x2="${sx.toFixed(1)}" y2="${zTop + zBoxH - 12}" stroke="#0f172a" stroke-width="0.9" stroke-dasharray="2,1.5" opacity="0.7"/>`);
-                parts.push(`<text x="${sx.toFixed(1)}" y="${zTop + 21}" text-anchor="middle" font-size="6.1" font-weight="700" fill="#0f172a">STOP</text>`);
+                parts.push(`<text x="${stTxtX.toFixed(1)}" y="${zTop + 21}" text-anchor="${stAnc}" font-size="6.1" font-weight="700" fill="#0f172a">STOP</text>`);
               }
             }
           });
@@ -1524,7 +1531,18 @@
     // Vertical TE locus marker band
     const teX1 = mapX(feat.start), teX2 = Math.max(teX1 + 3, mapX(feat.end));
     parts.push(`<rect x="${teX1.toFixed(1)}" y="${topY - 4}" width="${(teX2 - teX1).toFixed(1)}" height="${(rows.length * rowH + 4).toFixed(1)}" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" stroke-dasharray="2,2"/>`);
-    parts.push(`<text x="${((teX1 + teX2) / 2).toFixed(1)}" y="${topY - 7}" text-anchor="middle" font-size="6.8" font-weight="700" fill="#92400e">${esc(feat.sub || 'TE')}</text>`);
+    const teLbl = feat.sub || 'TE';
+    const teMid = (teX1 + teX2) / 2;
+    const teHalfW = Math.max(12, teLbl.length * 2.5 + 2);
+    let teTxtX = teMid, teTxtAnc = 'middle';
+    if (teMid + teHalfW > R) {
+      teTxtX = R;
+      teTxtAnc = 'end';
+    } else if (teMid - teHalfW < L) {
+      teTxtX = L;
+      teTxtAnc = 'start';
+    }
+    parts.push(`<text x="${teTxtX.toFixed(1)}" y="${topY - 7}" text-anchor="${teTxtAnc}" font-size="6.8" font-weight="700" fill="#92400e">${esc(teLbl)}</text>`);
 
     rows.forEach(({ tx, imp, isRef }, idx) => {
       const cy = topY + idx * rowH + 11;
