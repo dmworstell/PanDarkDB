@@ -301,7 +301,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-22d62b19';
+const PAN_RELEASE_ID = '2026-12-18-a42423d9';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -2989,7 +2989,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=22d62b19', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=a42423d9', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -3004,13 +3004,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=22d62b19'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=22d62b19'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=22d62b19'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=22d62b19').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=22d62b19').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=22d62b19').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=22d62b19').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=a42423d9'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=a42423d9'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=a42423d9'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=a42423d9').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=a42423d9').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=a42423d9').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=a42423d9').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3070,22 +3070,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=22d62b19', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=22d62b19', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=22d62b19', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=a42423d9', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=a42423d9', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=a42423d9', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3236,7 +3236,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=22d62b19', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=a42423d9', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -5700,7 +5700,8 @@ function resolveHml2BurnKey(r) {
   if (!r || r.kind !== 'hml2' || !DB.hml2Gtex?.median_tpm) return null;
   const x = r.raw || {};
   // Never conflate non-reference HERV-K113 (absent from GRCh38 & T2T-CHM13) with Burn 2022's distinct hg38 19p12b row
-  if (x.id === 'DISCOV_HERV_K_chr19_21658733_21658734' || /K113/i.test(x.alias || '') || x.et === 'empty_site') return '__K113_ABSENT__';
+  if (x.id === 'DISCOV_HERV_K_chr19_21658733_21658734' || /K113/i.test(x.alias || '')) return '__K113_ABSENT__';
+  if (x.et === 'empty_site') return '__NONREF_ABSENT__';
   // Burn et al. 2022 quantified GRCh38 HML-2 proviruses only; never match solo-LTRs or uncurated fragments by cytoband alone
   const etLow = String(x.et || '').toLowerCase();
   if (etLow === 'solo_ltr' || etLow === 'hml2_solo_ltr') return null;
@@ -5721,6 +5722,14 @@ function renderPanGtexBlock(r) {
       <h4>Normal human tissue expression</h4>
       <div class="svg-flat" style="font-size:12px;line-height:1.5;color:#334155;">
         <strong>Not quantifiable in standard GRCh38 GTEx atlases.</strong> Polymorphic non-reference HML-2 insertions such as HERV-K113 are absent from GRCh38 (and T2T-CHM13), so Burn et al. 2022 (<em>PLOS Biology</em>) explicitly excluded them from GTEx v8 Telescope quantification. Note that the row labeled <span class="mono">19p12b</span> in Burn et al. 2022 S1 Data corresponds to a distinct hg38-present 19p12 locus, not HERV-K113.
+      </div>
+    </div>`;
+  }
+  if (burnKey === '__NONREF_ABSENT__') {
+    return `<div class="sheet-sec" id="pan-gtex-sec">
+      <h4>Normal human tissue expression</h4>
+      <div class="svg-flat" style="font-size:12px;line-height:1.5;color:#334155;">
+        <strong>Not quantifiable in standard GRCh38 GTEx atlases.</strong> This polymorphic non-reference HML-2 insertion is absent from GRCh38, so GRCh38-aligned GTEx v8 Telescope atlases (Burn et al. 2022, <em>PLOS Biology</em>) do not quantify it.
       </div>
     </div>`;
   }
@@ -5746,7 +5755,7 @@ function renderPanGtexChartInto(r) {
   let rows = null;
   let ensg = '';
   let isBurn = false;
-  if (burnKey && burnKey !== '__K113_ABSENT__' && DB.hml2Gtex?.median_tpm?.[burnKey]) {
+  if (burnKey && burnKey !== '__K113_ABSENT__' && burnKey !== '__NONREF_ABSENT__' && DB.hml2Gtex?.median_tpm?.[burnKey]) {
     const tis = DB.hml2Gtex.gtex_tissues || [];
     const vec = DB.hml2Gtex.median_tpm[burnKey];
     rows = tis.map((nm, i) => ({ tissueSiteDetailId: nm, median: Number(vec[i] ?? 0) }));
@@ -5819,7 +5828,7 @@ function renderPanGtexChartInto(r) {
 async function fetchLivePanGtex(r) {
   const burnKey = resolveHml2BurnKey(r);
   if (burnKey) {
-    if (burnKey !== '__K113_ABSENT__') renderPanGtexChartInto(r);
+    if (burnKey !== '__K113_ABSENT__' && burnKey !== '__NONREF_ABSENT__') renderPanGtexChartInto(r);
     return;
   }
   const ensg = (r?.ensg || '').split('.')[0];
@@ -7727,13 +7736,35 @@ function resolveLocusStratData(r) {
   const lid = r.raw?.id || r.raw?.lid;
   const pEntry = lid ? DB.hapDiv.poly[lid] : null;
   if (pEntry && pEntry.r && pEntry.r.length) {
+    let validIdx = null;
     if (r.kind === 'hml2' && r.raw) {
-      const validIdx = [];
+      validIdx = [];
       pEntry.t.forEach((lbl, idx) => {
         const m = String(lbl || '').match(/^(Gag|Pro|Pol|Env|Rec|Np9)\s+intact/i);
         if (m && isContradictoryHml2OrfTrait({ ft: m[1].toLowerCase(), af: 1 }, r.raw)) return;
         validIdx.push(idx);
       });
+    } else if (r.kind === 'teorf' && r.raw?.ft) {
+      const ft = String(r.raw.ft).toLowerCase();
+      const ftRx = {
+        gag: /^gag\b/i,
+        capsid: /^(capsid|gag)\b/i,
+        pro: /^pro\b/i,
+        pol: /^(pol\b|orf2p \(rt domain\))/i,
+        env: /^env\b/i,
+        rec: /^rec\b/i,
+        orf1p: /^orf1p\b/i,
+        orf2p: /^orf2p intact\b/i,
+        orf2p_en: /^orf2p en\b/i,
+      }[ft];
+      if (ftRx) {
+        validIdx = [];
+        pEntry.t.forEach((lbl, idx) => {
+          if (ftRx.test(String(lbl || ''))) validIdx.push(idx);
+        });
+      }
+    }
+    if (validIdx !== null) {
       if (!validIdx.length) return null;
       if (validIdx.length < pEntry.t.length) {
         const agg = new Map();
@@ -11591,7 +11622,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
       <dt>ORF / Transcript</dt><dd class="mono">${linkifyPanBio([x.id, r.tx, r.ensg].filter(Boolean).join(' · '))}</dd>
       <dt>GRCh38 coords</dt><dd class="mono">${x.s ? `${fmtCoord(x.c, x.s, x.e)}${fmtSt(x.st)}` : `${esc(x.c)}${fmtSt(x.st)}`}${r.band ? ' · ' + esc(r.band) : ''}</dd>
       ${x.exons && x.exons.length ? `<dt>CDS exons</dt><dd class="mono" style="font-size:12px;">${esc(exonStr)}</dd>` : ''}
-      <dt>UniProtKB</dt><dd>${uniprotLinksHtml(r.uniprot)}</dd>
+      <dt>Host gene UniProtKB</dt><dd>${uniprotLinksHtml(r.uniprot)}</dd>
       <dt>Length / Start</dt><dd>${x.aa} aa${x.ref_aa && x.ref_aa !== x.aa ? ` · GRCh38 ${x.ref_aa} aa` : ''} · start ${esc(x.sc)}</dd>
       <dt>Healthy ceiling</dt><dd>${x.gtex !== null ? `${Number(x.gtex).toFixed(Number(x.gtex) >= 10 ? 1 : (Number(x.gtex) >= 1 ? 2 : 3))} TPM${Number(x.gtex) > 0 && x.tis ? ' · ' + esc(x.tis) : ''}` : 'Not in GTEx v8'}</dd>
       <dt>Coding variants</dt><dd>${esc(humanizeNcorfEdits(x.edits) || 'No coding variants')}</dd>
