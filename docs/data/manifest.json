@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-0f857913",
-  "release_short_id": "0f857913",
+  "release_id": "2026-12-18-444fbf66",
+  "release_short_id": "444fbf66",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1776,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 9879,
-      "sha256": "73a86a7e19266aa3163566c38767a196563bbabae20972a8373c50d6a3eebf97"
+      "sha256": "bff9b588a53a0b11ac903ab0c49c7fd344f97b649a12477748b25a429031bbb4"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
