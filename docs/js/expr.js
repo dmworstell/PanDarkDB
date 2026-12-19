@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=fecef19c';
+  const EXPR_REL_STAMP = '?r=50556124';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -2095,7 +2095,7 @@
     }
     const isHml2 = r.kind === 'hml2';
     const x = r.raw || {};
-    const isEmpty = isHml2 && (x.et === 'empty_site' || !r.start || (r.end - r.start) < 100);
+    const isEmpty = isHml2 && (x.et === 'empty_site' || r.refGenome === 'Absent from GRCh38' || !r.start || (r.end - r.start) <= 10);
     if (isEmpty) {
       host.innerHTML = `<div class="svg-flat" style="font-size:12px;line-height:1.5;">
         <strong>Absent from GRCh38 recount3 coverage atlas.</strong> Non-reference insertions (such as HERV-K113) are not in GRCh38, so standard TCGA/GTEx recount3 BigWigs do not quantify them directly.
@@ -2135,7 +2135,7 @@
           if (p < bestPri || (p === bestPri && ovl > bestOvl)) { best = e; bestOvl = ovl; bestPri = p; }
         }
         if (!best) {
-          host.innerHTML = '<span class="note-line">No overlapping GRCh38 primary HML-2 interval matched in <code>hml2_1259_full_111grp.json.gz</code>.</span>';
+          host.innerHTML = '<span class="note-line">Not indexed in the GRCh38 111-group recount3 HML-2 summary (short fragment or below primary interval filter).</span>';
           return;
         }
         const opt = { scale: 'log', sort: 'val', expandAll: false, tumLimit: 12, normLimit: 6, gtexLimit: 8 };
@@ -2175,6 +2175,11 @@
       } catch (err) {
         host.innerHTML = `<span class="note-line" style="color:var(--danger);">${esc(err.message)}</span>`;
       }
+      return;
+    }
+
+    if (r.refGenome === 'Absent from GRCh38') {
+      host.innerHTML = '<div class="svg-flat" style="font-size:12px;line-height:1.5;"><strong>Absent from GRCh38 recount3 coverage atlas.</strong> Non-reference insertions are not present in GRCh38, so standard GRCh38 TCGA/GTEx recount3 BigWigs do not quantify them directly.</div>';
       return;
     }
 

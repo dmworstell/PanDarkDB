@@ -290,7 +290,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-fecef19c';
+const PAN_RELEASE_ID = '2026-12-18-50556124';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -1636,8 +1636,9 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
     const isArray = Boolean(cnv && (cnv.mc >= 5 || cnv.max_cp >= 3 || (cnv.dist && cnv.dist.length > 0)));
     const pfFrac = exactFreq(x.np, x.nh, x.pf);
     const pf = pfFrac != null ? pfFrac * 100 : null;
+    const hasPolySv = Array.isArray(x.polyltr_sv) && x.polyltr_sv[1] > 0 && x.polyltr_sv[0] > 0;
     const isEmptyRef = x.et === 'empty_site' || x.src === 'HPRC_R3_netnew' || x.src === 'NOVEL_NONREF_LTR5_HS_SOLO_LTR' || (x.src === 'HML2_CURATED_S5' && x.s === 0);
-    const isPoly = isUnloc ? true : (hasCnv || (pf != null && pf > 0.5 && pf < 98.5) || (x.prv > 0 && x.sltr > 0) || Boolean(tr));
+    const isPoly = isUnloc ? true : (hasCnv || hasPolySv || (pf != null && pf > 0.5 && pf < 98.5) || (x.prv > 0 && x.sltr > 0) || Boolean(tr));
     const fst = tr ? (tr.fst ?? x.fst ?? 0) : (x.fst ?? 0);
 
     let varTier = isUnloc ? 'variable' : (isEmptyRef ? 'nonref' : (fst >= 0.14 ? 'divergent' : (isPoly ? 'variable' : 'conserved')));
@@ -1710,8 +1711,14 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
         .replace(/(\d+)\/(\d+)(?!\s*\()/g, (_, a, b) => `${a}/${b} (${Number(b) ? ((Number(a) / Number(b)) * 100).toFixed(1) : '0.0'}%)`);
       how = trimText(fmtObs ? fmtObs.charAt(0).toUpperCase() + fmtObs.slice(1) : '', 110);
     } else if (!x.nh && !isEmptyRef) {
-      const spanTxt = (x.s > 0 && x.e > x.s) ? ` (${fmtInt(x.e - x.s)} bp)` : '';
-      how = `Present in GRCh38${spanTxt} · not callable in HPRC assemblies`;
+      if (hasPolySv) {
+        const [ac, an, minDl, maxDl] = x.polyltr_sv;
+        const dl = minDl === maxDl ? `${minDl > 0 ? '+' : ''}${minDl} bp` : `${minDl > 0 ? '+' : ''}${minDl}..${maxDl > 0 ? '+' : ''}${maxDl} bp`;
+        how = `HPRC Rel. 2 wave VCF: ${ac}/${an} (${((ac / an) * 100).toFixed(1)}%) carry ${dl} SV`;
+      } else {
+        const spanTxt = (x.s > 0 && x.e > x.s) ? ` (${fmtInt(x.e - x.s)} bp)` : '';
+        how = `Present in GRCh38${spanTxt} · not callable in HPRC assemblies`;
+      }
     } else {
       how = `Element present: ${(pf ?? 0).toFixed(1)}% (${x.np}/${x.nh} HPRC haps)` + (pDelta ? ` · ${pDelta}` : '');
     }
@@ -2884,7 +2891,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=fecef19c', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=50556124', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -2899,13 +2906,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=fecef19c'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=fecef19c'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=fecef19c'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=fecef19c').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=fecef19c').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=fecef19c').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=fecef19c').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=50556124'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=50556124'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=50556124'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=50556124').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=50556124').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=50556124').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=50556124').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -2965,22 +2972,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=fecef19c', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=fecef19c', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=fecef19c', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=50556124', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=50556124', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=50556124', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3131,7 +3138,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=fecef19c', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=50556124', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
