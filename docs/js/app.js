@@ -117,13 +117,14 @@ function getOrfLengthProfile(o) {
   const isL1 = o.cls === 'NonLTR_Retrotransposon_LINE1' || /^LINE1_/i.test(o.lid || '');
   const key = (isL1 && ft === 'pol') ? 'orf2p' : ft;
   const spec = CANON_ORF_SPECS[key] || { minFull: 250, canon: 500, label: ft.toUpperCase() };
-  const canon = (o.canon_aa > 0) ? o.canon_aa : spec.canon;
+  const hasBogusRecCanon = (key === 'rec' || key === 'np9') && o.canon_aa === 500;
+  const canon = (!hasBogusRecCanon && o.canon_aa > 0) ? o.canon_aa : spec.canon;
   const modAa = o.mod_aa || 0;
   const maxAa = o.max_aa || 0;
   const refAa = o.ref_aa || 0;
   // Use modal HPRC ORF length (falling back to max/ref) so a single outlier haplotype cannot mask modal truncation
   const aa = modAa > 0 ? modAa : (maxAa > 0 ? maxAa : refAa);
-  const tier = String(o.tier || '');
+  const tier = hasBogusRecCanon ? '' : String(o.tier || '');
   const isFragment = tier ? tier === 'DOMAIN_FRAGMENT' : (aa > 0 && aa < spec.minFull);
   const isL1O2Trunc = key === 'orf2p' && aa > 0 && aa < 1240;
   const isPartial = !isFragment && (isL1O2Trunc || (tier ? tier === 'PARTIAL_ORF' : (aa > 0 && aa < 0.85 * canon)));
@@ -290,7 +291,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-1d3ba18a';
+const PAN_RELEASE_ID = '2026-12-18-1f87d0ba';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -2109,9 +2110,9 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
       how = `${l1Lead} · ORF1 ${s1.text}${s1.nh ? ` (${fmtRatioPct(s1.cnt, s1.nh)})` : ''} · ORF2 ${s2.text}${s2.nh ? ` (${fmtRatioPct(s2.cnt, s2.nh)})` : ''}` + (pDelta ? ` · ${pDelta}` : '');
     } else if (hp2 && (hp2[3] > 0 || hp2[4] > 0 || hp2[5] > 0) && isHerv && x.rs === 'provirus') {
       const svBits = [];
-      if (hp2[3] > 0) svBits.push(`${hp2[3]} solo-LTR/large del`);
-      if (hp2[4] > 0) svBits.push(`${hp2[4]} internal del`);
-      if (hp2[5] > 0) svBits.push(`${hp2[5]} ins`);
+      if (hp2[3] > 0) svBits.push(`${hp2[3]} (${fmtRatioPct(hp2[3], hp2[0])}) solo-LTR/large del`);
+      if (hp2[4] > 0) svBits.push(`${hp2[4]} (${fmtRatioPct(hp2[4], hp2[0])}) internal del`);
+      if (hp2[5] > 0) svBits.push(`${hp2[5]} (${fmtRatioPct(hp2[5], hp2[0])}) ins`);
       how = `Full-span HPRC Rel. 2 (${hp2[0]} haps): ${svBits.join(', ')} · ${hp2[6]} common SNVs` + (lowCallNote || '');
     } else if (!x.nh && x.rs !== 'empty_site' && x.rs !== 'ABSENT') {
       if (hasPolySv) {
@@ -2131,11 +2132,17 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
       how = `Non-ref ${insTag}insertion present in ${pfLbl}% of haplotypes` + (pDelta ? ` · ${pDelta}` : '') + lowCallNote;
       if (!isNonrefLoc) how = `Insertion present in ${pfLbl}% of haplotypes` + (pDelta ? ` · ${pDelta}` : '') + lowCallNote;
     } else if (tr) {
-      how = `${cleanClassLabel(tr.cat)} · ${Math.round((tr.af ?? 0) * 100)}% global` + (pDelta ? ` · ${pDelta}` : '') + lowCallNote;
+      how = `${cleanClassLabel(tr.cat)} · ${fmtPctSmart((exactTraitAf(tr) ?? 0) * 100)}% global` + (pDelta ? ` · ${pDelta}` : '') + lowCallNote;
     } else if (hasPolySv) {
       const [ac, an, minDl, maxDl] = x.polyltr_sv;
       const dl = minDl === maxDl ? `${minDl > 0 ? '+' : ''}${minDl} bp` : `${minDl > 0 ? '+' : ''}${minDl}..${maxDl > 0 ? '+' : ''}${maxDl} bp`;
       how = `HPRC Rel. 2 wave VCF: ${ac}/${an} (${((ac / an) * 100).toFixed(1)}%) carry ${dl} SV · ${x.np}/${x.nh} (${x.nh ? ((x.np / x.nh) * 100).toFixed(1) : '0.0'}%) flanks present`;
+    } else if (hasHp2Sv) {
+      const svBits = [];
+      if (hp2[3] > 0) svBits.push(`${hp2[3]} (${fmtRatioPct(hp2[3], hp2[0])}) solo-LTR/large del`);
+      if (hp2[4] > 0) svBits.push(`${hp2[4]} (${fmtRatioPct(hp2[4], hp2[0])}) internal del`);
+      if (hp2[5] > 0) svBits.push(`${hp2[5]} (${fmtRatioPct(hp2[5], hp2[0])}) ins`);
+      how = `Full-span HPRC Rel. 2 (${hp2[0]} haps): ${svBits.join(', ')} · ${hp2[6]} common SNVs` + (lowCallNote || '');
     } else {
       how = `Fixed ${x.ltr ? x.ltr + ' provirus' : (isShortHervFrag ? 'fragment' : 'locus')}${pf != null ? ' · ' + Math.round(pf) + '%' : ''}` + (hp2 ? ` · ${hp2[6]} SNVs (${hp2[0]} HPRC R2 haps)` : (x.nf ? ` · ${x.nf} Pfam domain hit${x.nf > 1 ? 's' : ''}` : '')) + lowCallNote;
     }
@@ -2924,7 +2931,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=1d3ba18a', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=1f87d0ba', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -2939,13 +2946,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=1d3ba18a'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=1d3ba18a'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=1d3ba18a'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=1d3ba18a').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=1d3ba18a').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=1d3ba18a').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=1d3ba18a').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=1f87d0ba'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=1f87d0ba'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=1f87d0ba'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=1f87d0ba').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=1f87d0ba').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=1f87d0ba').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=1f87d0ba').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3005,22 +3012,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=1d3ba18a', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=1d3ba18a', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=1d3ba18a', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=1f87d0ba', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=1f87d0ba', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=1f87d0ba', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3171,7 +3178,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=1d3ba18a', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=1f87d0ba', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -5526,7 +5533,7 @@ function buildCopyNumberSegs(r, cnv) {
       denom: `max ${cnv.max_cp}x per haplotype (${elN} eligible)`,
       segs: [
         { lbl: '1× (single-copy)', pct: Math.max(0, 100 - mcPct), cnt: `${elN - cnv.mc}/${elN}`, cls: '', color: cnColor(1) },
-        { lbl: `2–${cnv.max_cp}× (multi-copy)`, pct: mcPct, cnt: `${cnv.mc}/${elN}`, cls: '', color: cnColor(Math.min(cnv.max_cp || 2, 3)) },
+        { lbl: `${cnv.max_cp > 2 ? `2–${cnv.max_cp}×` : '2×'} (multi-copy)`, pct: mcPct, cnt: `${cnv.mc}/${elN}`, cls: '', color: cnColor(Math.min(cnv.max_cp || 2, 3)) },
       ],
     };
   }
