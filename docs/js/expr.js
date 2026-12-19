@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=a1b2bf6a';
+  const EXPR_REL_STAMP = '?r=34e5384b';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -132,12 +132,11 @@
   function findTopSomaticAndNormal(gm, medArr) {
     if (!gm || !medArr) return { somName: '', normName: '' };
     let bestSom = -1, somName = '', bestNorm = -1, normName = '';
-    const excl = new Set(['Testis', 'Pituitary', 'Ovary']);
     for (let i = 0; i < gm.groups.length; i++) {
       const g = gm.groups[i];
       const val = medArr[g.id];
       if (val == null || Number.isNaN(val)) continue;
-      if (g.source === 'gtex' && !excl.has(g.label) && !/^Cells - /i.test(g.label)) {
+      if (g.source === 'gtex' && g.category === 'somatic') {
         if (val > bestSom) { bestSom = val; somName = g.label; }
       } else if (g.source === 'tcga_normal') {
         if (val > bestNorm) { bestNorm = val; normName = g.project; }
@@ -1681,7 +1680,7 @@
             }).join('');
             return `<div style="margin-bottom:12px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                <div style="font-size:12.5px;"><strong>${esc(gObj.gn)}</strong> <span class="note-line mono">${esc(gObj.gid)}</span> · ${gObj.impacts.length} shown isoform${gObj.impacts.length === 1 ? '' : 's'}${nCdsTx ? ` (<strong style="color:#991b1b;">${nCdsTx} CDS-overlapping</strong>)` : ''}${gc ? ` <span class="note-line">of ${gc[1]} total</span>` : ''}</div>
+                <div style="font-size:12.5px;"><strong>${esc(gObj.gn === gObj.gid.split('.')[0] ? gObj.gid : gObj.gn)}</strong>${gObj.gn === gObj.gid.split('.')[0] ? '' : ` <span class="note-line mono">${esc(gObj.gid)}</span>`} · ${gObj.impacts.length} shown isoform${gObj.impacts.length === 1 ? '' : 's'}${nCdsTx ? ` (<strong style="color:#991b1b;">${nCdsTx} CDS-overlapping</strong>)` : ''}${gc ? ` <span class="note-line">of ${gc[1]} total</span>` : ''}</div>
                 <div class="fire-sub-toggles" style="display:flex;gap:4px;">
                   <button type="button" class="fst-btn is-active" data-txm="${tok}:${gi}:compressed">Exon-focused</button>
                   <button type="button" class="fst-btn" data-txm="${tok}:${gi}:genomic">Genomic scale</button>
@@ -1836,7 +1835,7 @@
     const catMatch = findCatalogMatch(chrom, start, end, id, cls === 'GENE' ? id : null, 'GRCh38', strand);
     const catRec = (catMatch && (catMatch.kind === 'exact_id' || catMatch.kind === 'same_locus')) ? catMatch.rec : null;
     const catSchem = renderCatSchematicForExpr(catRec);
-    const title = cls === 'GENE' && sub ? `${sub} (${id})` : (catRec && catRec.kind === 'hml2' ? `${catRec.name} · ${id}` : id);
+    const title = cls === 'GENE' && sub && sub !== id && sub !== id.split('.')[0] ? `${sub} (${id})` : (catRec && catRec.kind === 'hml2' ? `${catRec.name} · ${id}` : id);
 
     const flagLabels = [];
     if (flags & 1) flagLabels.push('Exonized GCv50');
