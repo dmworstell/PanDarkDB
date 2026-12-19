@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=7ada8d03';
+  const EXPR_REL_STAMP = '?r=c0cf39e4';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -918,7 +918,7 @@
     const globalMax = Math.max(tum.maxV, norm.maxV, gtex.maxV, 0.25);
 
     const ctrl = `<div class="ex-ctrl-row">
-      <span class="note-line">Metric: <code>recount3_coverage_TPM</code> (median TPM &middot; % samples &gt;1 TPM)</span>
+      <span class="note-line">Metric: STAR coverage TPM (recount3, median TPM &middot; % samples &gt;1 TPM)</span>
       <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
         <button type="button" class="fst-btn ${isVal ? 'is-active' : ''}" data-ex-act="${prefix}:sort:val">Highest</button>
         <button type="button" class="fst-btn ${!isVal ? 'is-active' : ''}" data-ex-act="${prefix}:sort:alpha">A–Z</button>
@@ -1662,7 +1662,7 @@
                   impactTxt = `<strong style="color:#991b1b;">aa ${h.aaStart}–${h.aaEnd} of ${tx.aaLen || '?'}</strong>`;
                   if (h.hasAtgInTe) impactTxt += ' <span class="ex-tag ex-tag-ok">ATG in TE</span>';
                   if (h.hasStopInTe) impactTxt += ' <span class="ex-tag ex-tag-danger">STOP in TE</span>';
-                  if (tx.cdsStartNf || tx.cdsEndNf) impactTxt += ` <span class="note-line">(${[tx.cdsStartNf ? "5' NF" : '', tx.cdsEndNf ? "3' NF" : ''].filter(Boolean).join(', ')})</span>`;
+                  if (tx.cdsStartNf || tx.cdsEndNf) impactTxt += ` <span class="note-line" title="GENCODE incomplete CDS boundary flag">(${[tx.cdsStartNf ? "5' incomplete" : '', tx.cdsEndNf ? "3' incomplete" : ''].filter(Boolean).join(', ')})</span>`;
                 } else if (tx.cdsStart > 0) {
                   impactTxt = `<span class="note-line">UTR only (no CDS overlap)</span>`;
                 } else {
@@ -1671,9 +1671,9 @@
                 const btCls = tx.biotype === 'protein_coding' ? 'ex-tag-info' : (tx.biotype === 'nonsense_mediated_decay' ? 'ex-tag-warn' : 'ex-tag-muted');
                 return `<tr>
                   <td><strong>${esc(tx.name)}</strong>${tx.isMane ? ' <span class="ex-tag ex-tag-ok">MANE</span>' : ''}<span class="sub mono">${esc(tx.id)}</span></td>
-                  <td><span class="ex-tag ${btCls}">${esc(tx.biotype)}</span></td>
+                  <td><span class="ex-tag ${btCls}">${esc(formatGeneType(tx.biotype))}</span></td>
                   <td class="mono">${h.exonNum}/${h.totalExons}${h.isTss ? ' <span class="ex-tag ex-tag-warn">TSS</span>' : ''}<span class="sub">${h.es.toLocaleString()}–${h.ee.toLocaleString()}</span></td>
-                  <td>${h.teBp}/${h.exBp} bp (${pct}%)<span class="sub">${h.parts.length ? esc(h.parts.join(' + ')) + ' · ' : ''}${subBits.join(' + ')}</span></td>
+                  <td>${h.teBp.toLocaleString()}/${h.exBp.toLocaleString()} bp (${pct}%)<span class="sub">${h.parts.length ? esc(h.parts.join(' + ')) + ' · ' : ''}${subBits.join(' + ')}</span></td>
                   <td>${impactTxt}</td>
                   <td>${imp.orient === 'sense' ? '<span class="ex-tag ex-tag-ok">sense</span>' : '<span class="ex-tag ex-tag-muted">antisense</span>'}</td>
                 </tr>`;
@@ -1875,7 +1875,26 @@
       <dl class="kv">
         <dt>Feature ID</dt><dd class="mono">${esc(id)} <span class="note-line">(f_id ${fId})</span></dd>
         <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}${gapBp > 20 ? ` <span class="note-line">(${fmtBp(spanBp)} genomic span; ${fmtBp(gapBp)} nested/gap)</span>` : ''}</dd>
-        <dt>Class / Family</dt><dd>${esc(cls)} &middot; ${esc(fam)}${clade && clade !== 'GENE' ? ` &middot; <strong>${esc(clade)}</strong>` : ''}${isMalr ? ' <span class="ex-tag ex-tag-muted" title="Mammalian apparent LTR retrotransposon: non-autonomous LTR element lacking canonical retroviral gag/pol/env ORFs">non-autonomous MaLR</span>' : (isNonHerv ? ' <span class="ex-tag ex-tag-muted">non-HERV LTR</span>' : '')} &middot; ${esc(sub)} &middot; ${esc(formatStructLabel(struct, fam, clade))}</dd>
+        <dt>Class / Family</dt><dd>${(() => {
+          if (cls === 'GENE') {
+            return ['Gene', formatGeneType(fam), sub && sub !== id ? sub : ''].filter(Boolean).map(esc).join(' &middot; ');
+          }
+          const parts = [cls, fam];
+          const seen = new Set(parts.filter(Boolean).map(s => s.toLowerCase()));
+          const cladeHtml = (clade && clade !== 'GENE' && !seen.has(clade.toLowerCase()) && !isMalr) ? `<strong>${esc(clade)}</strong>` : (isMalr ? ' <span class="ex-tag ex-tag-muted" title="Mammalian apparent LTR retrotransposon: non-autonomous LTR element lacking canonical retroviral gag/pol/env ORFs">non-autonomous MaLR</span>' : '');
+          const nonHervTag = (!isMalr && isNonHerv) ? ' <span class="ex-tag ex-tag-muted">non-HERV LTR</span>' : '';
+          const out = parts.filter(Boolean).map(esc);
+          if (cladeHtml) {
+            if (isMalr) out[out.length - 1] += cladeHtml;
+            else out.push(cladeHtml + nonHervTag);
+          } else if (nonHervTag) {
+            out[out.length - 1] += nonHervTag;
+          }
+          if (sub && !seen.has(sub.toLowerCase())) out.push(esc(sub));
+          const stLbl = formatStructLabel(struct, fam, clade);
+          if (stLbl && !seen.has(stLbl.toLowerCase())) out.push(esc(stLbl));
+          return out.join(' &middot; ');
+        })()}</dd>
         <dt>Tier</dt><dd>${tierTagHtml(tier)}${flagLabels.length ? ' ' + flagLabels.map(fl => `<span class="ex-tag ex-tag-info">${esc(fl)}</span>`).join(' ') : ''}</dd>
         <dt>Top TCGA tumor</dt><dd>${topTumG ? `<strong>${esc(topTumG.project)}</strong>: ${fmtTpm(maxTum)} TPM (${topPct1.toFixed(1)}% &gt;1 TPM; excl. LAML)` : '—'}</dd>
         <dt>Max GTEx somatic</dt><dd id="ex-dr-maxsom">${fmtTpm(maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(maxNorm)} TPM</dd>
@@ -1891,7 +1910,7 @@
       <div id="ex-dr-kid" style="margin-top:6px;"><button type="button" class="btn btn-sm" id="ex-dr-kid-btn">Load dual-EM kidney medulla vs. cortex (2.4 MB)</button></div>
     </details>` : ''}`;
 
-    openExprDrawer(title, `${cls} · ${chrom}:${start.toLocaleString()}–${end.toLocaleString()}`, html, () => openIndexedFeatureDrawer(row, { fromBack: true }), navOpts);
+    openExprDrawer(title, `${cls === 'GENE' ? 'Gene' : cls} · ${chrom}:${start.toLocaleString()}–${end.toLocaleString()}`, html, () => openIndexedFeatureDrawer(row, { fromBack: true }), navOpts);
     hydrateExprCatalogSlot(catTok, chrom, start, end, id, cls === 'GENE' ? id : null, strand);
 
     const renderVec = (vec) => {
@@ -2106,7 +2125,7 @@
         const draw = () => {
           const cur = document.getElementById('rc3-sheet-host');
           if (!cur) return;
-          cur.innerHTML = `<div class="note-line" style="font-size:11.5px;margin-bottom:4px;">Matched <span class="mono">${esc(best.id)}</span> (${fmtBp(best.bp)}, ${esc(best.struct)}) &middot; <button type="button" class="act-link" id="rc3-open-tab">Open in Expression &amp; Exons &rarr;</button></div>` +
+          cur.innerHTML = `<div class="note-line" style="font-size:11.5px;margin-bottom:4px;">Matched <span class="mono">${esc(best.id)}</span> (${fmtBp(best.bp)}, ${esc(formatStructLabel(best.struct, 'LTR/ERVK', 'HML-2'))}) &middot; <button type="button" class="act-link" id="rc3-open-tab">Open in Expression &amp; Exons &rarr;</button></div>` +
             render111ProfileHtml({ gm, medArr: best.loc.med, pctArr: best.loc.pct1, p90Arr: best.loc.p90, ...opt, prefix: 'sh' }) +
             `<div style="margin-top:8px;" id="rc3-sh-kid"><button type="button" class="btn btn-sm" id="rc3-sh-kid-btn">Compare 12-sample kidney dual-EM (2.4 MB)</button></div>`;
           cur.querySelectorAll('[data-ex-act^="sh:"]').forEach(btn => {
@@ -3506,15 +3525,29 @@
       gc49_tx_names: 'Transcripts', gc49_tx_ids: 'Transcript IDs', exon_start: 'Exon start', exon_end: 'Exon end',
       exon_len: 'Exon length (bp)', in_frame: 'In-frame', te_rep: 'TE repeat', in_gene: 'Inclusion gene', out_gene: 'Exclusion gene',
     };
+    const txNamesIdx = cols.indexOf('gc49_tx_names');
+    const txIdsIdx = cols.indexOf('gc49_tx_ids');
     const kv = cols.map((c, i) => {
       if (r[i] == null || r[i] === '') return '';
+      if (c === 'gc49_tx_names' && txIdsIdx >= 0 && r[txIdsIdx]) {
+        const a = String(r[i]).split(/[;,]\s*/).map(s => s.replace(/\.\d+$/, '')).join(',');
+        const b = String(r[txIdsIdx]).split(/[;,]\s*/).map(s => s.replace(/\.\d+$/, '')).join(',');
+        if (a === b) return '';
+      }
       let val = String(r[i]);
+      let isHtml = false;
       if (c === 'event') val = formatSpliceEvent(val);
       else if (c === 'tier' || c === 'in_tier' || c === 'out_tier') val = formatTierLabel(val);
       else if (c === 'top_pct') val = `${Number(r[i]).toFixed(1)}%`;
+      else if (c === 'tum_cancers' && Number.isFinite(Number(r[i]))) val = `${Number(r[i])} / 33 (${((Number(r[i]) / 33) * 100).toFixed(1)}%)`;
+      else if ((c === 'start' || c === 'end' || c === 'len' || c === 'exon_start' || c === 'exon_end' || c === 'exon_len' || c === 'tum_n3' || c === 'top_n3' || c === 'norm_n3' || c === 'som_n3' || c === 'testis_n3' || c === 'pit_n3' || c === 'medulla_n1') && Number.isFinite(Number(r[i]))) val = Number(r[i]).toLocaleString();
       else if (c === 'gc49_ann' || c === 'rc3_ann' || c === 'in_frame') val = r[i] ? 'Yes' : 'No';
       else if (c === 'herv_clade' && cols.includes('te_class') && r[cols.indexOf('te_class')] !== 'LTR' && !(r[cols.indexOf('left_rep')] && r[cols.indexOf('right_rep')])) return '';
-      return `<dt>${esc(colLbl[c] || c.replace(/_/g, ' '))}</dt><dd class="mono" style="word-break:break-word;">${esc(val)}</dd>`;
+      else if ((c === 'left_gene' || c === 'right_gene' || c === 'in_gene' || c === 'out_gene' || c === 'gc49_tx_ids') && typeof linkifyPanBio === 'function') {
+        val = linkifyPanBio(val.replace(/;/g, ', '));
+        isHtml = true;
+      }
+      return `<dt>${esc(colLbl[c] || c.replace(/_/g, ' '))}</dt><dd class="mono" style="word-break:break-word;">${isHtml ? val : esc(val)}</dd>`;
     }).join('');
     const dsLbl = ds === 'retro' ? 'Retrotransposon junction' : (ds === 'nonte' ? 'Non-TE novel junction' : 'Retrotransposon cassette exon');
     openExprDrawer(`${r[0]}:${r[1].toLocaleString()}–${r[2].toLocaleString()}`, `Cancer splicing · ${dsLbl}`, `<div class="sheet-sec"><h4>Event details</h4>
