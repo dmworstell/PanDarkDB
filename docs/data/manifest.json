@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-b577863f",
-  "release_short_id": "b577863f",
+  "release_id": "2026-12-18-e64277b6",
+  "release_short_id": "e64277b6",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1545,19 +1545,19 @@
   "assets": {
     "index.html": {
       "bytes": 72564,
-      "sha256": "79b3c89a8f8ebbf11a15bc85c977f4fa9b8499075dc34229cf15a18e0fa6ea23"
+      "sha256": "fca6700715dbcc519aa7de006f6feee8eadc936611b52112a3820fbab4d87fa7"
     },
     "css/style.css": {
       "bytes": 48564,
       "sha256": "824d010d716cab5c5a16253ed8cf23fe894a68c82876f1fb8f452898d9161693"
     },
     "js/app.js": {
-      "bytes": 693472,
-      "sha256": "93172ba2560568ba892fb89f954a52965227d971c11ce84c7356528ab93fe6e7"
+      "bytes": 712469,
+      "sha256": "966f8534882aaae8d5dfd896f602a40a6bbda8b9c775cfddd38f52acabf3800a"
     },
     "js/expr.js": {
-      "bytes": 245833,
-      "sha256": "fc0a0f50080f2ac935779e29c39bd73c316cd66aec9adc1937579e139607f1e7"
+      "bytes": 245973,
+      "sha256": "5a266ed7131e30af4065de954a7e9519a10a9f4cea3971db4a0467665aa19bfc"
     }
   },
   "files": {
@@ -1622,7 +1622,7 @@
       "count": 315,
       "source_and_release": "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)",
       "bytes": 289922,
-      "sha256": "878a4cbb991d5e7128504215665c6ee0ec6eac7c912f6a38fb7c8252310d10f7"
+      "sha256": "61d297eaa06ec874c33c31a02ff43a2ad37bc09fdd2f1ae7302954a11cb378e5"
     },
     "hml2_depth_cnv.json": {
       "record_unit": "HML-2 depth-CNV locus",
@@ -1775,8 +1775,8 @@
       "record_unit": "summary document",
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
-      "bytes": 11883,
-      "sha256": "250f15200bc01657dd981bb3685212a8a045cefc0b37d00e05d40788c1a76607"
+      "bytes": 11882,
+      "sha256": "0c233626a1d4ebdfacb93694ee000b2e17fef58ae19fffe37c2db68ff068c561"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",

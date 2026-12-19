@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=b577863f';
+  const EXPR_REL_STAMP = '?r=e64277b6';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -474,8 +474,8 @@
       } else if (fracQ >= 0.5 || fracR >= 0.5 || fracUnion >= 0.25) {
         const reasons = [];
         if (!strandOk) reasons.push(`opposite strand ${rSt}`);
-        if (!famOk) reasons.push(`different family (${rFam || r.raw?.sub || r.kind})`);
-        if (!spanOk) reasons.push(`nested/partial overlap (${Math.round(fracQ * 100)}% of query, ${Math.round(fracR * 100)}% of catalog)`);
+        if (!famOk) reasons.push(`different family: ${rFam || r.raw?.sub || r.kind}`);
+        if (!spanOk) reasons.push(`nested/partial overlap: ${Math.round(fracQ * 100)}% of query, ${Math.round(fracR * 100)}% of catalog`);
         if (score > bestCtxScore) {
           bestCtx = r; bestCtxScore = score; bestCtxNote = reasons.join(', ');
         }
@@ -3520,7 +3520,7 @@
       te_class: 'TE class', te_fam: 'TE family', herv_clade: 'HERV clade', left_rep: 'Left repeat', right_rep: 'Right repeat',
       left_gene: 'Left gene', right_gene: 'Right gene', tum_n3: 'TCGA tumors ≥3 reads', tum_cancers: 'TCGA cohorts',
       top_cancer: 'Top cancer', top_n3: 'Top cancer ≥3 reads', top_pct: 'Top cancer %', norm_n3: 'TCGA normal ≥3 reads',
-      som_n3: 'GTEx somatic (3+ reads)', testis_n3: 'Testis (3+ reads)', pit_n3: 'Pituitary (3+ reads)', medulla_n1: 'Kidney medulla (1+ reads)',
+      som_n3: 'GTEx somatic \u22653 reads', testis_n3: 'Testis \u22653 reads', pit_n3: 'Pituitary \u22653 reads', medulla_n1: 'Kidney medulla \u22651 read',
       gc49_tx_names: 'Transcripts', gc49_tx_ids: 'Transcript IDs', exon_start: 'Exon start', exon_end: 'Exon end',
       exon_len: 'Exon length (bp)', in_frame: 'In-frame', te_rep: 'TE repeat', in_gene: 'Inclusion gene', out_gene: 'Exclusion gene',
     };
@@ -3528,6 +3528,7 @@
     const txIdsIdx = cols.indexOf('gc49_tx_ids');
     const kv = cols.map((c, i) => {
       if (r[i] == null || r[i] === '') return '';
+      if (c === 'medulla_n1' && Number(r[i]) === 0) return '';
       if (c === 'gc49_tx_names' && txIdsIdx >= 0 && r[txIdsIdx]) {
         const a = String(r[i]).split(/[;,]\s*/).map(s => s.replace(/\.\d+$/, '')).join(',');
         const b = String(r[txIdsIdx]).split(/[;,]\s*/).map(s => s.replace(/\.\d+$/, '')).join(',');
@@ -3542,6 +3543,7 @@
       else if ((c === 'start' || c === 'end' || c === 'len' || c === 'exon_start' || c === 'exon_end' || c === 'exon_len' || c === 'tum_n3' || c === 'top_n3' || c === 'norm_n3' || c === 'som_n3' || c === 'testis_n3' || c === 'pit_n3' || c === 'medulla_n1') && Number.isFinite(Number(r[i]))) val = Number(r[i]).toLocaleString();
       else if (c === 'gc49_ann' || c === 'rc3_ann' || c === 'in_frame') val = r[i] ? 'Yes' : 'No';
       else if (c === 'herv_clade' && cols.includes('te_class') && r[cols.indexOf('te_class')] !== 'LTR' && !(r[cols.indexOf('left_rep')] && r[cols.indexOf('right_rep')])) return '';
+      else if (c === 'gc49_tx_names') val = val.replace(/[;,]\s*/g, ', ');
       else if ((c === 'left_gene' || c === 'right_gene' || c === 'in_gene' || c === 'out_gene' || c === 'gc49_tx_ids') && typeof linkifyPanBio === 'function') {
         val = linkifyPanBio(val.replace(/[;,]\s*/g, ', '));
         isHtml = true;
