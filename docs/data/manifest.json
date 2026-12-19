@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-444fbf66",
-  "release_short_id": "444fbf66",
+  "release_id": "2026-12-18-9fbb7bbd",
+  "release_short_id": "9fbb7bbd",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1775,8 +1775,8 @@
       "record_unit": "summary document",
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
-      "bytes": 9879,
-      "sha256": "bff9b588a53a0b11ac903ab0c49c7fd344f97b649a12477748b25a429031bbb4"
+      "bytes": 11883,
+      "sha256": "b1cc6e57626f9d9ccd920fbcd1a81a73e0863923f6f6d3fbe0672e5c98ff09bc"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
@@ -1796,8 +1796,8 @@
       "record_unit": "consensus-aligned TE structural profile",
       "count": 7899,
       "source_and_release": "RepeatMasker 4.2.4 / Dfam 4.0 + L1.3 (L19088.1) consensus-scaled retention, deletions, LTR tips, nested TEs, codon-level stops/FS, and conservative flanking TSDs (99 consensuses)",
-      "bytes": 1107208,
-      "sha256": "ef59ed40bc5b07b60f02fd87b866b60da0128a62879a1a43854fc7419da2f932"
+      "bytes": 1075469,
+      "sha256": "40b4324fa113406ab89352672f81544d6b0d111a3f902e679d07a164ecddba56"
     },
     "te_loci.json.gz": {
       "record_unit": "TE structural locus (pre-dedup)",
