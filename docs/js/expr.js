@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=21ae029e';
+  const EXPR_REL_STAMP = '?r=7ada8d03';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -77,6 +77,73 @@
 
   function formatCodingRole(cr) {
     return CODING_ROLE_LABELS[cr] || cr || '';
+  }
+
+  const EXON_ROLE_LABELS = {
+    FIRST_TSS: 'First exon (TSS)',
+    FIRST: 'First exon',
+    INTERNAL: 'Internal',
+    LAST: 'Last exon',
+    SINGLE: 'Single exon',
+    SINGLE_TSS: 'Single exon (TSS)',
+  };
+  function formatExonRole(er) {
+    if (!er) return '';
+    return String(er).split(',').map(s => EXON_ROLE_LABELS[s.trim()] || s.trim().replace(/_/g, ' ')).join(' / ');
+  }
+  function formatGeneType(gt) {
+    if (!gt) return '';
+    const s = String(gt);
+    if (s === 'protein_coding') return 'protein-coding';
+    return s.replace(/_/g, ' ');
+  }
+  const SPLICE_EVENT_LABELS = {
+    TE_DONOR_TO_EXON: 'TE donor → exon',
+    EXON_TO_TE_ACCEPTOR: 'Exon → TE acceptor',
+    NOVEL_TO_TE_ACCEPTOR: 'Novel → TE acceptor',
+    TE_DONOR_TO_NOVEL: 'TE donor → novel',
+    TE_INTERNAL: 'Internal TE splice',
+    TE_TO_TE: 'TE → TE',
+    EXON_SKIP: 'Exon skip',
+    ALT_DONOR: 'Alt donor',
+    ALT_ACCEPTOR: 'Alt acceptor',
+    NOVEL_DONOR: 'Novel donor',
+    NOVEL_ACCEPTOR: 'Novel acceptor',
+    NOVEL_PAIR: 'Novel pair',
+    NOVEL_COMBINATION: 'Novel combination',
+    ANNOTATED: 'Annotated',
+  };
+  function formatSpliceEvent(ev) {
+    if (!ev) return '';
+    return SPLICE_EVENT_LABELS[ev] || String(ev).toLowerCase().replace(/_/g, ' ').replace(/\bte\b/g, 'TE').replace(/^./, c => c.toUpperCase());
+  }
+  const TIER_LABELS = {
+    CANCER_SPECIFIC_STRICT: 'Cancer-specific (strict)',
+    CANCER_SPECIFIC: 'Cancer-specific',
+    CANCER_ENRICHED: 'Cancer-enriched',
+    CANCER_TESTIS_OR_PITUITARY: 'Cancer-testis / pituitary',
+    TISSUE_ENRICHED: 'Tissue-enriched',
+    BROAD_SOMATIC: 'Broad somatic',
+    LOW_OR_ABSENT: 'Low / absent',
+  };
+  function formatTierLabel(t) {
+    return TIER_LABELS[t] || String(t || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase());
+  }
+  function findTopSomaticAndNormal(gm, medArr) {
+    if (!gm || !medArr) return { somName: '', normName: '' };
+    let bestSom = -1, somName = '', bestNorm = -1, normName = '';
+    const excl = new Set(['Testis', 'Pituitary', 'Ovary']);
+    for (let i = 0; i < gm.groups.length; i++) {
+      const g = gm.groups[i];
+      const val = medArr[g.id];
+      if (val == null || Number.isNaN(val)) continue;
+      if (g.source === 'gtex' && !excl.has(g.label) && !/^Cells - /i.test(g.label)) {
+        if (val > bestSom) { bestSom = val; somName = g.label; }
+      } else if (g.source === 'tcga_normal') {
+        if (val > bestNorm) { bestNorm = val; normName = g.project; }
+      }
+    }
+    return { somName: bestSom > 0 ? somName : '', normName: bestNorm > 0 ? normName : '' };
   }
 
   const CACHE = {
@@ -1188,11 +1255,25 @@
           }
           parts.push('</g>');
         });
-        const tag = ti.totTeCds > 0 ? `${tx.name} (CDS ${ti.totTeCds} bp)` : `${tx.name} (${tx.biotype === 'protein_coding' ? 'UTR' : tx.biotype})`;
-        const placeRight = labelX < R - 185;
+        const tag = ti.totTeCds > 0 ? `${tx.name} (CDS ${ti.totTeCds} bp)` : `${tx.name} (${tx.biotype === 'protein_coding' ? 'UTR' : formatGeneType(tx.biotype)})`;
         const maxRightX = Math.max(...ti.hits.map(h => xOf(h.ee)));
-        const lx = placeRight ? Math.min(R - 4, maxRightX + 30) : Math.max(L, labelX - 6);
-        parts.push(`<text x="${lx.toFixed(1)}" y="${cy + 3}" text-anchor="${placeRight ? 'start' : 'end'}" font-size="7.4" fill="${ti.totTeCds > 0 ? '#991b1b' : '#475569'}" font-weight="${ti.totTeCds > 0 ? '600' : '400'}">${esc(tag)}</text>`);
+        const rightSpace = R - maxRightX;
+        const leftSpace = labelX - L;
+        const estW = tag.length * 4.3 + 12;
+        const hasRightSplice = ti.hits.some(h => h.nextEx && h.nextEx[0] > w1);
+        let lx, anch, fillC = ti.totTeCds > 0 ? '#991b1b' : '#475569', halo = '';
+        if (rightSpace >= estW + (hasRightSplice ? 26 : 6)) {
+          lx = maxRightX + (hasRightSplice ? 28 : 6); anch = 'start';
+        } else if (leftSpace >= estW + 6) {
+          lx = labelX - 6; anch = 'end';
+        } else if (maxRightX - labelX >= estW) {
+          lx = (labelX + maxRightX) / 2; anch = 'middle';
+          fillC = '#0f172a'; halo = ' stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"';
+        } else {
+          lx = Math.max(L + 4, R - 4); anch = 'end';
+          fillC = '#0f172a'; halo = ' stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"';
+        }
+        parts.push(`<text x="${lx.toFixed(1)}" y="${cy + 3}" text-anchor="${anch}" font-size="7.4" fill="${fillC}" font-weight="${ti.totTeCds > 0 ? '600' : '400'}"${halo}>${esc(tag)}</text>`);
         yCur += exRowH;
       });
       if ((txImpacts || []).filter(ti => ti.hits.length).length > dispImpacts.length) {
@@ -1436,8 +1517,8 @@
       const txX1 = mapX(tx.exons[0][0]), txX2 = mapX(tx.exons[nEx - 1][1]);
       // Label
       const tag = isRef
-        ? `${tx.isMane ? 'MANE' : 'canon'} · ${tx.aaLen ? tx.aaLen.toLocaleString() + ' aa' : tx.biotype}`
-        : (imp && imp.totTeCds > 0 ? `CDS · ${tx.aaLen} aa` : (tx.biotype === 'protein_coding' ? `UTR · ${tx.aaLen} aa` : tx.biotype));
+        ? `${tx.isMane ? 'MANE' : 'canon'} · ${tx.aaLen ? tx.aaLen.toLocaleString() + ' aa' : formatGeneType(tx.biotype)}`
+        : (imp && imp.totTeCds > 0 ? `CDS · ${tx.aaLen} aa` : (tx.biotype === 'protein_coding' ? `UTR · ${tx.aaLen} aa` : formatGeneType(tx.biotype)));
       parts.push(`<text x="${L - 6}" y="${cy - 0.5}" text-anchor="end" font-size="7.7" font-weight="${isRef || (imp && imp.totTeCds > 0) ? '700' : '500'}" fill="${isRef ? '#475569' : (imp && imp.totTeCds > 0 ? '#991b1b' : '#1e293b')}">${esc(tx.name)}</text>`);
       parts.push(`<text x="${L - 6}" y="${cy + 7.5}" text-anchor="end" font-size="6.3" fill="#64748b">${esc(trimText(tag, 26))}</text>`);
       // Intron backbone
@@ -1615,7 +1696,7 @@
             </div>`;
           }).join('');
           const extraGenes = genesSorted.length > 3 ? `<p class="note-line" style="font-size:11px;">+${genesSorted.length - 3} additional overlapping gene(s) in this locus.</p>` : '';
-          exHost.innerHTML = blocksHtml + extraGenes + `<p class="note-line" style="font-size:11px;margin-top:4px;">Each transcript is evaluated strictly against its own GENCODE v50 CDS coordinates (not a merged gene mask) and the TE's own RepeatMasker 4.2.4 segments (excluding nested insertions). <span style="display:inline-block;width:8px;height:8px;background:#dc2626;vertical-align:-1px;"></span> TE-derived CDS · <span style="display:inline-block;width:8px;height:5px;background:#d97706;vertical-align:0;"></span> TE-derived UTR/noncoding · <span style="display:inline-block;width:8px;height:8px;background:#1e293b;vertical-align:-1px;"></span> host CDS.</p>`;
+          exHost.innerHTML = blocksHtml + extraGenes + `<p class="note-line" style="font-size:11px;margin-top:4px;">Per-transcript GENCODE v50 CDS and TE-only RepeatMasker 4.2.4 overlap (nested insertions excluded). <span style="display:inline-block;width:8px;height:8px;background:#dc2626;vertical-align:-1px;"></span> TE-derived CDS · <span style="display:inline-block;width:8px;height:5px;background:#d97706;vertical-align:0;"></span> TE-derived UTR/noncoding · <span style="display:inline-block;width:8px;height:8px;background:#1e293b;vertical-align:-1px;"></span> host CDS.</p>`;
           // Bind Exon-focused / Genomic scale toggles
           exHost.querySelectorAll(`[data-txm^="${tok}:"]`).forEach(btn => {
             btn.onclick = () => {
@@ -1679,7 +1760,7 @@
         <dt>Subfamily / struct</dt><dd>${esc(loc.sub)} &middot; ${esc(formatStructLabel(loc.struct, 'LTR/ERVK', 'HML-2'))} ${loc.exonic ? '<span class="ex-tag ex-tag-info">GENCODE v50 exon</span>' : ''}</dd>
         <dt>Heuristic tier</dt><dd>${tierTagHtml(entry.tier)}</dd>
         <dt>Top TCGA tumor</dt><dd>${topG ? `<strong>${esc(topG.project)}</strong>: ${fmtTpm(entry.maxTum)} TPM (${Number(entry.topPct1).toFixed(1)}% &gt;1 TPM; excl. LAML)` : '—'}</dd>
-        <dt>Max GTEx somatic</dt><dd>${fmtTpm(entry.maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(entry.maxNorm)} TPM</dd>
+        <dt>Max GTEx somatic</dt><dd>${(() => { const sn = findTopSomaticAndNormal(gm, loc.med); return `${fmtTpm(entry.maxSom)} TPM${sn.somName ? ` (${esc(sn.somName)})` : ''} &middot; Max TCGA normal: ${fmtTpm(entry.maxNorm)} TPM${sn.normName ? ` (${esc(sn.normName)})` : ''}`; })()}</dd>
         <dt>Testis / Pituitary</dt><dd>${fmtTpm(entry.testis)} / ${fmtTpm(entry.pit)} TPM</dd>
       </dl>
       <div class="link-bar" style="margin-top:8px;">
@@ -1797,7 +1878,7 @@
         <dt>Class / Family</dt><dd>${esc(cls)} &middot; ${esc(fam)}${clade && clade !== 'GENE' ? ` &middot; <strong>${esc(clade)}</strong>` : ''}${isMalr ? ' <span class="ex-tag ex-tag-muted" title="Mammalian apparent LTR retrotransposon: non-autonomous LTR element lacking canonical retroviral gag/pol/env ORFs">non-autonomous MaLR</span>' : (isNonHerv ? ' <span class="ex-tag ex-tag-muted">non-HERV LTR</span>' : '')} &middot; ${esc(sub)} &middot; ${esc(formatStructLabel(struct, fam, clade))}</dd>
         <dt>Tier</dt><dd>${tierTagHtml(tier)}${flagLabels.length ? ' ' + flagLabels.map(fl => `<span class="ex-tag ex-tag-info">${esc(fl)}</span>`).join(' ') : ''}</dd>
         <dt>Top TCGA tumor</dt><dd>${topTumG ? `<strong>${esc(topTumG.project)}</strong>: ${fmtTpm(maxTum)} TPM (${topPct1.toFixed(1)}% &gt;1 TPM; excl. LAML)` : '—'}</dd>
-        <dt>Max GTEx somatic</dt><dd>${fmtTpm(maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(maxNorm)} TPM</dd>
+        <dt>Max GTEx somatic</dt><dd id="ex-dr-maxsom">${fmtTpm(maxSom)} TPM &middot; Max TCGA normal: ${fmtTpm(maxNorm)} TPM</dd>
         <dt>Testis / Pituitary</dt><dd>${fmtTpm(testis)} / ${fmtTpm(pit)} TPM</dd>
       </dl>
       <div class="link-bar" style="margin-top:8px;">
@@ -1830,6 +1911,11 @@
       });
       const more = document.getElementById('ex-load-111-more');
       if (more) more.onclick = () => fetchGids(gm.groups.map(g => g.id).filter(g => !vec.loadedSet.has(g)));
+      const msEl = document.getElementById('ex-dr-maxsom');
+      if (msEl && missing === 0) {
+        const sn = findTopSomaticAndNormal(gm, vec.med);
+        msEl.innerHTML = `${fmtTpm(maxSom)} TPM${sn.somName ? ` (${esc(sn.somName)})` : ''} &middot; Max TCGA normal: ${fmtTpm(maxNorm)} TPM${sn.normName ? ` (${esc(sn.normName)})` : ''}`;
+      }
     };
 
     const fetchGids = async (gids) => {
@@ -2489,17 +2575,17 @@
       HERV_CLADES_ORDER.filter(c => vocab.clade.includes(c)).map(c => `<option value="${esc(c)}">${esc(c === 'ERVL-MaLR' ? 'ERVL-MaLR (non-autonomous)' : c)}</option>`).join('');
 
     const tierOpts = '<option value="">All tiers</option>' +
-      vocab.tier.map(t => `<option value="${esc(t)}">${esc(t.replace(/_/g, ' '))}</option>`).join('');
+      vocab.tier.map(t => `<option value="${esc(t)}">${esc(formatTierLabel(t))}</option>`).join('');
 
     const codeRoleOpts = '<option value="">All coding roles</option>' +
-      vocab.coding_role.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      vocab.coding_role.map(c => `<option value="${esc(c)}">${esc(formatCodingRole(c))}</option>`).join('');
     const exonRoleOpts = '<option value="">All exon roles</option>' +
-      vocab.exon_role.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      vocab.exon_role.map(c => `<option value="${esc(c)}">${esc(formatExonRole(c))}</option>`).join('');
 
     const kidCladeOpts = '<option value="">All HERV clades</option>' +
       HERV_CLADES_ORDER.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     const kidOcOpts = '<option value="">All overlap classes</option>' +
-      Object.keys(OVERLAP_META).map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+      Object.keys(OVERLAP_META).map(k => `<option value="${esc(k)}">${esc(OVERLAP_META[k].label)}</option>`).join('');
 
     const tumCodeOpts = '<option value="">Any top cancer</option>' +
       gm.groups.filter(g => g.source === 'tcga_tumor').map(g => `<option value="${esc(g.project)}">${esc(g.project)}</option>`).join('');
@@ -2516,9 +2602,9 @@
           <details class="inline-menu" id="expr-methods-menu">
             <summary>Methods &amp; QC &#9662;</summary>
             <div class="inline-menu-pop right" style="width:360px;padding:10px 12px;font-size:11.8px;line-height:1.48;color:var(--ink);white-space:normal;">
-              <p style="margin:0 0 6px;"><strong>recount3:</strong> STAR coverage depth normalized to TPM over GENCODE v50 primary genes + non-exonic stitched HERV/LTRs (<code>recount3_coverage_TPM</code>, not Telescope EM). No DNA repeats.</p>
-              <p style="margin:0 0 6px;"><strong>Cohort QC:</strong> <code>TCGA_TUM::LAML</code> (2.83&times; non-exonic retro/gene ratio; no bone-marrow normal in GTEx v8) is excluded from default cancer-specificity tiers but remains selectable directly. <code>ESCA</code>/<code>OV</code>/<code>STAD</code> were sequenced with 75-bp reads (vs. ~48&ndash;50 bp in most other TCGA cohorts), giving slightly higher mappability in repeats.</p>
-              <p style="margin:0 0 6px;"><strong>Secondary kidney dual-EM (n=12):</strong> Because GTEx v8 <code>Kidney - Medulla</code> has only n=4 samples and was absent from Burn et al. 2022, a separate STAR 2.7.11b + <code>telescope_fast</code> table across 12 public runs (PRJNA638927 3+3; PRJNA878298 3+3; legacy GENCODE v49 secondary EM) is retained: <button type="button" class="act-link" id="btn-open-kidney-sub">Open kidney dual-EM table &rarr;</button></p>
+              <p style="margin:0 0 6px;"><strong>recount3:</strong> STAR coverage depth normalized to TPM over GENCODE v50 primary genes + non-exonic stitched HERV/LTRs (coverage TPM, not EM). DNA repeats excluded.</p>
+              <p style="margin:0 0 6px;"><strong>Cohort QC:</strong> <code>LAML</code> (no bone-marrow normal in GTEx v8; 2.83&times; non-exonic retro/gene ratio) is excluded from default cancer-specificity tiers but selectable directly. <code>ESCA</code>/<code>OV</code>/<code>STAD</code> use 75-bp reads (vs. ~48&ndash;50 bp in most other TCGA cohorts).</p>
+              <p style="margin:0 0 6px;"><strong>Kidney medulla vs. cortex dual-EM (n=12):</strong> 12 public kidney RNA-seq runs (PRJNA638927, PRJNA878298; STAR 2.7.11b + <code>telescope_fast</code>): <button type="button" class="act-link" id="btn-open-kidney-sub">Open table &rarr;</button></p>
               <p style="margin:0;color:var(--muted);">Raw dbGaP GTEx/TCGA BAMs (for repeat-aware EM on non-reference insertions) are not included under Pax Tier 1 HPC policy.</p>
             </div>
           </details>
@@ -2552,7 +2638,6 @@
               <option value="max_tum:-1">Top TCGA tumor TPM</option>
               <option value="grp:-1" id="ef-sort-grp" disabled>Selected group TPM</option>
               <option value="grp_pct:-1" id="ef-sort-gpct" disabled>Selected group %&gt;1 TPM</option>
-              <option value="medulla:-1">Kidney - Medulla TPM</option>
               <option value="testis:-1">Testis TPM</option>
               <option value="max_som:-1">Max GTEx somatic TPM</option>
               <option value="ratio:-1">Tumor / somatic ratio</option>
@@ -2840,6 +2925,8 @@
     if (cls !== 'ltr') document.getElementById('ef-clade').value = '';
     document.querySelectorAll('.ef-idx-only').forEach(el => { el.style.display = isHml2 ? 'none' : ''; });
     setExprExportEnabled(false);
+    const efTb = document.getElementById('ef-tbody');
+    if (efTb) efTb.innerHTML = `<tr><td colspan="${STATE.feat.activeGid != null ? 7 : 6}" class="note-line" style="padding:18px;">Loading ${isHml2 ? 'HML-2' : cls.toUpperCase()}...</td></tr>`;
     if (isHml2) {
       STATE.feat.activeBin = null;
       STATE.feat.activeBinGid = null;
@@ -2900,6 +2987,8 @@
     }
     if (STATE.feat.cls !== 'hml2') {
       setExprExportEnabled(false);
+    const efTb = document.getElementById('ef-tbody');
+    if (efTb) efTb.innerHTML = `<tr><td colspan="${STATE.feat.activeGid != null ? 7 : 6}" class="note-line" style="padding:18px;">Loading ${isHml2 ? 'HML-2' : cls.toUpperCase()}...</td></tr>`;
       const g = CACHE.groupsMeta.groups[gid];
       setStatus('ef-status', `Loading binary group shard ${String(gid).padStart(3, '0')} (${g.label})...`);
       try {
@@ -3065,7 +3154,7 @@
         const tg = e.topTumG >= 0 ? gm.groups[e.topTumG] : null;
         const gCell = gid != null ? `<td class="mono num"><strong>${fmtTpm(e.loc.med[gid])}</strong><span class="sub">${Number(e.loc.pct1[gid]).toFixed(0)}%&gt;1</span></td>` : '';
         return `<tr class="row-click" tabindex="0" role="button" data-efi="${(page - 1) * EXPR_PAGE_SIZE + i}">
-          <td><strong class="mono">${esc(e.id)}</strong><span class="sub">${esc(e.sub)} &middot; ${esc(e.struct)}</span></td>
+          <td><strong class="mono">${esc(e.id)}</strong><span class="sub">${esc(e.sub)} &middot; ${esc(formatStructLabel(e.struct, 'LTR/ERVK', 'HML-2'))}</span></td>
           <td class="mono">${esc(e.chrom)}:${e.start.toLocaleString()}–${e.end.toLocaleString()}<span class="sub">${esc(e.strand)} &middot; ${e.bp.toLocaleString()} bp</span></td>
           <td>${tierTagHtml(e.tier)}${e.exonic ? ' <span class="ex-tag ex-tag-info">exon</span>' : ''}</td>
           ${gCell}
@@ -3226,10 +3315,10 @@
           : (otherTss ? ` <span class="ex-tag ex-tag-muted" title="Other transcript(s) of ${esc(r[2])} start at this TE: ${esc(otherTss)}">other-tx TSS</span>` : '');
         const canClick = Boolean(tm || hml2Hit);
         return `<tr${canClick ? ` class="row-click" tabindex="0" role="button" data-ex-row-fid="${r[0]}"` : ''}>
-          <td><strong>${esc(r[2])}</strong><span class="sub mono">${esc(r[3])} &middot; ${esc(gt)}</span></td>
+          <td><strong>${esc(r[2])}</strong><span class="sub mono">${esc(r[3])} &middot; ${esc(formatGeneType(gt))}</span></td>
           <td class="mono">${exonCoordStr}</td>
           <td class="mono num">${(r[10] / 10).toFixed(1)}%</td>
-          <td>${esc(v.exon_role[r[7]] || '')}<span class="sub">${esc(formatCodingRole(v.coding_role[r[8]]))}</span></td>
+          <td>${esc(formatExonRole(v.exon_role[r[7]]))}<span class="sub">${esc(formatCodingRole(v.coding_role[r[8]]))}</span></td>
           <td>${r[9] ? '<span class="ex-tag ex-tag-ok">sense</span>' : '<span class="ex-tag ex-tag-muted">antisense</span>'}${tssBadge}</td>
           <td class="mono" style="font-size:11px;max-width:300px;word-break:break-word;" title="${esc(r[12])}">${esc(trimText(r[13], 95))}</td>
           <td>${fidCell}</td>
@@ -3293,7 +3382,7 @@
       const evs = [...new Set(src.map(r => r[evIdx]))].sort();
       const sel = document.getElementById('sp-ev');
       const prev = sel.value;
-      sel.innerHTML = '<option value="">All events</option>' + evs.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
+      sel.innerHTML = '<option value="">All events</option>' + evs.map(e => `<option value="${esc(e)}">${esc(formatSpliceEvent(e))}</option>`).join('');
       if (evs.includes(prev)) sel.value = prev;
     }
 
@@ -3362,20 +3451,24 @@
     const th = document.getElementById('sp-thead'), tb = document.getElementById('sp-tbody');
     if (ds === 'retro') {
       th.innerHTML = '<tr><th>Intron (GRCh38)</th><th>Event / Tier</th><th>TE &amp; Genes (L &rarr; R)</th><th>Top Cancer</th><th class="num">Tumors &ge;3</th><th class="num">Norm / Som &ge;3</th><th>GCv50</th></tr>';
-      tb.innerHTML = slice.length ? slice.map((r, i) => `<tr class="row-click" tabindex="0" role="button" data-spi="${(page - 1) * EXPR_PAGE_SIZE + i}">
+      tb.innerHTML = slice.length ? slice.map((r, i) => {
+        const teRep = (r[12] && r[13] && r[12] !== r[13] && !/^\(/.test(r[13])) ? `${r[12]} / ${r[13]}` : (r[12] || r[13] || '—');
+        const teFamLbl = r[9] === 'LTR' ? (r[11] || r[10]) : ((r[11] && r[12] && r[13] && !/^\(/.test(r[13])) ? `${r[10]} + ${r[11]}` : r[10]);
+        return `<tr class="row-click" tabindex="0" role="button" data-spi="${(page - 1) * EXPR_PAGE_SIZE + i}">
         <td class="mono">${esc(r[0])}:${r[1].toLocaleString()}–${r[2].toLocaleString()}<span class="sub">${esc(r[3])} &middot; ${r[4].toLocaleString()} bp</span></td>
-        <td>${esc(r[7])}<div style="margin-top:2px;">${tierTagHtml(r[8])}</div></td>
-        <td><strong>${esc(r[12] || r[13] || '—')}</strong> <span class="note-line">${esc(r[11] || r[10])}</span><span class="sub">${esc(r[14] || '—')} &rarr; ${esc(r[15] || '—')}</span></td>
+        <td>${esc(formatSpliceEvent(r[7]))}<div style="margin-top:2px;">${tierTagHtml(r[8])}</div></td>
+        <td><strong>${esc(teRep)}</strong> <span class="note-line">${esc(teFamLbl)}</span><span class="sub">${esc(r[14] || '—')} &rarr; ${esc(r[15] || '—')}</span></td>
         <td class="mono"><strong>${esc(r[18])}</strong> ${r[19]} (${Number(r[20]).toFixed(1)}%)<span class="sub">${r[17]} cancer${r[17] === 1 ? '' : 's'}</span></td>
         <td class="mono num"><strong>${r[16].toLocaleString()}</strong></td>
         <td class="mono num">${r[21]} / ${r[22]}<span class="sub">testis ${r[23]}</span></td>
-        <td>${r[5] ? '<span class="ex-tag ex-tag-muted">ann</span>' : '<span class="ex-tag ex-tag-danger">novel</span>'}</td>
-      </tr>`).join('') : '<tr><td colspan="7" class="note-line" style="padding:18px;">No junctions match.</td></tr>';
+        <td>${r[5] ? '<span class="ex-tag ex-tag-muted">annotated</span>' : '<span class="ex-tag ex-tag-danger">novel</span>'}</td>
+      </tr>`;
+      }).join('') : '<tr><td colspan="7" class="note-line" style="padding:18px;">No junctions match.</td></tr>';
     } else if (ds === 'nonte') {
       th.innerHTML = '<tr><th>Intron (GRCh38)</th><th>Event / Tier</th><th>Genes (L &rarr; R)</th><th>Top Cancer</th><th class="num">Tumors &ge;3</th><th class="num">Norm / Som &ge;3</th><th class="num">Testis &ge;3</th></tr>';
       tb.innerHTML = slice.length ? slice.map((r, i) => `<tr class="row-click" tabindex="0" role="button" data-spi="${(page - 1) * EXPR_PAGE_SIZE + i}">
         <td class="mono">${esc(r[0])}:${r[1].toLocaleString()}–${r[2].toLocaleString()}<span class="sub">${esc(r[3])} &middot; ${r[4].toLocaleString()} bp</span></td>
-        <td>${esc(r[6])}<div style="margin-top:2px;">${tierTagHtml(r[7])}</div></td>
+        <td>${esc(formatSpliceEvent(r[6]))}<div style="margin-top:2px;">${tierTagHtml(r[7])}</div></td>
         <td>${esc(r[8] || '—')} &rarr; ${esc(r[9] || '—')}</td>
         <td class="mono"><strong>${esc(r[12])}</strong> ${r[13]} (${Number(r[14]).toFixed(1)}%)<span class="sub">${r[11]} cancers</span></td>
         <td class="mono num"><strong>${r[10].toLocaleString()}</strong></td>
@@ -3386,7 +3479,7 @@
       th.innerHTML = '<tr><th>Cassette Exon</th><th>TE / Clade</th><th>Gene (in &rarr; out)</th><th>Tiers (in / out)</th><th class="num">In / Out Tumors &ge;3</th><th>Top Cancer</th><th>Frame</th></tr>';
       tb.innerHTML = slice.length ? slice.map((r, i) => `<tr class="row-click" tabindex="0" role="button" data-spi="${(page - 1) * EXPR_PAGE_SIZE + i}">
         <td class="mono">${esc(r[0])}:${r[1].toLocaleString()}–${r[2].toLocaleString()}<span class="sub">${esc(r[3])} &middot; ${r[4]} bp</span></td>
-        <td><strong>${esc(r[6])}</strong><span class="sub">${esc(r[9] || r[7])}</span></td>
+        <td><strong>${esc(r[6])}</strong><span class="sub">${esc(r[8] === 'LTR' ? (r[9] || r[7]) : r[7])}</span></td>
         <td>${esc(r[10] || '—')} &rarr; ${esc(r[11] || '—')}</td>
         <td>${tierTagHtml(r[16])} <div style="margin-top:2px;">${tierTagHtml(r[17])}</div></td>
         <td class="mono num"><strong>${r[18]}</strong> / ${r[19]}</td>
@@ -3403,8 +3496,28 @@
 
   function openSplicingDrawer(ds, r) {
     const cols = CACHE.splicing.get(ds).cols;
-    const kv = cols.map((c, i) => `<dt>${esc(c)}</dt><dd class="mono" style="word-break:break-word;">${esc(r[i] == null || r[i] === '' ? '—' : String(r[i]))}</dd>`).join('');
-    openExprDrawer(`${r[0]}:${r[1].toLocaleString()}–${r[2].toLocaleString()}`, `Cancer splicing · ${ds}`, `<div class="sheet-sec"><h4>Event details</h4>
+    const colLbl = {
+      chrom: 'Chromosome', start: 'Start', end: 'End', strand: 'Strand', len: 'Length (bp)',
+      gc49_ann: 'GENCODE annotated', rc3_ann: 'recount3 annotated', event: 'Event', tier: 'Tier',
+      te_class: 'TE class', te_fam: 'TE family', herv_clade: 'HERV clade', left_rep: 'Left repeat', right_rep: 'Right repeat',
+      left_gene: 'Left gene', right_gene: 'Right gene', tum_n3: 'TCGA tumors ≥3 reads', tum_cancers: 'TCGA cohorts',
+      top_cancer: 'Top cancer', top_n3: 'Top cancer ≥3 reads', top_pct: 'Top cancer %', norm_n3: 'TCGA normal ≥3 reads',
+      som_n3: 'GTEx somatic (3+ reads)', testis_n3: 'Testis (3+ reads)', pit_n3: 'Pituitary (3+ reads)', medulla_n1: 'Kidney medulla (1+ reads)',
+      gc49_tx_names: 'Transcripts', gc49_tx_ids: 'Transcript IDs', exon_start: 'Exon start', exon_end: 'Exon end',
+      exon_len: 'Exon length (bp)', in_frame: 'In-frame', te_rep: 'TE repeat', in_gene: 'Inclusion gene', out_gene: 'Exclusion gene',
+    };
+    const kv = cols.map((c, i) => {
+      if (r[i] == null || r[i] === '') return '';
+      let val = String(r[i]);
+      if (c === 'event') val = formatSpliceEvent(val);
+      else if (c === 'tier' || c === 'in_tier' || c === 'out_tier') val = formatTierLabel(val);
+      else if (c === 'top_pct') val = `${Number(r[i]).toFixed(1)}%`;
+      else if (c === 'gc49_ann' || c === 'rc3_ann' || c === 'in_frame') val = r[i] ? 'Yes' : 'No';
+      else if (c === 'herv_clade' && cols.includes('te_class') && r[cols.indexOf('te_class')] !== 'LTR' && !(r[cols.indexOf('left_rep')] && r[cols.indexOf('right_rep')])) return '';
+      return `<dt>${esc(colLbl[c] || c.replace(/_/g, ' '))}</dt><dd class="mono" style="word-break:break-word;">${esc(val)}</dd>`;
+    }).join('');
+    const dsLbl = ds === 'retro' ? 'Retrotransposon junction' : (ds === 'nonte' ? 'Non-TE novel junction' : 'Retrotransposon cassette exon');
+    openExprDrawer(`${r[0]}:${r[1].toLocaleString()}–${r[2].toLocaleString()}`, `Cancer splicing · ${dsLbl}`, `<div class="sheet-sec"><h4>Event details</h4>
       <div class="link-bar" style="margin-bottom:8px;"><a class="act-link" href="${ucscLink(r[0], r[1], r[2], 500)}" target="_blank" rel="noopener">UCSC hg38 ${bi('box-arrow-up-right', 11)}</a></div>
       <dl class="kv">${kv}</dl></div>`);
   }
@@ -3631,25 +3744,25 @@
           <label class="sh-herv-only">Structure
             <select id="sh-struct">
               <option value="">All</option>
-              <option value="provirus_2ltr">provirus_2ltr</option>
-              <option value="provirus_1ltr">provirus_1ltr</option>
-              <option value="internal_only">internal_only</option>
-              <option value="ltr_bearing_remnant">ltr_bearing_remnant</option>
-              <option value="solo_ltr">solo_ltr</option>
-              <option value="ltr_fragment">ltr_fragment</option>
+              <option value="provirus_2ltr">2-LTR provirus / internal</option>
+              <option value="provirus_1ltr">1-LTR provirus / internal</option>
+              <option value="internal_only">Internal only</option>
+              <option value="ltr_bearing_remnant">LTR-bearing remnant</option>
+              <option value="solo_ltr">Solo-LTR</option>
+              <option value="ltr_fragment">LTR fragment</option>
             </select>
           </label>
           <label class="sh-te-only" style="display:none;">RM class <select id="sh-tecls">${teClsOpts}</select></label>
           <label class="sh-hml2-only" style="display:none;">Polymorphism
             <select id="sh-pcls">
               <option value="">All</option>
-              <option value="fixed_ref">fixed_ref</option>
-              <option value="polymorphic_provirus_to_solo_or_del">provirus_to_solo_or_del</option>
-              <option value="polymorphic_del">polymorphic_del</option>
-              <option value="polymorphic_provirus_ins">polymorphic_provirus_ins</option>
-              <option value="polymorphic_ins">polymorphic_ins</option>
-              <option value="polymorphic_solo_hiding_provirus">solo_hiding_provirus</option>
-              <option value="rare_sv">rare_sv</option>
+              <option value="fixed_ref">Fixed in reference</option>
+              <option value="polymorphic_provirus_to_solo_or_del">Provirus to solo-LTR / deletion</option>
+              <option value="polymorphic_del">Polymorphic deletion</option>
+              <option value="polymorphic_provirus_ins">Polymorphic provirus insertion</option>
+              <option value="polymorphic_ins">Polymorphic insertion</option>
+              <option value="polymorphic_solo_hiding_provirus">Solo-LTR hiding provirus</option>
+              <option value="rare_sv">Rare structural variant</option>
             </select>
           </label>
           <label class="sh-nr-only" style="display:none;">Class
