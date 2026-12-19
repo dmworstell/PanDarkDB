@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-34e5384b",
-  "release_short_id": "34e5384b",
+  "release_id": "2026-12-18-0f857913",
+  "release_short_id": "0f857913",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1281,7 +1281,7 @@
         "solo_ltr->provirus_1ltr": 2143,
         "solo_ltr->provirus_2ltr": 3116
       },
-      "coding_role_rule": "Direct (TE BED12 block ∩ exon) vs ONLY that row's own GENCODE v50 transcript CDS/UTR5/UTR3 intervals (replaces genome-wide merged CDS mask).",
+      "coding_role_rule": "Direct (TE BED12 block \u2229 exon) vs ONLY that row's own GENCODE v50 transcript CDS/UTR5/UTR3 intervals (replaces genome-wide merged CDS mask).",
       "coding_role_transitions": {
         "CDS->FIVE_PRIME_UTR": 441,
         "CDS->NONCODING": 582,
@@ -1775,8 +1775,8 @@
       "record_unit": "summary document",
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
-      "bytes": 9878,
-      "sha256": "ac13d015121e3a6311690317e0a3c07dfc98e35da7553754a2236d37f33efa63"
+      "bytes": 9879,
+      "sha256": "73a86a7e19266aa3163566c38767a196563bbabae20972a8373c50d6a3eebf97"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",

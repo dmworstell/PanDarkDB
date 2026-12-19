@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=34e5384b';
+  const EXPR_REL_STAMP = '?r=0f857913';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1652,10 +1652,10 @@
               return imp.hits.map(h => {
                 const pct = ((h.teBp / Math.max(1, h.exBp)) * 100).toFixed(1);
                 const subBits = [];
-                if (h.teUtr5Bp) subBits.push(`5' UTR ${h.teUtr5Bp} bp`);
-                if (h.teCdsBp) subBits.push(`<strong>CDS ${h.teCdsBp} bp</strong>`);
-                if (h.teUtr3Bp) subBits.push(`3' UTR ${h.teUtr3Bp} bp`);
-                if (h.teNonCdsBp) subBits.push(`noncoding ${h.teNonCdsBp} bp`);
+                if (h.teUtr5Bp) subBits.push(`5' UTR ${h.teUtr5Bp.toLocaleString()} bp`);
+                if (h.teCdsBp) subBits.push(`<strong>CDS ${h.teCdsBp.toLocaleString()} bp</strong>`);
+                if (h.teUtr3Bp) subBits.push(`3' UTR ${h.teUtr3Bp.toLocaleString()} bp`);
+                if (h.teNonCdsBp) subBits.push(`noncoding ${h.teNonCdsBp.toLocaleString()} bp`);
                 let impactTxt = '';
                 if (h.teCdsBp > 0) {
                   impactTxt = `<strong style="color:#991b1b;">aa ${h.aaStart}–${h.aaEnd} of ${tx.aaLen || '?'}</strong>`;
