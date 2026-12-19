@@ -290,7 +290,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-e64277b6';
+const PAN_RELEASE_ID = '2026-12-18-2c99e2ac';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -1577,7 +1577,7 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
   // 0. HML-2 Reference, Polymorphic & Tandem Array / CNV Elements (349)
   await forEachChunked(hml2, x => {
     hml2Ids.add(x.id);
-    const band = (x.s > 0 ? bandOf(x.c, x.s) : '') || (x.loc ? x.loc.replace(/^HML-2_/, '').replace(/_.*$/, '') : '');
+    const band = (x.s > 0 ? bandOf(x.c, x.s) : '') || (x.loc ? (/^HML-2_acro_/i.test(x.loc) ? 'Acrocentric' : x.loc.replace(/^HML-2_/, '').replace(/_.*$/, '')) : '');
     const tr = topTraitByLoc[x.id];
     const gList = gwasByLoc[x.id] || [];
     const cnv = x.cnv || null;
@@ -1678,7 +1678,7 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
       : (tr && tr.ttier === 'UNTAGGED' ? 'Long-read only' : (tr && tr.r2 != null ? `Tag SNP r²=${tr.r2.toFixed(2)}` : cleanClassLabel(x.et))))));
     const note = regContextText(ccre, tfbs, ntf, fallbackNote);
 
-    const canonicalShort = x.loc ? x.loc.replace(/^HML-2_/, '').replace(/(_new|_hg38)$/i, '') : '';
+    const canonicalShort = formatHml2CanonicalShort(x.loc);
     const firstAlias = x.alias ? x.alias.split(',')[0].trim() : '';
     let displayName = x.id;
     if (x.loc && firstAlias && firstAlias.toLowerCase() !== canonicalShort.toLowerCase()) displayName = `HML-2 ${canonicalShort} · ${firstAlias}`;
@@ -2092,7 +2092,7 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
   // 8. Epigenome, Methylation, Chromatin & Long-Read RNA (76)
   const cleanSeedDisplay = (rawId, sub, chrom, pos) => {
     const id0 = String(rawId || '');
-    if (/^HML-2_/i.test(id0)) return 'HML-2 ' + id0.replace(/^HML-2_/i, '').replace(/(_new|_hg38)$/i, '').replace(/_/g, ' ');
+    if (/^HML-2_/i.test(id0)) return 'HML-2 ' + formatHml2CanonicalShort(id0);
     if (!/^(GEVE|DISCOV|POLYLTR|LINE1)_/i.test(id0)) return cleanSubLabel(id0);
     const b = bandOf(chrom, pos);
     const subClean = cleanSubLabel(sub || id0.replace(/^(GEVE|DISCOV|POLYLTR|LINE1)_/i, '').split('_chr')[0]).replace(/_/g, ' ');
@@ -3695,7 +3695,7 @@ function buildRecordSearchText(r) {
     const gwasTargets = gList.length ? gList.map(g => g.target).filter(Boolean).join(' ') : '';
     const ptSearch = x.pt === 'Type 1' ? 'type1 type 1 delta292 d292 np9 gag-pro-pol-env gag-pro-pol gag-pro frameshift' : (x.pt === 'Type 2' ? 'type2 type 2 rec canonical env gag-pro-pol gag-pro frameshift' : 'solo-ltr noncoding');
     const cnvSearch = r.hasCnv ? `cnv copy number multi-copy multicopy duplication ${r.isArray ? 'array tandem acrocentric' : ''}` : '';
-    const canonicalShort = x.loc ? x.loc.replace(/^HML-2_/, '').replace(/(_new|_hg38)$/i, '') : '';
+    const canonicalShort = formatHml2CanonicalShort(x.loc);
     const teleNames = x.loc ? `${x.loc} ${x.loc.replace('HML-2_', 'HML2_')} ${x.loc.replace('HML-2_', 'HERVK_')} ${canonicalShort}` : '';
     const altIdStr = (Array.isArray(x.alt_ids) ? x.alt_ids.join(' ') : '') + (Array.isArray(x.leg) ? ' ' + x.leg.join(' ') : '');
     const tr = r.trait;
@@ -6056,16 +6056,31 @@ function classifyRetroClade(r, linkedOrfs) {
   return 'other_rt';
 }
 
+function formatHml2CanonicalShort(loc) {
+  const raw = String(loc || '').replace(/^HML-2_/, '').replace(/(_new|_hg38)$/i, '');
+  if (!raw) return '';
+  if (/^acro_type(\d+)$/i.test(raw)) return raw.replace(/^acro_type(\d+)$/i, 'Acrocentric Type $1');
+  if (/_duplicate_group_unresolved$/i.test(raw)) return raw.replace(/_duplicate_group_unresolved$/i, ' (unresolved duplicates)').replace(/_/g, ' ');
+  return raw.replace(/_/g, ' ');
+}
+
 function formatBreakMechanism(brk) {
   if (!brk) return '';
-  if (brk.m === 'stop') return `Premature stop (${brk.l})`;
-  if (brk.m === 'stop_ext') return `Stop readthrough (${brk.l})`;
-  if (brk.m === 'fs') return `Frameshift (${brk.l})`;
-  if (brk.m === 'start') return `Start gain (${brk.l})`;
-  if (brk.m === 'start_loss') return `Start loss (${brk.l})`;
-  if (brk.m === 'del') return `Deletion (${brk.l})`;
-  if (brk.m === 'ins') return `Insertion (${brk.l})`;
-  return brk.l || '';
+  const lbl = String(brk.l || '').trim();
+  if (brk.m === 'stop') return `Premature stop (${lbl})`;
+  if (brk.m === 'stop_ext') return `Stop readthrough (${lbl})`;
+  if (brk.m === 'fs') return `Frameshift (${lbl})`;
+  if (brk.m === 'start') {
+    const inner = lbl.replace(/^Start\s*\((.+)\)$/i, '$1');
+    return `Start gain (${inner})`;
+  }
+  if (brk.m === 'start_loss') {
+    const inner = lbl.replace(/^Start(?:\s+loss)?\s*\((.+)\)$/i, '$1');
+    return `Start loss (${inner})`;
+  }
+  if (brk.m === 'del') return `Deletion (${lbl.replace(/^Del\s+/i, '')})`;
+  if (brk.m === 'ins') return `Insertion (${lbl.replace(/^Ins\s+/i, '')})`;
+  return lbl;
 }
 
 function describeNonHml2OrfBreak(oObj, nh, isNonRef = false) {
@@ -8971,10 +8986,18 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
           ? `${accName} 0% · ${accSt.tag}`
           : `${accName} ${pAcc}% (spliced)`)));
   const accCol = (pAcc > 0 || accSt.mode === 'unscored') ? '#0b57a4' : '#767676';
-  const headKind = isArray
-    ? `${pt || 'HML-2'} tandem array (up to ${x.cnv?.max_cp || '2+'}x/hap)`
-    : (isEmptyRef ? `Non-ref ${pt || 'HML-2'} insertion${bp ? ' (+' + bp.toLocaleString() + ' bp)' : ''}` : (isFrag ? `${pt || 'HML-2'} proviral fragment${bp ? ' (' + bp.toLocaleString() + ' bp)' : ''}` : `${pt || 'HML-2'} provirus architecture`));
-  const subN = rt ? `${n} ${isFrag ? 'fragment' : 'provirus'} haplotype${n === 1 ? '' : 's'}` : (x.nh ? `${x.np}/${x.nh} HPRC haplotype${x.nh === 1 ? '' : 's'}${linkedOrfs?.length ? ' · Pfam ORFs' : ''}` : 'GRCh38 HML-2 locus');
+  const isUnlocBucket = Boolean(x.unlocalized || x.et === 'array_bucket' || x.cnv?.scope === 'unlocalized_record_bucket');
+  const isCopyScopeRt = Boolean(!x.routes && x.routes_all_prv && rt === x.routes_all_prv);
+  const headKind = isUnlocBucket
+    ? `${pt || 'HML-2'} unlocalized bucket${(x.cnv?.max_cp || 0) >= 2 ? ` (up to ${x.cnv.max_cp}x/hap)` : ''}`
+    : (isArray
+      ? `${pt || 'HML-2'} tandem array (up to ${x.cnv?.max_cp || '2+'}x/hap)`
+      : (isEmptyRef ? `Non-ref ${pt || 'HML-2'} insertion${bp ? ' (+' + bp.toLocaleString() + ' bp)' : ''}` : (isFrag ? `${pt || 'HML-2'} proviral fragment${bp ? ' (' + bp.toLocaleString() + ' bp)' : ''}` : `${pt || 'HML-2'} provirus architecture`)));
+  const subN = rt
+    ? (isUnlocBucket || isCopyScopeRt
+      ? `${n} proviral ${n === 1 ? 'copy' : 'copies'}`
+      : `${n} ${isFrag ? 'fragment' : 'provirus'} haplotype${n === 1 ? '' : 's'}`)
+    : (x.nh ? `${x.np}/${x.nh} HPRC haplotype${x.nh === 1 ? '' : 's'}${linkedOrfs?.length ? ' · Pfam ORFs' : ''}` : 'GRCh38 HML-2 locus');
 
   // Unified K108a (9,472 bp) coordinate projection so retained DNA, deletions (>=60 bp), and overlapping ORF frames share one single track.
   const KLEN = 9472;
@@ -9065,19 +9088,25 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   const svgH = hasCov ? 158 : 142;
 
   const isSoloInRef = !isFrag && (x.et === 'solo_ltr' || x.et === 'HML2_SOLO_LTR') && (x.prv > 0 || (x.routes?.n || 0) > 0 || (x.cnv?.prv || 0) > 0);
+  const isNoGrch38 = !(x.s > 0);
   const refSeqLbl = isEmptyRef
     ? 'modal HPRC allele'
     : (isSoloInRef
       ? 'HPRC provirus'
-      : ((!x.s && (x.chm13 || x.chm13_only)) ? 'T2T-CHM13 / HPRC' : 'GRCh38'));
-  const refSeqLegLbl = isSoloInRef ? 'HPRC provirus (solo-LTR in GRCh38)' : refSeqLbl;
+      : (isNoGrch38
+        ? ((x.chm13 || x.chm13_only) ? 'T2T-CHM13 / HPRC' : (isUnlocBucket ? 'K108a template' : 'HPRC assembly'))
+        : 'GRCh38'));
+  const refSeqWithUnit = (isUnlocBucket && isNoGrch38) ? refSeqLbl : `${refSeqLbl} DNA`;
+  const refSeqLegLbl = isSoloInRef ? 'HPRC provirus (solo-LTR in GRCh38) DNA' : refSeqWithUnit;
+  const svgHeadLine = `${headKind} · boxes: ${rt ? 'cohort ORF intact %' : 'ORF call'} (${subN}) · backbone/LTRs: ${refSeqWithUnit}`;
+  const svgHeadFs = svgHeadLine.length > 106 ? '7.9' : (svgHeadLine.length > 96 ? '8.2' : '8.6');
   const refDelNote = refDelCohortIntact.length
     ? `<div class="note-line" style="font-size:11px;margin-top:4px;padding:4px 7px;background:#fffbeb;border-left:2.5px solid #b45309;color:#78350f;"><strong>Two sources differ here:</strong> The GRCh38 reference copy lacks the ${esc(refDelCohortIntact.join(', ').replace(/\s*\(\d+%\)/g, ''))} interval (red-dashed outline &amp; strip on ${refDelCohortIntact.length === 1 ? 'that box' : 'those boxes'}), whereas the ${esc(subN)} scored in the HPRC cohort retain ${esc(refDelCohortIntact.join(', '))}. Both observations describe different haplotypes.</div>`
     : '';
   return `<div class="sheet-sec"><h4>${isEmptyRef ? 'Non-reference HML-2 insertion architecture &amp; deletions' : (isFrag ? 'HML-2 proviral fragment architecture &amp; deletions' : 'HML-2 provirus architecture &amp; coding routes')}</h4>
     <div class="svg-flat">
     <svg viewBox="0 -4 540 ${svgH + 4}" width="100%" style="display:block;">
-      <text x="2" y="10" font-size="8.6" font-weight="600" fill="#4d4d4d">${esc(headKind)} · boxes: ${rt ? 'cohort ORF intact %' : 'ORF call'} (${esc(subN)}) · backbone/LTRs: ${esc(refSeqLbl)} DNA</text>
+      <text x="2" y="10" font-size="${svgHeadFs}" font-weight="600" fill="#4d4d4d">${esc(svgHeadLine)}</text>
       <g transform="translate(0,26)">
       ${kBackboneSvg}
       ${ltr5Svg}
@@ -9094,7 +9123,7 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
       <g data-tip="${esc(fsTipH)}"><title>${esc(fsTipH)}</title><line x1="${fs2X.toFixed(1)}" y1="55" x2="${fs2X.toFixed(1)}" y2="59" stroke="#64748b" stroke-width="0.9"/><text x="${fs2X.toFixed(1)}" y="68" text-anchor="middle" font-size="8.0" fill="#475569">−1 fs</text></g>
       ${scaleTicksSvg}
       <text x="270" y="${legY}" text-anchor="middle" font-size="6.9" fill="#64748b">K108a scale · boxes = HPRC cohort ORF intact % · staggered = overlapping reading frames (no physical DNA/RNA gap)</text>
-      <text x="270" y="${legY + 9.5}" text-anchor="middle" font-size="6.8" fill="#64748b">backbone &amp; LTRs = ${esc(refSeqLegLbl)} DNA (dark = LTR · slate = retained · red-dashed = deleted vs. K108a)</text>
+      <text x="270" y="${legY + 9.5}" text-anchor="middle" font-size="6.8" fill="#64748b">backbone &amp; LTRs = ${esc(refSeqLegLbl)} (dark = LTR · slate = retained · red-dashed = deleted vs. K108a)</text>
       </g>
     </svg>${refDelNote}${minimapStrip}${hp2InsNote}${(() => {
       const cp = (typeof DB !== 'undefined' && DB?.consProfiles?.loci?.[x.id]) || null;
@@ -9551,7 +9580,10 @@ function renderNcOrfSchematicSvg(r) {
   const aa = x.aa || 0;
   const refAa = x.ref_aa || 0;
   const maxAa = Math.max(1, aa, refAa);
-  const intact = Math.round(x.intact ?? 100);
+  const intactNum = Number(x.intact ?? 100);
+  const intactTxt = (intactNum > 99 && intactNum < 100) || (intactNum > 0 && intactNum < 1)
+    ? intactNum.toFixed(1)
+    : String(Math.round(intactNum));
   const isRescued = aa > refAa && refAa > 0;
   const isNovel = refAa === 0 && aa > 0;
   const isTrunc = aa < refAa && aa > 0;
@@ -9577,24 +9609,24 @@ function renderNcOrfSchematicSvg(r) {
   const wFull = 468;
   const wAa = Math.max(18, (aa / maxAa) * wFull);
   const wRef = (refAa / maxAa) * wFull;
-  const barCol = intact >= 75 ? '#0b57a4' : (intact >= 20 ? '#945200' : '#5c6670');
+  const barCol = intactNum >= 75 ? '#0b57a4' : (intactNum >= 20 ? '#945200' : '#5c6670');
   let cdsSvg = '';
   if (isRescued) {
     cdsSvg = `<rect x="${bx0}" y="${22 + yOff}" width="${wRef.toFixed(1)}" height="22" rx="1" fill="#64748b"/>
       <rect x="${(bx0 + wRef).toFixed(1)}" y="${22 + yOff}" width="${Math.max(8, wAa - wRef).toFixed(1)}" height="22" rx="1" fill="#0b57a4"/>
       <line x1="${(bx0 + wRef).toFixed(1)}" y1="${17 + yOff}" x2="${(bx0 + wRef).toFixed(1)}" y2="${49 + yOff}" stroke="#a61c1c" stroke-width="1.6" stroke-dasharray="2,1"/>
       <text x="${Math.min(450, Math.max(96, bx0 + wRef)).toFixed(1)}" y="${14 + yOff}" text-anchor="middle" font-size="8" font-weight="700" fill="#a61c1c">GRCh38 stop @ ${refAa} aa</text>
-      <text x="${(bx0 + wAa / 2).toFixed(1)}" y="${36 + yOff}" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">HPRC rescued ORF: ${aa} aa (${intact}% intact)</text>`;
+      <text x="${(bx0 + wAa / 2).toFixed(1)}" y="${36 + yOff}" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">HPRC rescued ORF: ${aa} aa (${intactTxt}% intact)</text>`;
   } else if (isNovel) {
     cdsSvg = `<rect x="${bx0}" y="${22 + yOff}" width="${wAa.toFixed(1)}" height="22" rx="1" fill="#0b57a4"/>
-      <text x="${(bx0 + wAa / 2).toFixed(1)}" y="${36 + yOff}" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">Non-ref ORF: ${aa} aa (absent in GRCh38 · ${intact}% haps)</text>`;
+      <text x="${(bx0 + wAa / 2).toFixed(1)}" y="${36 + yOff}" text-anchor="middle" font-size="9" font-weight="600" fill="#ffffff">Non-ref ORF: ${aa} aa (absent in GRCh38 · ${intactTxt}% haps)</text>`;
   } else if (isTrunc) {
     cdsSvg = `<rect x="${bx0}" y="${22 + yOff}" width="${wFull}" height="22" rx="1" fill="#fafafa" stroke="#a61c1c" stroke-dasharray="3,2"/>
       <rect x="${bx0}" y="${22 + yOff}" width="${wAa.toFixed(1)}" height="22" rx="1" fill="${barCol}"/>
-      <text x="${(bx0 + wFull / 2).toFixed(1)}" y="${36 + yOff}" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">${aa} aa modal vs. ${refAa} aa GRCh38 (${intact}% intact)</text>`;
+      <text x="${(bx0 + wFull / 2).toFixed(1)}" y="${36 + yOff}" text-anchor="middle" font-size="9" font-weight="600" fill="#1a1a1a">${aa} aa modal vs. ${refAa} aa GRCh38 (${intactTxt}% intact)</text>`;
   } else {
     cdsSvg = `<rect x="${bx0}" y="${22 + yOff}" width="${wFull}" height="22" rx="1" fill="${barCol}"/>
-      <text x="270" y="${36 + yOff}" text-anchor="middle" font-size="9.2" font-weight="600" fill="#ffffff">${esc(x.sc || 'ATG')} &rarr; ${aa} aa ${esc(r.typeLabel)} (${intact}% intact in HPRC)</text>`;
+      <text x="270" y="${36 + yOff}" text-anchor="middle" font-size="9.2" font-weight="600" fill="#ffffff">${esc(x.sc || 'ATG')} &rarr; ${aa} aa ${esc(r.typeLabel)} (${intactTxt}% intact in HPRC)</text>`;
   }
   const h = 68 + yOff;
   return `<div class="sheet-sec"><h4>Non-canonical ORF architecture</h4>
@@ -10667,7 +10699,7 @@ function renderCohortSummaryTable(r, linkedOrfs) {
   }).join('');
 
   const locHeading = (r.kind === 'hml2' && x.loc)
-    ? `${x.loc.replace(/^HML-2_/, '')}`
+    ? formatHml2CanonicalShort(x.loc)
     : 'Locus';
   const s8Note = (x.routes_s8 && x.routes_s8.n && (!rt || x.routes_s8.n !== rt.n))
     ? ` Copy-level gag: <strong>${x.routes_s8.gag ?? 0}/${x.routes_s8.n} (${((x.routes_s8.gag ?? 0) / x.routes_s8.n * 100).toFixed(1)}%)</strong> proviral copies.`
@@ -11139,7 +11171,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
   getRecordExons(r);
   const sheetEl = document.getElementById('sheet');
   const nextTitle = (r.kind === 'hml2' && r.raw?.loc)
-    ? `HML-2 ${r.raw.loc.replace(/^HML-2_/, '').replace(/(_new|_hg38)$/i, '')}${r.raw.alias ? ' (' + r.raw.alias + ')' : ''}`
+    ? `HML-2 ${formatHml2CanonicalShort(r.raw.loc)}${r.raw.alias ? ' (' + r.raw.alias + ')' : ''}`
     : r.name;
   if (sheetEl?.classList.contains('open') && currentSheetEntry && !navOpts?.fromBack && !navOpts?.resetHistory) {
     const isSame = currentSheetEntry.mode === 'record' && currentSheetEntry.uid === r.uid;
@@ -11740,7 +11772,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
   const strandWord = r.strand === '+' ? 'Plus strand' : (r.strand === '-' ? 'Minus strand' : '');
   const isCleanHml2 = r.kind === 'hml2' && x.loc;
   const headerTitle = isCleanHml2
-    ? `HML-2 ${x.loc.replace(/^HML-2_/, '').replace(/(_new|_hg38)$/i, '')}${x.alias ? ' (' + x.alias + ')' : ''}`
+    ? `HML-2 ${formatHml2CanonicalShort(x.loc)}${x.alias ? ' (' + x.alias + ')' : ''}`
     : r.name;
   const subParts = [];
   if (isCleanHml2) {
@@ -11752,7 +11784,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
     [r.typeLabel, ...(r.typeSub ? String(r.typeSub).split(' · ') : []), ...(r.subId ? String(r.subId).split(' · ') : [])].forEach(tok => {
       const t = String(tok || '').trim();
       if (!t) return;
-      if (/^(?:GEVE|DISCOV|POLYLTR|KCON_NOVEL|LINE1)_/i.test(t) && r.name && r.name !== t) return;
+      if (/^(?:GEVE|DISCOV|POLYLTR|KCON_NOVEL|LINE1|HML2_SCAN)_/i.test(t) && r.name && r.name !== t) return;
       const k = t.toLowerCase();
       if (subSeen.has(k)) return;
       subSeen.add(k);

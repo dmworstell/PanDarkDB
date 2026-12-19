@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=e64277b6';
+  const EXPR_REL_STAMP = '?r=2c99e2ac';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1188,6 +1188,7 @@
 
     // Render RM segments: flanks first, then self, then nested on top
     const ordered = [...segs].sort((a, b) => (a.role === 4 ? 0 : a.role <= 2 ? 1 : 2) - (b.role === 4 ? 0 : b.role <= 2 ? 1 : 2) || a.s - b.s);
+    const nestedTopPlaced = [];
     ordered.forEach(sg => {
       if (sg.e < w0 || sg.s > w1) return;
       rolesSeen.add(sg.role);
@@ -1207,7 +1208,24 @@
         const maxCh = Math.max(3, Math.floor((bw - 4) / (fs * 0.56)));
         parts.push(`<text x="${(x1 + bw / 2).toFixed(1)}" y="${(y + h / 2 + fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="${sg.role <= 3 ? '600' : '400'}" fill="${txtCol}">${esc(trimText(lbl, maxCh))}</text>`);
       } else if (sg.role === 3) {
-        parts.push(`<text x="${(x1 + bw / 2).toFixed(1)}" y="23" text-anchor="middle" font-size="6.4" font-weight="600" fill="#92400e">${esc(sg.rep)}</text>`);
+        const shortRep = trimText(sg.rep, 14);
+        const estW = shortRep.length * 4.0 + 4;
+        const cx = x1 + bw / 2;
+        let tx = Math.max(L + estW / 2, Math.min(R - estW / 2, cx));
+        const hitsPlaced = xMid => nestedTopPlaced.some(([a, b]) => (xMid - estW / 2) < b + 4 && (xMid + estW / 2) > a - 4);
+        if (hitsPlaced(tx)) {
+          const rightBound = nestedTopPlaced.reduce((m, [, b]) => Math.max(m, b), L);
+          const shifted = rightBound + 4 + estW / 2;
+          if (shifted + estW / 2 <= R && Math.abs(shifted - cx) <= 24 && !hitsPlaced(shifted)) tx = shifted;
+          else tx = null;
+        }
+        if (tx != null) {
+          nestedTopPlaced.push([tx - estW / 2, tx + estW / 2]);
+          if (Math.abs(tx - cx) > 6) {
+            parts.push(`<line x1="${cx.toFixed(1)}" y1="26" x2="${tx.toFixed(1)}" y2="23.5" stroke="#b45309" stroke-width="0.6" opacity="0.7"/>`);
+          }
+          parts.push(`<text x="${tx.toFixed(1)}" y="22.8" text-anchor="middle" font-size="6.4" font-weight="600" fill="#92400e">${esc(shortRep)}</text>`);
+        }
       }
       parts.push('</g>');
     });
