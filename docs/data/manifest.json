@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-2048c323",
-  "release_short_id": "2048c323",
+  "release_id": "2026-12-18-22d62b19",
+  "release_short_id": "22d62b19",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1281,7 +1281,7 @@
         "solo_ltr->provirus_1ltr": 2143,
         "solo_ltr->provirus_2ltr": 3116
       },
-      "coding_role_rule": "Direct (TE BED12 block ∩ exon) vs ONLY that row's own GENCODE v50 transcript CDS/UTR5/UTR3 intervals (replaces genome-wide merged CDS mask).",
+      "coding_role_rule": "Direct (TE BED12 block \u2229 exon) vs ONLY that row's own GENCODE v50 transcript CDS/UTR5/UTR3 intervals (replaces genome-wide merged CDS mask).",
       "coding_role_transitions": {
         "CDS->FIVE_PRIME_UTR": 441,
         "CDS->NONCODING": 582,
@@ -1545,19 +1545,19 @@
   "assets": {
     "index.html": {
       "bytes": 72564,
-      "sha256": "9c62d39226f65043c38079f5be4b79c9b983f343f37d9ef7613ce9ca84c263a9"
+      "sha256": "fda2e5b512708c9027f1c2a274386d62c33f1a3cf318ff58a1c7144f1d938dab"
     },
     "css/style.css": {
       "bytes": 48564,
       "sha256": "824d010d716cab5c5a16253ed8cf23fe894a68c82876f1fb8f452898d9161693"
     },
     "js/app.js": {
-      "bytes": 735360,
-      "sha256": "55c514787d8552d68291642b5a614fb11e12142f2a1bdb175c4c61bdb8ff8647"
+      "bytes": 736728,
+      "sha256": "59014d999be8a381f3806db1f64dc92e38fb88a0d599ed3dba2091aded249482"
     },
     "js/expr.js": {
       "bytes": 248972,
-      "sha256": "9d0028b5c840d4830631196559f8fa0ab4a1e9142efba57f265c5d969f4302ef"
+      "sha256": "ba4531054ce9deb12fa363baa7a53c74b4ea72c35f0fb86344cd9b521916466a"
     }
   },
   "files": {
@@ -1776,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "b9492ca524faa4a6976b1c48913527a8886294efc7837382b5b61faf774615bd"
+      "sha256": "24959ae3cb1dc392ad00ed1a10a4bde77e591cd99788e9b601524f1ba9ba969f"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
