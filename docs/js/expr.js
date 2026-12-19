@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=c0cf39e4';
+  const EXPR_REL_STAMP = '?r=a1b2bf6a';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -204,7 +204,7 @@
     if (v == null || Number.isNaN(Number(v))) return '—';
     const n = Number(v);
     if (n === 0) return '0';
-    if (n >= 1000) return n.toFixed(0);
+    if (n >= 1000) return Math.round(n).toLocaleString();
     if (n >= 100) return n.toFixed(1);
     if (n >= 1) return n.toFixed(2);
     if (n >= 0.01) return n.toFixed(3);
@@ -3544,7 +3544,7 @@
       else if (c === 'gc49_ann' || c === 'rc3_ann' || c === 'in_frame') val = r[i] ? 'Yes' : 'No';
       else if (c === 'herv_clade' && cols.includes('te_class') && r[cols.indexOf('te_class')] !== 'LTR' && !(r[cols.indexOf('left_rep')] && r[cols.indexOf('right_rep')])) return '';
       else if ((c === 'left_gene' || c === 'right_gene' || c === 'in_gene' || c === 'out_gene' || c === 'gc49_tx_ids') && typeof linkifyPanBio === 'function') {
-        val = linkifyPanBio(val.replace(/;/g, ', '));
+        val = linkifyPanBio(val.replace(/[;,]\s*/g, ', '));
         isHtml = true;
       }
       return `<dt>${esc(colLbl[c] || c.replace(/_/g, ' '))}</dt><dd class="mono" style="word-break:break-word;">${isHtml ? val : esc(val)}</dd>`;
