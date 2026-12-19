@@ -290,7 +290,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-2c99e2ac';
+const PAN_RELEASE_ID = '2026-12-18-2daed8b8';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -1526,7 +1526,13 @@ function humanTraitHeadline(tr, rt = null) {
   const mRest = def.match(/restored_intact_([a-z0-9_]+?)(?:_ORF)?\(max=(\d+)aa_vs_ref=(\d+)aa\)/i);
   const isRest = Boolean(mRest || isRestoredOrfTrait(tr));
   const isLoss = /^intact_([a-z0-9_]+?)(?:_ORF)?\(>=(\d+)aa,ref=(\d+)aa\)/i.test(def);
-  const lenNote = mRest ? `; max ${mRest[2]} vs. ref ${mRest[3]} aa` : '';
+  let refAaDisp = mRest ? Number(mRest[3]) : null;
+  if (mRest && refAaDisp === 0 && typeof DB !== 'undefined' && DB?.orfsByLocus?.[tr.lid]) {
+    const ftKey = String(mRest[1] || tr.ft || '').toLowerCase();
+    const matchO = DB.orfsByLocus[tr.lid].find(o => String(o.ft || '').toLowerCase() === ftKey && (o.ref_aa || 0) > 0);
+    if (matchO) refAaDisp = matchO.ref_aa;
+  }
+  const lenNote = mRest ? `; max ${mRest[2]} vs. ref ${refAaDisp} aa` : '';
   const unit = (isRest || isLoss) ? 'scored haps' : 'HPRC haps';
   const base = `${traitEventLabel(tr)}: ${pct}% (${nCar}/${nh} ${unit}${lenNote})`;
   if ((isRest || isLoss) && rt) {
@@ -1773,15 +1779,17 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
     const band = bandOf(m.c, m.s);
     const hasTe = Boolean(m.te_sub);
     const hasPoly = Boolean(m.poly_te);
+    const mirTeSubSp = spaceCommas(m.te_sub);
+    const mirTeClsSp = spaceCommas(m.te_cls);
     const varTier = hasPoly ? 'variable' : 'noncoding';
     const varLabel = hasPoly ? 'Polymorphic TE overlap' : (hasTe ? 'TE-derived miRNA' : 'Reference miRNA');
     const how = hasPoly
-      ? `Overlaps polymorphic TE: ${trimText(m.poly_te, 55)}` + (hasTe ? ` · ${m.te_pct}% TE (${m.te_sub})` : '')
-      : (hasTe ? `${m.te_pct}% TE-derived · ${m.te_cls}: ${m.te_sub}` : `${m.bp} bp miRNA hairpin · no TE overlap`);
+      ? `Overlaps polymorphic TE: ${trimText(m.poly_te, 55)}` + (hasTe ? ` · ${m.te_pct}% TE (${mirTeSubSp})` : '')
+      : (hasTe ? `${m.te_pct}% TE-derived · ${mirTeClsSp}: ${mirTeSubSp}` : `${m.bp} bp miRNA hairpin · no TE overlap`);
     const ccre = m.ccre || '';
     const tfbs = m.tfbs || '';
     const ntf = m.ntf || 0;
-    const note = regContextText(ccre, tfbs, ntf, hasTe ? `TE: ${trimText(m.te_sub, 34)}` : 'miRBase / UCSC wgRna');
+    const note = regContextText(ccre, tfbs, ntf, hasTe ? `TE: ${trimText(mirTeSubSp, 34)}` : 'miRBase / UCSC wgRna');
 
     unified.push({
       uid: `mir:${m.id}`, cat: 'mirna', band,
@@ -1789,10 +1797,10 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
       chrom: m.c, start: m.s, end: m.e, strand: m.st || '',
       refGenome: 'GRCh38', chm13: '', uniprot: '', ensg: '', tx: '',
       origin: 'UCSC GRCh38 miRBase / wgRna intersected with RepeatMasker, HPRC/HGSVC3 & ENCODE',
-      typeLabel: 'miRNA', typeSub: hasTe ? `TE-overlapping · ${m.te_cls}` : 'Canonical miRNA', hml2Type: '', accOrf: '',
+      typeLabel: 'miRNA', typeSub: hasTe ? `TE-overlapping · ${mirTeClsSp}` : 'Canonical miRNA', hml2Type: '', accOrf: '',
       varTier, varLabel, how, note,
       ccre, tfbs, ntf, hasCcre: Boolean(ccre), hasTfbs: ntf > 0,
-      teExonInfo: hasTe ? `${m.te_pct}% TE (${m.te_sub})` : '', hasTeExon: hasTe || hasPoly,
+      teExonInfo: hasTe ? `${m.te_pct}% TE (${mirTeSubSp})` : '', hasTeExon: hasTe || hasPoly,
       polyTeInfo: m.poly_te || '', hasPolyTe: hasPoly,
       routesStr: '',
       globalFreq: null, afr: null, amr: null, eas: null, eur: null, sas: null,
@@ -2552,7 +2560,7 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
         varTier: isPoly ? 'variable' : 'conserved',
         varLabel: isPoly ? 'Tandem array (polymorphic)' : 'Tandem array (fixed)',
         how: `${t.min_n_units === t.max_n_units ? `n=${t.min_n_units}` : `n=${t.min_n_units}–${t.max_n_units}`} cop${t.max_n_units === 1 && t.min_n_units === 1 ? 'y' : 'ies'} (GRCh38=${t.grch38_n >= 0 ? t.grch38_n : 'unplaced'}, CHM13=${t.chm13_n >= 0 ? t.chm13_n : 'not resolved'}) across ${t.n_hprc_ok} haps · alt CN AF ${altPct}%${t.ref_tsd ? ' · TSD ' + t.ref_tsd : ''}${verTag}`,
-        note: t.expr_rc3?.overlap_genes?.length ? `Overlaps ${t.expr_rc3.overlap_genes.slice(0, 2).join(', ')}` : (t.expr_rc3?.top_tum_grp ? `Top recount3 TPM: ${t.expr_rc3.max_tum_med_tpm?.toFixed(1)} (${t.expr_rc3.top_tum_grp})` : `Span ${fmtInt(t.min_span_bp || 0)}–${fmtInt(t.max_span_bp || 0)} bp`),
+        note: t.expr_rc3?.overlap_genes?.length ? `Overlaps ${t.expr_rc3.overlap_genes.slice(0, 2).join(', ')}` : (t.expr_rc3?.top_tum_grp ? `Top recount3 TPM: ${t.expr_rc3.max_tum_med_tpm?.toFixed(1)} (${t.expr_rc3.top_tum_grp})` : `Span ${fmtInt(Math.max(0, t.min_span_bp || 0))}–${fmtInt(Math.max(0, t.max_span_bp || 0))} bp`),
         ccre: '', tfbs: '', ntf: 0, hasCcre: false, hasTfbs: false,
         teExonInfo: '', hasTeExon: false, polyTeInfo: '', hasPolyTe: false, routesStr: '',
         globalFreq: t.alt_cn_af || 0, afr: null, amr: null, eas: null, eur: null, sas: null,
@@ -10971,7 +10979,8 @@ function renderTandemArrayTracksSvg(t, prof) {
     const mn = pickArchForN(t.min_n_units);
     const c = countMap[String(t.min_n_units)];
     const mnLbl = (t.min_n_units === 0 && /^L(-L)*$/.test(mn.a)) ? 'solo-LTR' : copWord(t.min_n_units);
-    tracks.push({ lbl: `Shortest HPRC allele (${mnLbl})`, sub: `${fmtHapCnt(c)}${t.min_span_bp ? t.min_span_bp.toLocaleString() + ' bp' : ''}`, arch: mn.a, n: t.min_n_units, span: t.min_span_bp || 0 });
+    const minSpanSafe = Math.max(0, t.min_span_bp || 0);
+    tracks.push({ lbl: `Shortest HPRC allele (${mnLbl})`, sub: `${fmtHapCnt(c)}${t.min_span_bp != null ? minSpanSafe.toLocaleString() + ' bp' : ''}`, arch: mn.a, n: t.min_n_units, span: minSpanSafe });
   }
   if (!tracks.length) return '';
 
@@ -11148,7 +11157,7 @@ function renderTandem754Section(t) {
     <dl class="kv" style="margin-bottom:10px;">
       <dt>Tandem locus ID</dt><dd><span class="mono">${esc(t.locus_id)}</span> · ${esc(formatTandemClass(t.classification))}</dd>
       <dt>Copy-number range</dt><dd><strong>${cnRangeStr}</strong> (GRCh38 = ${grchNStr}, CHM13 = ${chmNStr}) across ${nOkT} callable HPRC haplotypes</dd>
-      <dt>Allele span</dt><dd class="mono">${(t.min_span_bp || 0).toLocaleString()}–${(t.max_span_bp || 0).toLocaleString()} bp</dd>
+      <dt>Allele span</dt><dd class="mono">${Math.max(0, t.min_span_bp || 0).toLocaleString()}–${Math.max(0, t.max_span_bp || 0).toLocaleString()} bp</dd>
       <dt>Alt CN frequency</dt><dd><strong>${((t.alt_cn_af || 0) * 100).toFixed(2)}%</strong> (${nExp} expanded${nOkT && nExp ? ` [${fmtRatioPct(nExp, nOkT)}]` : ''}, ${nCon} contracted${nOkT && nCon ? ` [${fmtRatioPct(nCon, nOkT)}]` : ''})</dd>
       ${t.exp_by_pop ? `<dt>Expanded by pop</dt><dd class="mono" style="font-size:12px;">${esc(fmtPopRatioList(t.exp_by_pop))}</dd>` : ''}
       ${t.con_by_pop ? `<dt>Contracted by pop</dt><dd class="mono" style="font-size:12px;">${esc(fmtPopRatioList(t.con_by_pop))}</dd>` : ''}
@@ -11224,7 +11233,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
     body += `<dl class="kv">
       <dt>Origin / Source</dt><dd>${esc(r.origin)}</dd>
       <dt>GRCh38 coords</dt><dd class="mono">${esc(x.c)}:${x.s.toLocaleString()}–${x.e.toLocaleString()} ${esc(x.st || '.')} · ${x.bp} bp${r.band ? ' · ' + esc(r.band) : ''}</dd>
-      <dt>RepeatMasker TE</dt><dd>${x.te_sub ? `<strong>${x.te_pct}% TE-derived</strong> · ${esc(x.te_cls)}: ${esc(x.te_sub)}` : 'No RepeatMasker TE overlap'}</dd>
+      <dt>RepeatMasker TE</dt><dd>${x.te_sub ? `<strong>${x.te_pct}% TE-derived</strong> · ${esc(spaceCommas(x.te_cls))}: ${esc(spaceCommas(x.te_sub))}` : 'No RepeatMasker TE overlap'}</dd>
       ${x.poly_te ? `<dt>Polymorphic TE</dt><dd>${renderPolyTeLinksHtml(x.poly_te)}</dd>` : ''}
     </dl></div>`;
     topSchematic = renderRnaTeBarSvg(r);
@@ -11570,7 +11579,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
                 : `${((vFreq ?? 0) * 100).toFixed(1)}%<span class="sub">${o.n_int}/${nh}</span>${canonSub}`);
             const isEmptyLocus = x.rs === 'empty_site' || x.rs === 'ABSENT' || x.et === 'empty_site';
             const resSub = (o.n_res && !prof.isFragment && !isEmptyLocus)
-              ? `<span class="sub">${o.n_res} restoration call${o.n_res === 1 ? '' : 's'}</span>`
+              ? `<span class="sub">${o.n_res} ${modalShort ? `extended-ORF hap${o.n_res === 1 ? '' : 's'}` : `restoration call${o.n_res === 1 ? '' : 's'}`}</span>`
               : ((o.n_res && isEmptyLocus) ? `<span class="sub">${o.n_res} non-ref carrier hap${o.n_res === 1 ? '' : 's'}${prof.isFragment ? ' (stub)' : ''}</span>` : '');
             return `<tr data-tip="${esc(rowTip)}">
               <td><strong class="mono">${esc(fl.title)}</strong>${fragTag}${brkNote}<span class="sub">${esc(trimText(o.isCuratedRoute ? o.dom : humanizePfamDomains(o.dom), 44))}</span></td>
@@ -11701,11 +11710,15 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
       ${(() => {
         const isFragTe = getOrfLengthProfile(x).isFragment;
         const isNonRefTe = Boolean(x.s > 0 && (x.e || x.s) - x.s <= 5 && x.ref_aa === 0);
-        const dtLbl = isFragTe ? 'Extended / Lost' : (isNonRefTe ? 'Non-ref / Lost' : 'Restored / Lost');
+        const isShortenedNotAbsent = x.n_lost > 0 && nh && ((x.n_int || 0) + x.n_lost > nh);
+        const lostWord = isShortenedNotAbsent ? 'shortened vs. GRCh38' : 'lost';
+        const dtLbl = isFragTe
+          ? (isShortenedNotAbsent ? 'Extended / Shortened' : 'Extended / Lost')
+          : (isNonRefTe ? 'Non-ref / Lost' : (isShortenedNotAbsent ? 'Restored / Shortened' : 'Restored / Lost'));
         const unitLbl = isFragTe
           ? `extended stub hap${x.n_res === 1 ? '' : 's'}`
           : (isNonRefTe ? `non-ref carrier hap${x.n_res === 1 ? '' : 's'}` : `restoration call${x.n_res === 1 ? '' : 's'}`);
-        return `<dt>${dtLbl}</dt><dd>${x.n_res} ${unitLbl}${nh ? ` (${((x.n_res / nh) * 100).toFixed(1)}%)` : ''} &middot; ${x.n_lost} lost${nh ? ` (${((x.n_lost / nh) * 100).toFixed(1)}%)` : ''}</dd>`;
+        return `<dt>${dtLbl}</dt><dd>${x.n_res} ${unitLbl}${nh ? ` (${((x.n_res / nh) * 100).toFixed(1)}%)` : ''} &middot; ${x.n_lost} ${lostWord}${nh ? ` (${((x.n_lost / nh) * 100).toFixed(1)}%)` : ''}</dd>`;
       })()}
     </dl></div>`;
     topSchematic = renderTeOrfSchematicSvg(r);

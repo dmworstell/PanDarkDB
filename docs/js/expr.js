@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=2c99e2ac';
+  const EXPR_REL_STAMP = '?r=2daed8b8';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1891,7 +1891,7 @@
     const html = `<div data-ex-cs="${catTok}">${catSchem}</div><div data-ex-rm="${catTok}" style="${showRmTop ? '' : 'display:none;'}">${rmFallbackHtml}</div>${rmLoadBtnHtml}<div class="sheet-sec"><h4>Feature summary</h4>
       <dl class="kv">
         <dt>Feature ID</dt><dd class="mono">${esc(id)} <span class="note-line">(f_id ${fId})</span></dd>
-        <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}${gapBp > 20 ? ` <span class="note-line">(${fmtBp(spanBp)} genomic span; ${fmtBp(gapBp)} nested/gap)</span>` : ''}</dd>
+        <dt>GRCh38 coords</dt><dd class="mono">${esc(chrom)}:${start.toLocaleString()}–${end.toLocaleString()} (${strand}) &middot; ${fmtBp(bp)}${cls === 'GENE' && gapBp > 20 ? ' exonic' : ''}${gapBp > 20 ? ` <span class="note-line">(${fmtBp(spanBp)} genomic span; ${fmtBp(gapBp)} ${cls === 'GENE' ? 'introns' : 'nested/gap'})</span>` : ''}</dd>
         <dt>Class / Family</dt><dd>${(() => {
           if (cls === 'GENE') {
             return ['Gene', formatGeneType(fam), sub && sub !== id ? sub : ''].filter(Boolean).map(esc).join(' &middot; ');
