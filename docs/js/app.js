@@ -301,7 +301,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-8e62e68c';
+const PAN_RELEASE_ID = '2026-12-18-5b1985cb';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -1677,7 +1677,7 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
     const pf = pfFrac != null ? pfFrac * 100 : null;
     const hasPolySv = Array.isArray(x.polyltr_sv) && x.polyltr_sv[1] > 0 && x.polyltr_sv[0] > 0;
     const isEmptyRef = x.et === 'empty_site' || x.src === 'HPRC_R3_netnew' || x.src === 'NOVEL_NONREF_LTR5_HS_SOLO_LTR' || (x.src === 'HML2_CURATED_S5' && x.s === 0);
-    const isPoly = isUnloc ? true : (hasCnv || hasPolySv || (pf != null && pf > 0.5 && pf < 98.5) || (x.prv > 0 && x.sltr > 0) || Boolean(tr));
+    const isPoly = isUnloc ? true : (hasCnv || hasPolySv || (pf != null && x.nh > 0 && pf < 98.5) || (x.prv > 0 && x.sltr > 0) || Boolean(tr));
     const fst = tr ? (tr.fst ?? x.fst ?? 0) : (x.fst ?? 0);
 
     let varTier = isUnloc ? 'variable' : (isEmptyRef ? 'nonref' : (fst >= 0.14 ? 'divergent' : (isPoly ? 'variable' : 'conserved')));
@@ -2941,7 +2941,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=8e62e68c', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=5b1985cb', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -2956,13 +2956,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=8e62e68c'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=8e62e68c'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=8e62e68c'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=8e62e68c').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=8e62e68c').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=8e62e68c').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=8e62e68c').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=5b1985cb'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=5b1985cb'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=5b1985cb'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=5b1985cb').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=5b1985cb').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=5b1985cb').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=5b1985cb').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3022,22 +3022,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=8e62e68c', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=8e62e68c', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=8e62e68c', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=5b1985cb', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=5b1985cb', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=5b1985cb', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3188,7 +3188,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=8e62e68c', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=5b1985cb', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -8033,6 +8033,7 @@ function updateLocusStratifier() {
     const locIdKey = r.raw?.lid || r.raw?.id;
     const locOrfs = DB.orfsByLocus[locIdKey] || [];
     const locL1 = r.l1 || DB.l1ByLocus?.[locIdKey] || null;
+    const locTraits = DB.traitsByLocus?.[locIdKey] || [];
     const describePolyTrait = (rawLbl) => {
       const s = String(rawLbl || '');
       if (/^R3DELTA\s+intact$/i.test(s)) return { lbl: 'Non-reference insertion present (HPRC Rel. 3)', isPres: true, isStub: false, isPartial: false, aa: null, brk: null };
@@ -8040,22 +8041,33 @@ function updateLocusStratifier() {
       const isPres = /present/i.test(s);
       if (isPres) return { lbl: s, isPres: true, isStub: false, isPartial: false, aa: null, brk: null };
       if (/^Dual-intact L1\b/i.test(s)) {
+        const trBoth = locTraits.find(t => /L1_BOTH_INTACT|both_intact_L1/i.test(`${t.tid || ''} ${t.def || ''}`)) || null;
+        if (trBoth && /ORF2p>=1200aa/i.test(String(trBoth.def || ''))) {
+          return { lbl: s, isPres: false, isStub: false, isPartial: false, aa: null, brk: null };
+        }
         if (locL1 && (locL1.o2h || 0) > 0 && (locL1.o2aa || 0) >= 1240 && (locL1.o1h || 0) > 0 && (locL1.o1aa || 0) >= 287) {
           return { lbl: s, isPres: false, isStub: false, isPartial: false, aa: locL1.o2aa, brk: null };
         }
-        const o2 = locOrfs.find(x => x.ft === 'orf2p') || locOrfs.find(x => x.ft === 'pol') || null;
-        const p2 = o2 ? getOrfLengthProfile(o2) : null;
-        if (p2 && (p2.isFragment || p2.isPartial)) {
+        const o2Exact = locOrfs.find(x => x.ft === 'orf2p') || null;
+        const p2 = o2Exact ? getOrfLengthProfile(o2Exact) : null;
+        if (p2 && (p2.isFragment || p2.isPartial) && (o2Exact.max_aa || 0) < 1240) {
           return {
             lbl: `Dual-ORF L1 (ORF1p + ${p2.isFragment ? 'ORF2p stub' : 'partial ORF2p'}, ${p2.aa}/${p2.canon} aa)`,
-            isPres: false, isStub: p2.isFragment, isPartial: p2.isPartial, aa: p2.aa, brk: o2?.brk || null,
+            isPres: false, isStub: p2.isFragment, isPartial: p2.isPartial, aa: p2.aa, brk: o2Exact?.brk || null,
           };
         }
         return { lbl: s, isPres: false, isStub: false, isPartial: false, aa: null, brk: null };
       }
       const isRtDom = /orf2p\s*\(rt domain\)/i.test(s);
+      const hadRestored = /restored vs\.\s*GRCh38/i.test(s);
       const mFt = s.match(/\b(orf2p[ _]en|orf2p|orf1p|gag|pro|pol|env|capsid|rec)\b/i);
       const ftKey = mFt ? mFt[1].toLowerCase().replace(/\s+/g, '_') : '';
+      const trFtMatch = isRtDom ? 'pol' : ftKey;
+      const trMatch = trFtMatch
+        ? (locTraits.find(t => String(t.ft || '').toLowerCase() === trFtMatch && (!hadRestored || /RESTORED/i.test(`${t.tid || ''} ${t.cat || ''} ${t.def || ''}`))) || null)
+        : null;
+      const mDefMax = String(trMatch?.def || '').match(/max=(\d+)aa/i);
+      const trMaxAa = mDefMax ? Number(mDefMax[1]) : 0;
       let o = null;
       if (isRtDom) o = locOrfs.find(x => x.ft === 'pol') || locOrfs.find(x => x.ft === 'orf2p') || null;
       else if (ftKey === 'orf2p') {
@@ -8063,7 +8075,7 @@ function updateLocusStratifier() {
           const oExact = locOrfs.find(x => x.ft === 'orf2p') || null;
           return { lbl: `${s.replace(/^capsid\b/, 'Capsid')} (${locL1.o2aa} aa)`, isPres: false, isStub: false, isPartial: false, aa: locL1.o2aa, brk: oExact?.brk || null };
         }
-        o = locOrfs.find(x => x.ft === 'orf2p') || locOrfs.find(x => x.ft === 'pol') || null;
+        o = locOrfs.find(x => x.ft === 'orf2p') || (trMatch ? null : (locOrfs.find(x => x.ft === 'pol') || null));
       } else if (ftKey === 'orf1p') {
         if (locL1 && (locL1.o1h || 0) > 0 && (locL1.o1aa || 0) >= 287) {
           const oExact = locOrfs.find(x => x.ft === 'orf1p') || null;
@@ -8071,9 +8083,6 @@ function updateLocusStratifier() {
         }
         o = locOrfs.find(x => x.ft === 'orf1p') || null;
       } else if (ftKey) o = locOrfs.find(x => x.ft === ftKey) || null;
-      const prof = o ? getOrfLengthProfile(o) : null;
-      const isStub = Boolean((prof && prof.isFragment) || (ftKey === 'orf2p_en' && !(prof && !prof.isFragment)));
-      const isPartial = Boolean(!isStub && prof && prof.isPartial);
       const isL1Ctx = Boolean(
         r.cat === 'line1'
         || r.raw?.cls === 'NonLTR_Retrotransposon_LINE1'
@@ -8081,18 +8090,35 @@ function updateLocusStratifier() {
         || /(?:^|_)(L1HS|L1PA\d*|L1P\d*|L1M\w*|LINE_?1)(?:_|$)/i.test(String(locIdKey || ''))
         || Boolean(locL1)
       );
+      const prof = o ? getOrfLengthProfile(o) : null;
+      const specKey = (isL1Ctx && (ftKey === 'pol' || isRtDom)) ? 'orf2p' : ftKey;
+      const spec = CANON_ORF_SPECS[specKey] || { minFull: 250, canon: 500 };
+      const canonAa = prof?.canon || spec.canon;
+      const fullMin = specKey === 'orf2p' ? 1240 : Math.round(0.85 * canonAa);
+      const resAa = hadRestored ? Math.max(trMaxAa, o?.max_aa || 0, prof?.aa || 0) : (prof?.aa || trMaxAa || 0);
+      let isStub, isPartial, dispAa;
+      if (hadRestored && resAa > 0) {
+        isStub = resAa < spec.minFull;
+        isPartial = !isStub && resAa < fullMin;
+        dispAa = resAa;
+      } else {
+        isStub = Boolean((prof && prof.isFragment) || (ftKey === 'orf2p_en' && !(prof && !prof.isFragment)));
+        isPartial = Boolean(!isStub && prof && prof.isPartial);
+        dispAa = prof ? prof.aa : (trMaxAa || null);
+      }
       let cleanBase = s.replace(/^capsid\b/i, 'Capsid');
       if (isL1Ctx && /^pol\b/i.test(cleanBase)) {
         cleanBase = cleanBase.replace(/^pol\b/i, 'ORF2p (RT domain)');
       }
       let dispLbl = cleanBase;
       if (isStub) {
-        dispLbl = `${cleanBase.replace(/\bintact\b/gi, 'domain stub').replace(/\s*\(restored vs\.\s*GRCh38\)/i, '')} (${prof ? `${prof.aa}/${prof.canon} aa, ` : ''}not intact vs. GRCh38)`;
+        dispLbl = `${cleanBase.replace(/\bintact\b/gi, 'domain stub').replace(/\s*\(restored vs\.\s*GRCh38\)/i, '')} (${dispAa ? `${dispAa}/${canonAa} aa, ` : ''}not intact vs. GRCh38)`;
       } else if (isPartial) {
-        const hadRestored = /restored vs\.\s*GRCh38/i.test(cleanBase);
-        dispLbl = `${cleanBase.replace(/\bintact\b/gi, 'partial ORF').replace(/\s*\(restored vs\.\s*GRCh38\)/i, '')} (${prof.aa}/${prof.canon} aa${hadRestored ? ', extended vs. GRCh38' : ''})`;
+        dispLbl = `${cleanBase.replace(/\bintact\b/gi, 'partial ORF').replace(/\s*\(restored vs\.\s*GRCh38\)/i, '')} (${dispAa}/${canonAa} aa${hadRestored ? ', extended vs. GRCh38' : ''})`;
+      } else if (hadRestored && dispAa > 0) {
+        dispLbl = `${cleanBase} (${dispAa.toLocaleString()} aa)`;
       }
-      return { lbl: dispLbl, isPres: false, isStub, isPartial, aa: prof ? prof.aa : null, brk: o?.brk || null };
+      return { lbl: dispLbl, isPres: false, isStub, isPartial, aa: dispAa, brk: o?.brk || null };
     };
     const traitMeta = data.traits.map(describePolyTrait);
 
