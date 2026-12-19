@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-4bdd8956",
-  "release_short_id": "4bdd8956",
+  "release_id": "2026-12-18-2048c323",
+  "release_short_id": "2048c323",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1545,19 +1545,19 @@
   "assets": {
     "index.html": {
       "bytes": 72564,
-      "sha256": "5eaf58ff8ac3c3041c8f604d72db73693b0d069c55013901213b235fad1fba55"
+      "sha256": "9c62d39226f65043c38079f5be4b79c9b983f343f37d9ef7613ce9ca84c263a9"
     },
     "css/style.css": {
       "bytes": 48564,
       "sha256": "824d010d716cab5c5a16253ed8cf23fe894a68c82876f1fb8f452898d9161693"
     },
     "js/app.js": {
-      "bytes": 733428,
-      "sha256": "5dd4c599745872cd9faf4e28f60af7c2f5cbed8052b20446e6238670fc47fb68"
+      "bytes": 735360,
+      "sha256": "55c514787d8552d68291642b5a614fb11e12142f2a1bdb175c4c61bdb8ff8647"
     },
     "js/expr.js": {
       "bytes": 248972,
-      "sha256": "8bdd8bb268c9cf5c38bcfbd3668b850d7aac757138562c561c13e61bdcb00498"
+      "sha256": "9d0028b5c840d4830631196559f8fa0ab4a1e9142efba57f265c5d969f4302ef"
     }
   },
   "files": {
@@ -1776,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "ea3b282985b18b77302e70a91780367f40a5e02012fe2cb5f236beda68395644"
+      "sha256": "b9492ca524faa4a6976b1c48913527a8886294efc7837382b5b61faf774615bd"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
