@@ -1,7 +1,7 @@
 {
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-a42423d9",
-  "release_short_id": "b577863f",
+  "release_id": "2026-12-18-e3c863cf",
+  "release_short_id": "e3c863cf",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -81,8 +81,8 @@
       "singleframe_754_sexgated": 13904
     },
     "te_orfs_by_tier": {
-      "DOMAIN_FRAGMENT": 7510,
-      "INTACT_FULL": 3516,
+      "DOMAIN_FRAGMENT": 7469,
+      "INTACT_FULL": 3557,
       "PARTIAL_ORF": 2878
     },
     "rm424_all_hml2_primary": 1259,

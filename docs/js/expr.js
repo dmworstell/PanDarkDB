@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=a42423d9';
+  const EXPR_REL_STAMP = '?r=e3c863cf';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1327,7 +1327,8 @@
         const zx = pos => zL + ((Math.max(z0, Math.min(z1, pos)) - z0) / Math.max(1, z1 - z0)) * zW;
         yCur += 10;
         const zTop = yCur;
-        const zBoxH = 40 + dispImpacts.length * 18;
+        const zRowH = 22;
+        const zBoxH = 44 + dispImpacts.length * zRowH;
         parts.push(`<rect x="${L}" y="${zTop}" width="${W}" height="${zBoxH}" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.9"/>`);
         parts.push(`<text x="${L + 8}" y="${zTop + 12}" font-size="7.8" font-weight="700" fill="#0f172a">Zoom: exonized region (${feat.chrom}:${z0.toLocaleString()}–${z1.toLocaleString()}, ${(z1 - z0 + 1).toLocaleString()} bp)</text>`);
         // TE background band inside zoom
@@ -1377,7 +1378,7 @@
             }
           });
         });
-        let zy = zTop + 34;
+        let zy = zTop + 38;
         dispImpacts.forEach(ti => {
           const tx = ti.tx;
           const isC = tx.cdsStart > 0 && tx.cdsEnd >= tx.cdsStart;
@@ -1393,12 +1394,14 @@
               const dir = isM ? -1 : 1;
               parts.push(`<path d="M${tssX.toFixed(1)},${zy} L${tssX.toFixed(1)},${zy - 7} L${(tssX + dir * 7).toFixed(1)},${zy - 7}" fill="none" stroke="#0f172a" stroke-width="1"/>`);
             }
+            let drewCdsInside = false;
             if (isC) {
               const cs = Math.max(h.es, tx.cdsStart), ce = Math.min(h.ee, tx.cdsEnd);
               if (ce >= cs) {
                 const cx1 = zx(cs), cx2 = zx(ce), cw = Math.max(2, cx2 - cx1);
                 parts.push(`<rect x="${cx1.toFixed(1)}" y="${zy - 5.5}" width="${cw.toFixed(1)}" height="11" rx="1" fill="#b91c1c"/>`);
                 if (cw >= 32) {
+                  drewCdsInside = true;
                   parts.push(`<text x="${(cx1 + cw / 2).toFixed(1)}" y="${zy + 2.5}" text-anchor="middle" font-size="6.4" font-weight="600" fill="#ffffff">CDS ${h.teCdsBp} bp</text>`);
                 }
               }
@@ -1411,15 +1414,30 @@
                 parts.push(`<rect x="${(sx - 1.1).toFixed(1)}" y="${zy - 6.2}" width="2.2" height="12.4" fill="#0f172a"/>`);
               }
             }
+            if (!drewCdsInside && !h.isTss && !h.hasAtgInTe && !h.hasStopInTe && bw >= 26) {
+              const exLbl = bw >= 54 ? `ex ${h.exonNum}/${h.totalExons} (${h.exBp} bp)` : `ex ${h.exonNum}/${h.totalExons}`;
+              const exMid = Math.max(zL + 24, Math.min(zR - 24, (x1 + x2) / 2));
+              parts.push(`<text x="${exMid.toFixed(1)}" y="${zy - 5.2}" text-anchor="middle" font-size="6.0" font-weight="600" fill="#334155">${esc(exLbl)}</text>`);
+            }
             if (h.nextEx && ((isM && h.nextEx[1] < z0) || (!isM && h.nextEx[0] > z1))) {
               const exEdge = isM ? x1 : x2;
               const dir = isM ? -1 : 1;
               const dist = isM ? (h.es - h.nextEx[1]) : (h.nextEx[0] - h.ee);
-              parts.push(`<line x1="${exEdge.toFixed(1)}" y1="${zy}" x2="${(exEdge + dir * 20).toFixed(1)}" y2="${zy}" stroke="#64748b" stroke-width="1" stroke-dasharray="2,1.5"/>`);
-              parts.push(`<text x="${(exEdge + dir * 23).toFixed(1)}" y="${zy + 2.5}" text-anchor="${isM ? 'end' : 'start'}" font-size="6.2" fill="#475569">ex ${h.exonNum + 1} (${niceBpDist(dist)})</text>`);
+              const splLbl = isM ? `\u2190 to ex ${h.exonNum + 1} (${niceBpDist(dist)})` : `to ex ${h.exonNum + 1} (${niceBpDist(dist)}) \u2192`;
+              const splW = splLbl.length * 3.7;
+              const canDrawLine = isM ? (exEdge - 14 >= zL + 2) : (exEdge + 14 <= zR - 2);
+              if (canDrawLine) {
+                const lineLen = isM ? Math.min(18, exEdge - zL - 2) : Math.min(18, zR - exEdge - 2);
+                parts.push(`<line x1="${exEdge.toFixed(1)}" y1="${zy}" x2="${(exEdge + dir * lineLen).toFixed(1)}" y2="${zy}" stroke="#64748b" stroke-width="1" stroke-dasharray="2,1.5"/>`);
+                const lblX = exEdge + dir * (lineLen + 3);
+                const fits = isM ? (lblX - splW >= zL + 2) : (lblX + splW <= zR - 2);
+                if (fits) {
+                  parts.push(`<text x="${lblX.toFixed(1)}" y="${zy + 2.5}" text-anchor="${isM ? 'end' : 'start'}" font-size="6.1" fill="#475569">${esc(splLbl)}</text>`);
+                }
+              }
             }
           });
-          zy += 18;
+          zy += zRowH;
         });
         yCur = zTop + zBoxH + 2;
       }

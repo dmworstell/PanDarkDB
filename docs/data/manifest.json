@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-a42423d9",
-  "release_short_id": "a42423d9",
+  "release_id": "2026-12-18-e3c863cf",
+  "release_short_id": "e3c863cf",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -1514,8 +1514,8 @@
   },
   "sqlite": {
     "path": "api/pandarkdb.sqlite",
-    "bytes": 12525568,
-    "sha256": "a26a8acf60b65a552cdd7f819e4df392c7fd05893c4a1424ca47a6baba4fddb4",
+    "bytes": 12533760,
+    "sha256": "c4eb042bb6327069e1e9d0b7e6c189977064239737572f79dd7dcb144bbe8ef4",
     "table_counts": {
       "ncorfs": 7391,
       "te_loci": 9358,
@@ -1545,19 +1545,19 @@
   "assets": {
     "index.html": {
       "bytes": 72564,
-      "sha256": "7ebe475f7dfb905eee19255c434bb1b6af347c8e3b127339e48f52214a6f7adb"
+      "sha256": "a5263bbed2df45fc11931d6f60fbc646005c379c884ce0a432fe726c79715a57"
     },
     "css/style.css": {
       "bytes": 48564,
       "sha256": "824d010d716cab5c5a16253ed8cf23fe894a68c82876f1fb8f452898d9161693"
     },
     "js/app.js": {
-      "bytes": 737973,
-      "sha256": "9ee924a12c9dbafee4c1abd68f329196eded8d7c315f648d83c7fccd305ebe6c"
+      "bytes": 738227,
+      "sha256": "c8bbd87ab841f5a6be5a8afb4dfd4c8bf1e55189fa2244d2860652ba99bfdb5b"
     },
     "js/expr.js": {
-      "bytes": 248972,
-      "sha256": "1186e94f339bdfd0ddb43829759ece45f0d341c917ced3f6348d2f7710803a81"
+      "bytes": 250157,
+      "sha256": "71c0eb9a087b7932d2ba94337aeaadddd6add77618a736c058affd3c448bcad6"
     }
   },
   "files": {
@@ -1565,8 +1565,8 @@
       "record_unit": "record",
       "count": null,
       "source_and_release": "PanDarkDB data bundle",
-      "bytes": 13038,
-      "sha256": "d1edaa7f95826b3caeb9b99b1226b539109bdbe3c2d495cfd36bcadb61959ef5"
+      "bytes": 12070,
+      "sha256": "9d6905c1c676a85cc9cca406ec0b28e08c78aaa5a018cb8b553da5e92f86d05a"
     },
     "cytobands_hg38.json": {
       "record_unit": "GRCh38 cytoband interval",
@@ -1612,17 +1612,17 @@
     },
     "hap_diversity.json.gz": {
       "record_unit": "haplotype-level diversity summary",
-      "count": 2311,
+      "count": 2274,
       "source_and_release": "HPRC Rel. 2-3 haplotype matrices for conditional stratification",
-      "bytes": 94544,
-      "sha256": "417f71d64d321132ade20ec3a39bf6313c63599479026ac17435ee594281cfa5"
+      "bytes": 93223,
+      "sha256": "dd3a20620652ecce220a792cf9ae194b9c7859f1f7fd10c1cdfff2a0add3b068"
     },
     "hml2_322.json": {
       "record_unit": "HML-2 catalog record",
       "count": 315,
       "source_and_release": "HML-2 pangenome catalog (GRCh38 / T2T-CHM13; 28 solo-LTRs folded in; filename retains legacy 322)",
-      "bytes": 289290,
-      "sha256": "33e0146e97a1c9a087cbd056b4d457e543a9ede687a2177c319e76cc88f53dad"
+      "bytes": 289923,
+      "sha256": "cc95e3c028dd1da31972b36abbf64b74657a1e900d58edff51e482f497d83c31"
     },
     "hml2_depth_cnv.json": {
       "record_unit": "HML-2 depth-CNV locus",
@@ -1776,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "b8775604c9c091ac8310304b946329b6ea85501eba257ba4e96906ba4a8b1e34"
+      "sha256": "0f2b05abb07ec33bddccdd9e24315a9e23cec8bfefdcb8fc78fae7d794bc8581"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",
@@ -1794,7 +1794,7 @@
     },
     "te_cons_profiles.json.gz": {
       "record_unit": "consensus-aligned TE structural profile",
-      "count": 7899,
+      "count": 7554,
       "source_and_release": "RepeatMasker 4.2.4 / Dfam 4.0 + L1.3 (L19088.1) consensus-scaled retention, deletions, LTR tips, nested TEs, codon-level stops/FS, and conservative flanking TSDs (99 consensuses)",
       "bytes": 1031951,
       "sha256": "9d9151f6cd9d3320751cf9a19d0b1401df960e38c1d3e8271b2f806b586200f8"
@@ -1803,8 +1803,8 @@
       "record_unit": "TE structural locus (pre-dedup)",
       "count": 9358,
       "source_and_release": "RepeatMasker + retro.hg38.v1 + HPRC Rel. 2-3 (185 solo-LTRs folded in; 185 IDs overlap hml2_322.json; ghost CHM13-coord 8q24.3c removed)",
-      "bytes": 581823,
-      "sha256": "51a103238ec3896d2908468b5bd24fd83d6a6c38a243211e05da90e70c7d9410"
+      "bytes": 581648,
+      "sha256": "6ba7fec4b07098ff1791fe12c0f7962cd3e1412334c62cba42ac4b997ed692b9"
     },
     "te_orfs_16013.json.gz": {
       "record_unit": "Pfam-verified non-HML-2 TE ATG-ORF (optional layer)",
