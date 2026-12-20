@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=80d25fd6';
+  const EXPR_REL_STAMP = '?r=c84d9848';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -1126,8 +1126,11 @@
           const sg = selfSegs[i];
           if (sg.e >= es && sg.s <= ee) partSet.add(labelLtrSide(sg, intMin, intMax, teStrand));
         }
-        const aaStart = firstCdsOff !== null ? Math.floor(firstCdsOff / 3) + 1 : 0;
-        const aaEnd = lastCdsOff !== null ? Math.ceil((lastCdsOff + 1) / 3) : 0;
+        const rawAaStart = firstCdsOff !== null ? Math.floor(firstCdsOff / 3) + 1 : 0;
+        const rawAaEnd = lastCdsOff !== null ? Math.ceil((lastCdsOff + 1) / 3) : 0;
+        const stopOnlyInTe = Boolean(tx.aaLen > 0 && rawAaStart > tx.aaLen && hasStopInTe);
+        const aaEnd = rawAaEnd > 0 ? (tx.aaLen > 0 ? Math.min(rawAaEnd, tx.aaLen) : rawAaEnd) : 0;
+        const aaStart = rawAaStart > 0 ? Math.min(rawAaStart, aaEnd || rawAaStart) : 0;
         const tssPos = isMinus ? ee : es;
         const isTss = k === 0 && ivOverlapBp(selfBlocks, tssPos, tssPos) > 0;
         const nextEi = isMinus ? ei - 1 : ei + 1;
@@ -1137,7 +1140,7 @@
         hits.push({
           exonIdx: ei, exonNum: k + 1, totalExons: nEx, es, ee, exBp, teBp,
           teCdsBp, teUtr5Bp, teUtr3Bp, teNonCdsBp,
-          aaStart, aaEnd, hasAtgInTe, hasStopInTe, isTss,
+          aaStart, aaEnd, stopOnlyInTe, hasAtgInTe, hasStopInTe, isTss,
           parts: [...partSet], nextEx, prevEx,
         });
       }
@@ -1735,7 +1738,9 @@
                 if (h.teNonCdsBp) subBits.push(`noncoding ${h.teNonCdsBp.toLocaleString()} bp`);
                 let impactTxt = '';
                 if (h.teCdsBp > 0) {
-                  impactTxt = `<strong style="color:#991b1b;">aa ${h.aaStart}–${h.aaEnd} of ${tx.aaLen || '?'}</strong>`;
+                  impactTxt = h.stopOnlyInTe
+                    ? `<strong style="color:#991b1b;">stop codon (after aa ${tx.aaLen})</strong>`
+                    : `<strong style="color:#991b1b;">aa ${h.aaStart}–${h.aaEnd} of ${tx.aaLen || '?'}</strong>`;
                   if (h.hasAtgInTe) impactTxt += ' <span class="ex-tag ex-tag-ok">ATG in TE</span>';
                   if (h.hasStopInTe) impactTxt += ' <span class="ex-tag ex-tag-danger">STOP in TE</span>';
                   if (tx.cdsStartNf || tx.cdsEndNf) impactTxt += ` <span class="note-line" title="GENCODE incomplete CDS boundary flag">(${[tx.cdsStartNf ? "5' incomplete" : '', tx.cdsEndNf ? "3' incomplete" : ''].filter(Boolean).join(', ')})</span>`;

@@ -302,7 +302,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-80d25fd6';
+const PAN_RELEASE_ID = '2026-12-18-c84d9848';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -3027,7 +3027,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=80d25fd6', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=c84d9848', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -3042,13 +3042,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=80d25fd6'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=80d25fd6'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=80d25fd6'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=80d25fd6').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=80d25fd6').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=80d25fd6').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=80d25fd6').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=c84d9848'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=c84d9848'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=c84d9848'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=c84d9848').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=c84d9848').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=c84d9848').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=c84d9848').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3108,22 +3108,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=80d25fd6', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=80d25fd6', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=80d25fd6', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=c84d9848', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=c84d9848', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=c84d9848', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3274,7 +3274,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=80d25fd6', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=c84d9848', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -7147,10 +7147,23 @@ function renderCladeArchitectureAndRoutes(r, linkedOrfs, l1) {
             : (refGeneOk('orf1p') ? 'ORF1p intact in GRCh38 (HPRC not scored)'
               : (refGeneOk('orf2p') ? 'ORF2p intact in GRCh38 (HPRC not scored)' : 'Disrupted in GRCh38 (HPRC not scored)')))
           : (pO1Raw > 0 && pO2Raw > 0 ? 'Both ORFs detected' : (pO1Raw > 0 || pO2Raw > 0 ? 'Single ORF only' : 'Disrupted (0 intact ORFs)'))));
+    const l1ConsObj = l1Prof ? DB?.consProfiles?.cons?.[l1Prof.gref || l1Prof.cons] : null;
+    const l1RetFrac = (gKey) => {
+      if (!l1Prof || !Array.isArray(l1Prof.cov) || !l1ConsObj?.genes?.[gKey]) return null;
+      const gm = l1ConsObj.genes[gKey];
+      const clen = Math.max(1, l1Prof.clen || l1ConsObj.len || 6032);
+      const gLen = l1ConsObj.len || clen;
+      const gShift = (l1Prof.kind === 'l1' && l1Prof.gref === 'L1.3' && clen > gLen) ? (clen - gLen) : 0;
+      const gToC = pos => Math.max(0, Math.min(clen, (pos * (l1Prof.kind === 'l1' && l1Prof.gref === 'L1.3' ? 1 : (clen / gLen))) + gShift));
+      const cs0 = gToC(gm.s), cs1 = gToC(gm.e);
+      if (cs1 <= cs0) return null;
+      const retBp = intersectIntervals(l1Prof.cov, cs0, cs1).reduce((a, [s, en]) => a + (en - s), 0);
+      return retBp / Math.max(1, cs1 - cs0);
+    };
     const o1BrkTxt = o1Info.brk
       ? `${formatBreakMechanism(o1Info.brk)} (${o1Info.brk.v})`
-      : formatConsGeneBreaksInline(l1Prof?.gb?.orf1p, 4);
-    const consO2Brk = formatConsGeneBreaksInline(l1Prof?.gb?.orf2p, 4);
+      : formatConsGeneBreaksInline(l1Prof?.gb?.orf1p, 4, l1RetFrac('orf1p'));
+    const consO2Brk = formatConsGeneBreaksInline(l1Prof?.gb?.orf2p, 4, l1RetFrac('orf2p'));
     const o2BrkTxt = (o2Obj?.ft === 'pol' && consO2Brk)
       ? `${consO2Brk}${o2Info.brk?.v ? ` (${o2Info.brk.v})` : ''}`
       : (o2Info.brk ? `${formatBreakMechanism(o2Info.brk)} (${o2Info.brk.v})` : consO2Brk);
@@ -11781,7 +11794,21 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
         return `<dt>GRCh38 coords</dt><dd class="mono">${x.chm13_only || r.chm13 ? 'Absent / unresolved in GRCh38 (see T2T-CHM13 coords below)' : `Not placed in GRCh38 · ${esc(x.c)}`}</dd>`;
       })()}
       ${r.chm13 ? `<dt>T2T-CHM13 coords</dt><dd class="mono">${esc(r.chm13)}</dd>` : ''}
-      <dt>Element</dt><dd>${r.kind === 'hml2' ? `HERV-K HML-2 · ${esc(isSoloOnlyUnlocBucket(x) ? 'Unlocalized solo-LTR group' : (x.frag ? 'Proviral fragment' : (x.et === 'empty_site' ? ((x.sltr > 0 && !x.prv) || x.sl ? 'Non-reference solo-LTR (absent from GRCh38)' : 'Non-reference insertion (absent from GRCh38)') : (((x.et === 'solo_ltr' || x.et === 'HML2_SOLO_LTR') && (x.prv > 0 || x.routes?.n > 0 || x.cnv?.prv > 0)) ? 'Polymorphic provirus / solo-LTR (solo-LTR in GRCh38)' : cleanClassLabel(x.et)))))}${x.alias ? ' · ' + esc(x.alias) : ''}` : (((x.fam === 'HERV_ORF_Discovery' || x.sub === 'HERV_HMM_candidate' || x.fam === 'RT_Coding_Retroelement' || x.sub === 'RVT_candidate') && (x.rm424_clade || x.rm424_sub)) ? `${esc(cleanSubLabel(x.rm424_clade || x.fam))} / ${esc(cleanSubLabel(x.rm424_sub || x.sub))} (HMM discovery)` : `${esc(cleanSubLabel(x.fam))} / ${esc(cleanSubLabel(x.sub))}`)}</dd>
+      <dt>Element</dt><dd>${(() => {
+        const joinFamSub = (a, b) => {
+          const ca = cleanSubLabel(a), cb = cleanSubLabel(b);
+          if (!ca) return cb;
+          if (!cb || ca.toLowerCase() === cb.toLowerCase()) return ca;
+          return `${ca} / ${cb}`;
+        };
+        if (r.kind === 'hml2') {
+          return `HERV-K HML-2 · ${esc(isSoloOnlyUnlocBucket(x) ? 'Unlocalized solo-LTR group' : (x.frag ? 'Proviral fragment' : (x.et === 'empty_site' ? ((x.sltr > 0 && !x.prv) || x.sl ? 'Non-reference solo-LTR (absent from GRCh38)' : 'Non-reference insertion (absent from GRCh38)') : (((x.et === 'solo_ltr' || x.et === 'HML2_SOLO_LTR') && (x.prv > 0 || x.routes?.n > 0 || x.cnv?.prv > 0)) ? 'Polymorphic provirus / solo-LTR (solo-LTR in GRCh38)' : cleanClassLabel(x.et)))))}${x.alias ? ' · ' + esc(x.alias) : ''}`;
+        }
+        if ((x.fam === 'HERV_ORF_Discovery' || x.sub === 'HERV_HMM_candidate' || x.fam === 'RT_Coding_Retroelement' || x.sub === 'RVT_candidate') && (x.rm424_clade || x.rm424_sub)) {
+          return `${esc(joinFamSub(x.rm424_clade || x.fam, x.rm424_sub || x.sub))} (HMM discovery)`;
+        }
+        return esc(joinFamSub(x.fam, x.sub));
+      })()}</dd>
       ${hml2TypeLine ? `<dt>HML-2 subtype</dt><dd><strong>${esc(hml2TypeLine)}</strong></dd>` : ''}
       ${r.kind === 'hml2' && !isPureSolo && x.acc ? `<dt>Accessory ORF</dt><dd><strong>${esc(x.acc)}</strong>${x.acc_st ? ' — ' + esc(String(x.acc_st).replace(/\((\d+)\/(\d+)([^)]*)\)/g, (_, a, b, rest) => `(${a}/${b}${rest}, ${Number(b) ? ((Number(a) / Number(b)) * 100).toFixed(1) : '0.0'}%)`)) : ''}</dd>` : ''}
       ${r.uniprot ? `<dt>UniProtKB</dt><dd>${uniprotLinksHtml(r.uniprot)}</dd>` : ''}
