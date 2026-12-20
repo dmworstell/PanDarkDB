@@ -1,8 +1,8 @@
 {
   "resource": "PanDarkDB",
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-6b779e4b",
-  "release_short_id": "6b779e4b",
+  "release_id": "2026-12-18-80d25fd6",
+  "release_short_id": "80d25fd6",
   "status": "Pre-alpha research build",
   "license": {
     "code": "MIT",
@@ -102,8 +102,8 @@
     "rm424_total_te_rows": 5777551,
     "rescued_te_orfs": 6165,
     "poly_traits": 2432,
-    "line1_coding": 4913,
-    "line1_rc": 1341,
+    "line1_coding": 4555,
+    "line1_rc": 1318,
     "sololtr_folded_total": 213,
     "sololtr_folded_into_hml2": 28,
     "sololtr_folded_into_te_loci": 185,
@@ -1545,19 +1545,19 @@
   "assets": {
     "index.html": {
       "bytes": 72564,
-      "sha256": "3c670bf9054a82d3f338c0ae74b419cb092d71898d6609459c05bb929ee3dc99"
+      "sha256": "fae5461dcba099665b0dd46b00878a0c6d7ec90adbe6b9a08934c14ed16a7357"
     },
     "css/style.css": {
       "bytes": 48564,
       "sha256": "824d010d716cab5c5a16253ed8cf23fe894a68c82876f1fb8f452898d9161693"
     },
     "js/app.js": {
-      "bytes": 745126,
-      "sha256": "e64331db5bc27aaea0525077dec8f0bd9eb50a742d27afba83975a026623de0e"
+      "bytes": 745473,
+      "sha256": "16558c4a4a644c30b41c25894ccbf2802543648ac0dad70fbb15adf6623c8d4f"
     },
     "js/expr.js": {
       "bytes": 251370,
-      "sha256": "8a3d1b0976857604574535fd5b60c09afb2966f38a1b320e3f1fbc427c06dd8d"
+      "sha256": "83822b416923a0be768dadd9601572d945867b24854b8fa983570672ed7f1df0"
     }
   },
   "files": {
@@ -1565,8 +1565,8 @@
       "record_unit": "record",
       "count": null,
       "source_and_release": "PanDarkDB data bundle",
-      "bytes": 12070,
-      "sha256": "d4d4f17b1e87482bcec1dfab62a536acdeb68ab3fd4dab45c6dc9d3b2e28f500"
+      "bytes": 12010,
+      "sha256": "3deb592d2f0a8d4eeb883296bfbd32a273dd3a3768eaee738ef325f1a84baa33"
     },
     "cytobands_hg38.json": {
       "record_unit": "GRCh38 cytoband interval",
@@ -1647,10 +1647,10 @@
     },
     "line1_catalog.json.gz": {
       "record_unit": "LINE-1 locus",
-      "count": 4913,
-      "source_and_release": "Pan-HERV HPRC Rel. 2-3 LINE-1 catalog (1,341 dual-intact RC)",
-      "bytes": 139708,
-      "sha256": "ee9de1c492c2fba1bffe8936e95f17297d7a7308447bad2b9b11e8032e739194"
+      "count": 4555,
+      "source_and_release": "Pan-HERV HPRC Rel. 2-3 LINE-1 catalog (1,318 dual-intact RC)",
+      "bytes": 131932,
+      "sha256": "b3b21caad2cc7b1bbefbc8c0a9dcd2da4925b311b3a14b59c32fef8663553ba2"
     },
     "lncrna_te_exons.json.gz": {
       "record_unit": "lncRNA gene",
@@ -1776,7 +1776,7 @@
       "count": 1,
       "source_and_release": "PanDarkDB build 2026-12-18 (generated from live docs/data/)",
       "bytes": 11883,
-      "sha256": "8aae0b6de3405f49f19d84a3eae81a94bd11e7e96b2e8b86915f5fd80642dbb6"
+      "sha256": "754883cac8f66bd7ecf0a05a5437f1ac0abda98aa080045627fa2d01cb5b9efd"
     },
     "tandem_754hap_allele_catalog.tsv.gz": {
       "record_unit": "754-haplotype tandem HERV structural allele",

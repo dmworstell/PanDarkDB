@@ -302,7 +302,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-6b779e4b';
+const PAN_RELEASE_ID = '2026-12-18-80d25fd6';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -2145,11 +2145,11 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
   await forEachChunked(loci, x => {
     if (hml2Ids.has(x.id)) return;
     const tr = topTraitByLoc[x.id];
-    const l1 = l1ByLoc[x.id];
-    const gList = gwasByLoc[x.id] || [];
-    const band = bandOf(x.c, x.s);
     const isHerv = x.cls === 'HERV_Retroviridae';
     const isL1 = x.cls === 'NonLTR_Retrotransposon_LINE1';
+    const l1 = isL1 ? l1ByLoc[x.id] : null;
+    const gList = gwasByLoc[x.id] || [];
+    const band = bandOf(x.c, x.s);
     const l1OrfsIdx = l1 ? ((typeof orfsByLoc !== 'undefined' ? orfsByLoc[x.id] : DB.orfsByLocus?.[x.id]) || []) : [];
     const l1E1 = l1 ? getEffectiveL1Orf(l1, x, 'orf1', l1OrfsIdx, getChromMaxHaps377(x.c)) : null;
     const l1E2 = l1 ? getEffectiveL1Orf(l1, x, 'orf2', l1OrfsIdx, getChromMaxHaps377(x.c)) : null;
@@ -3027,7 +3027,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=6b779e4b', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=80d25fd6', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -3042,13 +3042,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=6b779e4b'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=6b779e4b'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=6b779e4b'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=6b779e4b').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=6b779e4b').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=6b779e4b').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=6b779e4b').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=80d25fd6'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=80d25fd6'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=80d25fd6'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=80d25fd6').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=80d25fd6').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=80d25fd6').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=80d25fd6').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3108,22 +3108,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=6b779e4b', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=6b779e4b', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=6b779e4b', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=80d25fd6', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=80d25fd6', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=80d25fd6', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3274,7 +3274,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=6b779e4b', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=80d25fd6', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -6815,14 +6815,14 @@ function renderTeConsensusSchematicSvg(r, p, linkedOrfs, l1, opts = {}) {
     const is5 = which === '5p';
     const clk = (canZoomLtr && info) ? `style="cursor:pointer" onclick="zoomLtrTfbs('${which}')"` : '';
     if (!info) {
-      if (isChm) {
+      const catLtr = is5 ? (opts.catLtr5 || x.ltr5 || '') : (opts.catLtr3 || x.ltr3 || '');
+      if (isChm && (!opts.isTandemUnit || catLtr)) {
         return {
           r1: `<g data-tip="T2T-CHM13-anchored locus: LTR consensus tip alignment is not stored in GRCh38 profile; see multi-copy array track below for L/I architecture"><rect x="${lx}" y="36" width="${lw - 1.5}" height="22" rx="1" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8" stroke-dasharray="2.5,1.5"/><text x="${lx + (lw - 1.5) / 2}" y="50" text-anchor="middle" font-size="6.4" font-weight="600" fill="#475569">${is5 ? "5'" : "3'"} LTR*</text></g>`,
           r2: `<rect x="${lx}" y="68" width="${lw - 1.5}" height="12" rx="0.8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.7" stroke-dasharray="2,1.5"/>`,
           summary: `${is5 ? "5'" : "3'"} LTR: <span class="note-line">see CHM13 array track below</span>`,
         };
       }
-      const catLtr = is5 ? (opts.catLtr5 || x.ltr5 || '') : (opts.catLtr3 || x.ltr3 || '');
       if (catLtr) {
         const shortCat = catLtr.length > 8 ? catLtr.slice(0, 7) + '…' : catLtr;
         return {
@@ -8187,7 +8187,7 @@ function updateLocusStratifier() {
 
     const locIdKey = r.raw?.lid || r.raw?.id;
     const locOrfs = DB.orfsByLocus[locIdKey] || [];
-    const locL1 = r.l1 || DB.l1ByLocus?.[locIdKey] || null;
+    const locL1 = (r.cat === 'line1' || r.raw?.cls === 'NonLTR_Retrotransposon_LINE1') ? (r.l1 || DB.l1ByLocus?.[locIdKey] || null) : null;
     const locTraits = DB.traitsByLocus?.[locIdKey] || [];
     const describePolyTrait = (rawLbl) => {
       const s = String(rawLbl || '');
@@ -11520,8 +11520,8 @@ function renderTandemSchematicSvg(r) {
   const refArch = (isChm ? t.chm13_arch : t.grch38_arch) || t.grch38_arch || t.chm13_arch || '';
   const copyRangeHyphen = t.min_n_units === t.max_n_units ? `${t.min_n_units}-copy` : `${t.min_n_units}–${t.max_n_units}-copy`;
   const isMinusT = t.strand === '-';
-  const hasLeftL = /^L(?:-|$)/.test(refArch);
-  const hasRightL = /(?:^|-)L$/.test(refArch);
+  const hasLeftL = /(?:^|-)L-I(?:-|$)/.test(refArch) || /^L(?:-|$)/.test(refArch);
+  const hasRightL = /(?:^|-)I-L(?:-|$)/.test(refArch) || /(?:^|-)L$/.test(refArch);
   const refSpanBp = Number(t.ref_span_bp) || 0;
   const refCopyN = Number(isChm ? t.chm13_n : t.grch38_n) || Number(t.grch38_n) || 0;
   const profSpanBp = (prof && prof.ps > 0 && prof.pe > prof.ps) ? (prof.pe - prof.ps + 1) : 0;
@@ -11643,7 +11643,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
 
   const x = r.raw;
   const topLinkedOrfs = (r.kind === 'hml2' || r.kind === 'locus') ? (DB.orfsByLocus[x.id] || []) : [];
-  const topL1 = (r.kind === 'hml2' || r.kind === 'locus') ? (r.l1 || DB.l1ByLocus[x.id]) : null;
+  const topL1 = (r.kind === 'locus' && (r.cat === 'line1' || x.cls === 'NonLTR_Retrotransposon_LINE1')) ? (r.l1 || DB.l1ByLocus[x.id]) : null;
   let topSchematic = '';
   let body = renderWhatVariesHere(r, topLinkedOrfs, topL1);
   const cohortToggle = renderCohortSummaryTable(r, topLinkedOrfs);
@@ -11757,7 +11757,7 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
     const linkedOrfs = DB.orfsByLocus[locId] || [];
     const linkedEpi = DB.epiByLocus[locId] || [];
     const linkedGwas = DB.gwasByLocus[locId] || [];
-    const l1 = r.l1 || DB.l1ByLocus[locId];
+    const l1 = (r.kind === 'locus' && (r.cat === 'line1' || x.cls === 'NonLTR_Retrotransposon_LINE1')) ? (r.l1 || DB.l1ByLocus[locId]) : null;
     const cnv = r.cnv;
     const isPureSolo = r.kind === 'hml2' && isPureSoloHml2(x, cnv);
     const hml2Pt = (r.kind === 'hml2' && !isPureSolo) ? (x.pt || '') : '';

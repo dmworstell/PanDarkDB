@@ -607,7 +607,7 @@ def main():
         "rebuild_20261217_receipt.json": ("HPC rebuild verification receipt", "Tufts Pax 2026-12-17 rebuild before/after counts, upstream versions, and applied fixes", 1),
         "rescued_orfs.json.gz": ("GRCh38-disrupted rescued TE ORF", "Pan-HERV HPRC Rel. 2-3 reference-baseline rescue summary (len >= 1.15x ref AND >= 30 aa longer)", len(rescued)),
         "poly_traits.json.gz": ("polymorphic retroelement trait", "Pan-HERV HPRC Rel. 2-3 + 1KGP 30x LD tagging", len(poly_traits)),
-        "line1_catalog.json.gz": ("LINE-1 locus", "Pan-HERV HPRC Rel. 2-3 LINE-1 catalog (1,341 dual-intact RC)", len(l1)),
+        "line1_catalog.json.gz": ("LINE-1 locus", "Pan-HERV HPRC Rel. 2-3 LINE-1 catalog (1,318 dual-intact RC)", len(l1)),
         "sololtr_217.json": ("folded solo-LTR archive record", "Folded into hml2_322.json (28) and te_loci.json.gz (185); kept for backward compatibility (filename retains legacy 217)", len(sololtr_raw)),
         "mei_alu_sva.json.gz": ("polymorphic MEI (Alu/SVA/L1)", "HGSVC3 phased callset + ENCODE v3 cCRE / TFBS", len(mei)),
         "mirnas_1918.json.gz": ("human miRNA locus", "GENCODE / miRBase GRCh38 with RepeatMasker TE overlap & ENCODE v3", len(mirna)),

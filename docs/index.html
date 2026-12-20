@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanDarkDB — Human Dark-Genome Pangenome Atlas</title>
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg" />
-  <link rel="stylesheet" href="css/style.css?r=6b779e4b" />
+  <link rel="stylesheet" href="css/style.css?r=80d25fd6" />
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -576,7 +576,7 @@
               </tr>
               <tr>
                 <td><strong>Active dual-intact LINE-1s</strong></td>
-                <td class="note-line">1,341 retrotransposition-competent L1HS/L1PA2 with ORF1/ORF2 haplotype counts, ancestry frequencies &amp; SNP r&sup2;</td>
+                <td class="note-line">1,318 retrotransposition-competent L1HS/L1PA2 with ORF1/ORF2 haplotype counts, ancestry frequencies &amp; SNP r&sup2;</td>
                 <td style="white-space:nowrap;"><button class="btn btn-sm" onclick="exportSlice('l1_active','tsv')">TSV</button> <button class="btn btn-sm" onclick="exportSlice('l1_active','csv')">CSV</button> <button class="btn btn-sm" onclick="exportSlice('l1_active','bed')">BED6</button></td>
               </tr>
               <tr>
@@ -630,7 +630,7 @@
                   <tr><td>Optional non-HML-2 Pfam-verified TE ORFs (13,904; sex-gated, tiered, flank-bleed filtered; legacy filename)</td><td><a href="data/te_orfs_16013.json.gz" download>te_orfs_16013.json.gz</a></td></tr>
                   <tr><td>754-hap tandem HERV arrays (228 loci; 850 structural alleles) &amp; dual-mode kidney TPM</td><td><a href="data/tandem_754hap_locus_summary.json.gz" download>tandem_754hap_locus_summary.json.gz</a> &middot; <a href="data/public_kidney_medulla_herv_tpm.json.gz" download>public_kidney_medulla_herv_tpm.json.gz</a></td></tr>
                   <tr><td>TE structural loci (9,358 pre-dedup; 185 overlap HML-2; 185 folded solo-LTRs) &amp; traits (2,432)</td><td><a href="data/te_loci.json.gz" download>te_loci.json.gz</a> &middot; <a href="data/poly_traits.json.gz" download>poly_traits.json.gz</a></td></tr>
-                  <tr><td>LINE-1 catalog (4,913; 1,341 dual-intact RC)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
+                  <tr><td>LINE-1 catalog (4,555; 1,318 dual-intact RC)</td><td><a href="data/line1_catalog.json.gz" download>line1_catalog.json.gz</a></td></tr>
                   <tr><td>Other ncRNAs (1,992; 136 unique outside GENCODE v50 lncRNA/pseudogene; 1,856 overlap) &amp; Epigenome (76)</td><td><a href="data/noncoding_1992.json.gz" download>noncoding_1992.json.gz</a> &middot; <a href="data/epigenome_76.json" download>epigenome_76.json</a></td></tr>
                 </tbody>
               </table>
@@ -694,7 +694,7 @@ curl "http://127.0.0.1:8010/api/ncorfs?q=ERVV-2"</div>
   </footer>
 
   <div id="pan-tip" class="pan-tip" role="tooltip" aria-hidden="true"></div>
-  <script src="js/app.js?r=6b779e4b"></script>
-  <script src="js/expr.js?r=6b779e4b"></script>
+  <script src="js/app.js?r=80d25fd6"></script>
+  <script src="js/expr.js?r=80d25fd6"></script>
 </body>
 </html>

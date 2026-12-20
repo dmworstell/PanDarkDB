@@ -1,7 +1,7 @@
 {
   "build_date": "2026-12-18",
-  "release_id": "2026-12-18-6b779e4b",
-  "release_short_id": "6b779e4b",
+  "release_id": "2026-12-18-80d25fd6",
+  "release_short_id": "80d25fd6",
   "status": "Pre-alpha research build",
   "cohorts": {
     "domain_survey_377": {
@@ -97,8 +97,8 @@
     "rm424_total_te_rows": 5777551,
     "rescued_te_orfs": 6165,
     "poly_traits": 2432,
-    "line1_coding": 4913,
-    "line1_rc": 1341,
+    "line1_coding": 4555,
+    "line1_rc": 1318,
     "sololtr_folded_total": 213,
     "sololtr_folded_into_hml2": 28,
     "sololtr_folded_into_te_loci": 185,
