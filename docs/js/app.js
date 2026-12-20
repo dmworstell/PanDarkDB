@@ -302,7 +302,7 @@ function trimText(s, max = 50) {
 }
 
 const PAN_BUILD_DATE = '2026-12-18';
-const PAN_RELEASE_ID = '2026-12-18-377dd14b';
+const PAN_RELEASE_ID = '2026-12-18-6b779e4b';
 const PAN_UNLOC_MSG = 'Unlocalized group. Locus frequency unavailable.';
 
 function isChm13OnlyRec(r) {
@@ -1782,11 +1782,11 @@ async function buildUnifiedIndex(ncorfs, noncoding, loci, teorfs, traits, sololt
       how = `${x.pt || 'Provirus'} · Gag-Pro-Pol intact: ${((rt.gag_pro_pol / rt.n) * 100).toFixed(1)}% (${rt.gag_pro_pol}/${rt.n} haps)` + (rt.env ? ` · Env ${rt.env}/${rt.n} (${fmtRatioPct(rt.env, rt.n)})` : '');
     } else if (rt && (rt.gag || rt.env || rt.t1_env || rt.rec || rt.np9)) {
       const parts = [];
-      if (rt.gag) parts.push(`Gag ${Math.round((rt.gag / rt.n) * 100)}%`);
-      if (rt.env) parts.push(`Env ${Math.round((rt.env / rt.n) * 100)}%`);
-      if (rt.t1_env) parts.push(`T1 Env ${Math.round((rt.t1_env / rt.n) * 100)}%`);
-      if (rt.rec) parts.push(`Rec ${Math.round((rt.rec / rt.n) * 100)}%`);
-      if (rt.np9) parts.push(`Np9 ${Math.round((rt.np9 / rt.n) * 100)}%`);
+      if (rt.gag) parts.push(`Gag ${fmtPctSmart((rt.gag / rt.n) * 100)}%`);
+      if (rt.env) parts.push(`Env ${fmtPctSmart((rt.env / rt.n) * 100)}%`);
+      if (rt.t1_env) parts.push(`T1 Env ${fmtPctSmart((rt.t1_env / rt.n) * 100)}%`);
+      if (rt.rec) parts.push(`Rec ${fmtPctSmart((rt.rec / rt.n) * 100)}%`);
+      if (rt.np9) parts.push(`Np9 ${fmtPctSmart((rt.np9 / rt.n) * 100)}%`);
       how = `${x.frag ? 'Proviral fragment' : (x.pt || 'Provirus')} · Partially intact (${parts.join(' · ')}; ${rt.n} single-copy provirus haps)`;
     } else if (rt && rt.n > 0) {
       const spanTxt = (x.s > 0 && x.e > x.s) ? ` (${fmtInt(x.e - x.s)} bp)` : '';
@@ -3027,7 +3027,7 @@ function applyBrowseBootstrap(boot) {
 function ensureBrowseBootstrapIfEmpty() {
   if (fullCatalogLoaded || catalogBootstrapOnly || DB.unified.length) return Promise.resolve(false);
   if (_bootstrapFetchPromise) return _bootstrapFetchPromise;
-  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=377dd14b', { immediate: true })
+  _bootstrapFetchPromise = fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=6b779e4b', { immediate: true })
     .then(boot => {
       if (!fullCatalogLoaded && !DB.unified.length && getActiveTabId() === 'browse' && browseView === 'elements' && !activeLookupMode) {
         return applyBrowseBootstrap(boot);
@@ -3042,13 +3042,13 @@ function ensureDetailData() {
   if (detailDataLoaded) return Promise.resolve();
   if (detailDataPromise) return detailDataPromise;
   detailDataPromise = Promise.all([
-    fetchJsonMaybeGz('data/donors_377.json?r=377dd14b'),
-    fetchJsonMaybeGz('data/fasta_catalog.json?r=377dd14b'),
-    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=377dd14b'),
-    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=377dd14b').catch(() => null),
-    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=377dd14b').catch(() => ({})),
-    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=377dd14b').catch(() => ({ _meta: {}, loci: {} })),
-    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=377dd14b').catch(() => ({ cons: {}, loci: {} })),
+    fetchJsonMaybeGz('data/donors_377.json?r=6b779e4b'),
+    fetchJsonMaybeGz('data/fasta_catalog.json?r=6b779e4b'),
+    fetchJsonMaybeGz('data/hap_diversity.json.gz?r=6b779e4b'),
+    fetchJsonMaybeGz('data/hml2_gtex_burn2022.json.gz?r=6b779e4b').catch(() => null),
+    fetchJsonMaybeGz('data/hml2_depth_cnv.json?r=6b779e4b').catch(() => ({})),
+    fetchJsonMaybeGz('data/segdup_depth_cnv.json.gz?r=6b779e4b').catch(() => ({ _meta: {}, loci: {} })),
+    fetchJsonMaybeGz('data/te_cons_profiles.json.gz?r=6b779e4b').catch(() => ({ cons: {}, loci: {} })),
   ]).then(([donors, fasta, hapDiv, hml2Gtex, hml2DepthCnv, segdupDepthCnv, consProfiles]) => {
     DB.donors = donors;
     DB.fasta = fasta;
@@ -3108,22 +3108,22 @@ function ensureFullCatalog(isBackgroundExpr = false) {
   fullCatalogPromise = (async () => {
     try {
       const [cytobands, ncorfs, noncoding, loci, teorfs, traits, epigenome, gwas, hml2, line1, meis, mirnas, lncrnas, pseudos, fiberFire, tandemDoc] = await Promise.all([
-        fetchJsonMaybeGz('data/cytobands_hg38.json?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/ncorfs.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/te_loci.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/poly_traits.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/epigenome_76.json?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/hml2_322.json?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=377dd14b', fOpts),
-        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=377dd14b', fOpts).catch(() => ({ _meta: {}, loci: {} })),
-        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=377dd14b', fOpts).catch(() => ({ loci: [] })),
+        fetchJsonMaybeGz('data/cytobands_hg38.json?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/ncorfs.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/noncoding_1992.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/te_loci.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/te_orfs_16013.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/poly_traits.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/epigenome_76.json?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/gwas_qtl_441.json?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/hml2_322.json?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/line1_catalog.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/mei_alu_sva.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/mirnas_1918.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/lncrna_te_exons.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/pseudogenes_te.json.gz?r=6b779e4b', fOpts),
+        fetchJsonMaybeGz('data/fiberseq_fire.json.gz?r=6b779e4b', fOpts).catch(() => ({ _meta: {}, loci: {} })),
+        fetchJsonMaybeGz('data/tandem_754hap_locus_summary.json.gz?r=6b779e4b', fOpts).catch(() => ({ loci: [] })),
       ]);
       const cytoIdx = buildCytobandIndex(cytobands);
       const yc = makeYieldCtrl(() => (catalogYieldUrgent ? { budgetMs: 12, delayMs: 0 } : { budgetMs: 8, delayMs: 8 }));
@@ -3274,7 +3274,7 @@ async function init() {
 
   if (isPlainBrowseLanding) {
     try {
-      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=377dd14b', { immediate: true });
+      const boot = await fetchJsonMaybeGz('data/browse_bootstrap.json.gz?r=6b779e4b', { immediate: true });
       if (applyBrowseBootstrap(boot)) {
         // Yield a frame so Chrome paints the exact first 50 rows and facet totals before starting background load
         await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
@@ -9034,7 +9034,14 @@ function renderHml2SchematicSvg(x, pt, linkedOrfs) {
   (linkedOrfs || []).forEach(o => { if (!byFt[o.ft] || (o.freq || 0) > (byFt[o.ft].freq || 0)) byFt[o.ft] = o; });
 
   const n = rt?.n || x.prv || x.nh || 0;
-  const pct = c => n ? Math.round(((c || 0) / n) * 100) : 0;
+  const pct = c => {
+    if (!n || !c) return 0;
+    if (c >= n) return 100;
+    const raw = (c / n) * 100;
+    if (raw < 0.5) return Math.max(0.1, Number(raw.toFixed(1)));
+    if (raw >= 99.5) return Math.min(99.9, Number(raw.toFixed(1)));
+    return Math.round(raw);
+  };
   const fillOf = p => p >= 75 ? '#0b57a4' : (p >= 20 ? '#945200' : (p > 0 ? '#5c6670' : '#e6e6e6'));
   const txtOf = p => p > 0 ? '#ffffff' : '#525252';
   const mutedFillOf = p => p >= 75 ? '#5b8cc2' : (p >= 20 ? '#b88b52' : '#d8d8d8');
@@ -11483,8 +11490,13 @@ function renderTandemArrayTracksSvg(t, prof) {
     </g>`;
   }).join('');
 
-  const hasAdjLtr = /L-L/.test(refArchStr || '');
-  const kindWord = isSegdup ? 'composite segmental-duplication repeat (not a shared-LTR provirus)' : (hasLtr ? (hasAdjLtr ? 'adjacent-LTR tandem repeat array (2-LTR units)' : 'shared-LTR tandem repeat array') : 'direct tandem repeat array');
+  const hasSharedLtr = tracks.some(tr => /I-L-I/.test(tr.arch || ''));
+  const hasAdjLtr = /L-L/.test(refArchStr || '') || tracks.some(tr => /L-L/.test(tr.arch || ''));
+  const kindWord = isSegdup
+    ? 'composite segmental-duplication repeat (not a shared-LTR provirus)'
+    : (hasAdjLtr
+      ? 'adjacent-LTR tandem repeat array (2-LTR units)'
+      : (hasSharedLtr ? 'shared-LTR tandem repeat array' : 'direct tandem repeat array'));
   const copyRangeTxt = t.min_n_units === t.max_n_units ? `${t.min_n_units} cop${t.min_n_units === 1 ? 'y' : 'ies'}` : `${t.min_n_units}–${t.max_n_units} copies`;
   const hdrSub = `${esc(copyName)} · ${kindWord} · ${copyRangeTxt}${isSegdup && stepBp ? ` (+${(stepBp / 1000).toFixed(2)} kb/copy` + (spacerLbl ? `, incl. ${spacerLbl} flanking/other-TE DNA)` : ')') : (isSegdup && spacerLbl ? ` · ${spacerLbl} intervening DNA` : '')}`;
   const legHtml = `<div class="note-line" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:10.8px;color:#475569;margin-top:4px;">
@@ -11906,7 +11918,13 @@ function openRecordSheet(r, pushUrl = true, navOpts = null) {
       const isHml2NonRefSolo = x.et === 'empty_site' && !hasAnyRoute && !(x.prv > 0) && !(x.r754?.prv > 0) && !(x.r754?.mc > 0) && (x.sltr > 0 || x.r754?.sltr > 0 || Boolean(x.sl));
       const isHml2Prov = !isHml2NonRefSolo && !isSoloOnlyUnlocBucket(x) && Boolean(hasAnyRoute || x.et === 'provirus' || x.et === 'HML2_PROVIRUS' || x.et === 'tandem_array' || x.et === 'array_bucket' || (x.et === 'empty_site' && (x.ins_bp >= 1500 || (Array.isArray(x.cov) && x.cov.length) || x.prv > 0)));
       if (isHml2Prov) {
-        topSchematic = renderHml2SchematicSvg(x, hml2Pt, linkedOrfs);
+        const hasKconRoutes = Boolean(x.routes || x.routes_all_prv || x.routes_s8 || x.frag_routes);
+        const cpHml2 = (!hasKconRoutes && !(Array.isArray(x.cov) && x.cov.length)) ? getConsProfile(r) : null;
+        if (cpHml2) {
+          topSchematic = renderTeConsensusSchematicSvg(r, cpHml2, linkedOrfs, null);
+        } else {
+          topSchematic = renderHml2SchematicSvg(x, hml2Pt, linkedOrfs);
+        }
         if (hasAnyRoute) body += renderFrameshiftRoutesTable(x.routes, hml2Pt, x);
       } else {
         topSchematic = renderHml2NonProvSchematicSvg(r);

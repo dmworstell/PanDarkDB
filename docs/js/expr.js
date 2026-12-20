@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=377dd14b';
+  const EXPR_REL_STAMP = '?r=6b779e4b';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -945,8 +945,14 @@
         const orfs = DB.orfsByLocus?.[x.id] || [];
         const hasAnyRoute = Boolean(x.routes || x.routes_all_prv || x.routes_s8 || x.frag_routes || x.routes_non_s5);
         const isProv = Boolean(hasAnyRoute || x.et === 'provirus' || x.et === 'HML2_PROVIRUS' || x.et === 'tandem_array' || x.et === 'array_bucket' || (x.et === 'empty_site' && (x.ins_bp >= 1500 || (Array.isArray(x.cov) && x.cov.length) || x.prv > 0)));
-        if (isProv && typeof window.renderHml2SchematicSvg === 'function') {
-          html = window.renderHml2SchematicSvg(x, x.pt || '', orfs);
+        if (isProv) {
+          const hasKconRoutes = Boolean(x.routes || x.routes_all_prv || x.routes_s8 || x.frag_routes);
+          const cpHml2 = (!hasKconRoutes && !(Array.isArray(x.cov) && x.cov.length) && typeof window.getConsProfile === 'function') ? window.getConsProfile(catRec) : null;
+          if (cpHml2 && typeof window.renderTeConsensusSchematicSvg === 'function') {
+            html = window.renderTeConsensusSchematicSvg(catRec, cpHml2, orfs, null, { allowZoom: false });
+          } else if (typeof window.renderHml2SchematicSvg === 'function') {
+            html = window.renderHml2SchematicSvg(x, x.pt || '', orfs);
+          }
         } else if (typeof window.renderHml2NonProvSchematicSvg === 'function') {
           html = window.renderHml2NonProvSchematicSvg(catRec);
         }
