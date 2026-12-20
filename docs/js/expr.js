@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const EXPR_REL_STAMP = '?r=e3c863cf';
+  const EXPR_REL_STAMP = '?r=514c963a';
   const EXPR_PAGE_SIZE = typeof PAGE_SIZE === 'number' ? PAGE_SIZE : 50;
   const GROUP_BIN_LRU_MAX = 24;
 
@@ -2143,11 +2143,19 @@
     const host = document.getElementById('rc3-sheet-host');
     if (!host || !r) return;
     if (r.refGenome === 'CHM13') {
-      host.innerHTML = '<span class="note-line">T2T-CHM13-only locus; GRCh38 recount3 coverage is not mapped directly to CHM13 coordinates.</span>';
+      const hasG38 = r.kind === 'tandem_herv' && (r.raw?.grch38_n || 0) > 0;
+      host.innerHTML = `<span class="note-line">${hasG38 ? `T2T-CHM13-anchored locus (GRCh38 carries ${r.raw.grch38_n} cop${r.raw.grch38_n === 1 ? 'y' : 'ies'} without lifted-over coordinates)` : 'T2T-CHM13-only locus'}; GRCh38 recount3 coverage is not mapped directly to CHM13 coordinates.</span>`;
       return;
     }
     const isHml2 = r.kind === 'hml2';
     const x = r.raw || {};
+    const isUnlocHml2 = isHml2 && (x.unlocalized || x.et === 'array_bucket' || x.cnv?.scope === 'unlocalized_record_bucket');
+    if (isUnlocHml2) {
+      host.innerHTML = `<div class="svg-flat" style="font-size:12px;line-height:1.5;">
+        <strong>Not mapped in GRCh38 recount3 coverage atlas.</strong> Unlocalized HML-2 duplicate groups lack single-locus GRCh38 coordinates, so GRCh38 TCGA/GTEx recount3 BigWigs cannot assign reads uniquely.
+      </div>`;
+      return;
+    }
     const isEmpty = isHml2 && (x.et === 'empty_site' || r.refGenome === 'Absent from GRCh38' || !r.start || (r.end - r.start) <= 10);
     if (isEmpty) {
       host.innerHTML = `<div class="svg-flat" style="font-size:12px;line-height:1.5;">
